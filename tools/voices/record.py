@@ -147,6 +147,7 @@ def lines(args):
     log = open(HERE / "out" / "log.tsv", "a", encoding="utf-8")
     for n, (name, (who, mood, text)) in enumerate(sorted(todo.items(), key=lambda t: t[1][:2])):
         prompt, best = prompts[who, mood], None
+        torch.cuda.empty_cache()  # or it piles up until it no longer fits an 8 GB card
         for round_ in range(args.rounds):
             torch.manual_seed(args.seed + round_)
             wavs, rate = base.generate_voice_clone(
