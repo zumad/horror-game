@@ -112,9 +112,10 @@ def cast(args):
             others = [main[who]] if who in main else [o[1] for o in takes if o is not t] or [t[1]]
             return sum(alike(t[1], o) for o in others) / len(others)
         best = max(takes, key=fit)
+        likeness = fit(best)
         main.setdefault(who, best[1])
         chosen[f"{who}-{mood}"] = best[0]
-        print(f"-> {who} {mood}: {best[0]}  likeness {fit(best):.3f}", flush=True)
+        print(f"-> {who} {mood}: {best[0]}  likeness {likeness:.3f}", flush=True)
     (out / "chosen.json").write_text(json.dumps(chosen, indent=1))
 
 
