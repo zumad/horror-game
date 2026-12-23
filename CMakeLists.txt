@@ -47,7 +47,7 @@ add_library(story STATIC src/story.cpp src/wellhouse_script.cpp)
 target_include_directories(story PUBLIC src)
 
 add_executable(water WIN32
-  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/wellhouse_world.cpp
+  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/wellhouse_world.cpp src/scenery.cpp
   src/renderer.cpp src/ui.cpp src/audio.cpp src/game.cpp src/autoplay.cpp ${EMBEDDED})
 set_target_properties(water PROPERTIES OUTPUT_NAME WhatTheWaterWasTold)
 target_link_libraries(water PRIVATE story third_party glfw)

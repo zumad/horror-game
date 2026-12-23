@@ -76,6 +76,7 @@ void Game::begin() {
     book_ = choosing_ = false;
     bookShown_ = inkFade_ = cardShown_ = 0;
     noteAge_ = 99;
+    captionLeft_ = 0;
     gap_ = choice_ = 0;
     reasonHint_ = false;
     figureWants_ = 0;
@@ -137,6 +138,7 @@ void Game::play(float dt, const Input& in) {
     placeAge_ += dt;
     noteAge_ += dt;
     lineAge_ += dt;
+    captionLeft_ -= dt;
     fade_ = story_.stage() == Stage::Left ? ease(fade_, 0, sinceStage_ > 3.5f ? 0.9f : 0.0f, dt) : ss(0.6f, 5.0f, placeAge_);
 
     if (in.torch && !book_) {
@@ -220,7 +222,7 @@ void Game::step(bool left) {
         if (renderer_) renderer_->groundChanged(map, indoors, box);
     }
     const bool pool = !indoors && (wet > 0.9f || world_.groundAt(foot) < water_);
-    const float loud = 0.42f + 0.10f * speed_;
+    const float loud = 0.26f + 0.06f * speed_;
     audio_.play(pool ? Sound::StepSplash : indoors ? Sound::StepSilt : Sound::StepMud, loud * chance(0.8f, 1.05f), chance(0.92f, 1.08f));
 }
 
@@ -275,6 +277,10 @@ void Game::say(const std::vector<Line>& lines, bool replace) {
     if (replace) lines_.clear();
     if (lines_.empty()) lineAge_ = 0;
     lines_.insert(lines_.end(), lines.begin(), lines.end());
+}
+void Game::caption(const std::string& text, float seconds) {
+    caption_ = text;
+    captionLeft_ = captionFor_ = seconds;
 }
 void Game::nextLine() {
     lines_.pop_front();
@@ -367,16 +373,24 @@ void Game::events(float dt) {
         // The laugh comes when Walt has finished talking, then nothing at all, then the bell.
         if (!lines_.empty()) sinceStage_ = std::min(sinceStage_, 2.0f);
         else if (sinceStage_ < 100) {
-            sinceStage_ = 100;
-            audio_.playAt(Sound::Laugh, {0, 0.1f, 0}, 0.85f);
+            sinceStage_ = 100;  // the place goes quiet first
+            laughed_ = false;
+        } else if (!laughed_ && sinceStage_ > 101.8f) {
+            // It has to be heard wherever Walt was standing when he worked it out.
+            laughed_ = true;
+            const vec3 to = vec3(0, 0.1f, 0) - view_.eye;
+            const float far = glm::length(to);
+            audio_.playAt(Sound::Laugh, view_.eye + to / far * std::min(far, 2.2f), 1.9f);
+            caption("(A child laughs, down in the well.)", 4.0f);
             flicker_ = 2.4f;
-        } else if (sinceStage_ > 105.4f) {
+        } else if (sinceStage_ > 109.0f) {
             story_.ring();
             ringIn_ = 0;
         }
     }
     if (stage == Stage::Ringing && ringIn_ <= 0) {
         audio_.playAt(Sound::Ring, world_.phone, 1.5f);
+        if (sinceStage_ < 1) caption(World::indoors(view_.eye) ? "(A telephone is ringing outside.)" : "(A telephone is ringing.)", 4.0f);
         ringIn_ = 4.4f;
     }
     if (stage == Stage::OnCall && !choosing_ && lines_.empty()) {
@@ -586,6 +600,12 @@ void Game::draw(Renderer& r, Ui& ui, int width, int height, GLuint output) {
 }
 
 void Game::drawSubtitle(Ui& ui) {
+    if (lines_.empty() && captionLeft_ > 0) {
+        const float a = ss(0, 0.4f, captionFor_ - captionLeft_) * ss(0, 0.6f, captionLeft_), w = ui.measure(Face::Italic, 32, caption_);
+        ui.panel(Panel::Flat, ui.width() / 2 - w / 2 - 22, 930, w + 44, 52, {0, 0, 0, 0.36f * a});
+        ui.centered(Face::Italic, 32, ui.width() / 2, 966, caption_, alpha(kDim, a));
+        return;
+    }
     if (lines_.empty() || lineAge_ < 0) return;
     const Line& l = lines_.front();
     const float total = reading(l.text), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_);

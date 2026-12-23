@@ -20,6 +20,9 @@ struct Heightmap {
     glm::ivec4 boot(glm::vec2 at, float yaw, bool left, float depth);
 };
 
+float broadGround(glm::vec2 p);  // the lie of the land, without its lumps
+float pathX(float z);            // where the way runs, dam to Main Street
+
 struct Decal {
     std::string text;
     glm::mat4 transform;  // unit quad in xy, facing +z
@@ -52,7 +55,7 @@ struct World {
     static constexpr float kNorth = -27.0f;    // where Main Street begins
     static constexpr float kSouth = 41.6f;     // the foot of the stair
 
-    Mesh solid, terrain, floor, figure;
+    Mesh solid, terrain, horizon, floor, figure;
     Heightmap ground, silt;
     std::vector<Decal> decals;
     std::vector<Thing> things;
@@ -61,6 +64,7 @@ struct World {
     glm::vec3 start{0.6f, 0, 40.4f};
     glm::vec3 phone{0}, lamp{0};
     std::vector<glm::vec3> figureSpots;  // x, z, yaw
+    std::vector<glm::vec4> lights;       // windows up on the ridge: x, y, z, how red
 
     void build();
     static bool indoors(glm::vec3 p);
@@ -76,4 +80,5 @@ private:
     void buildContents();
     void buildOutside();
     void buildFigure();
+    void buildScenery();  // scenery.cpp
 };

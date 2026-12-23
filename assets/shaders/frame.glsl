@@ -6,6 +6,10 @@ uniform vec3 uBouncePos, uBounceNormal, uBounceColor;
 uniform vec3 uLamp;                               // the gatehouse lamp, far up in the fog
 uniform float uTime, uFrame, uIndoors;
 uniform sampler2DShadow uShadow;
+uniform vec3 uMoon;                               // toward it
+uniform mat4 uMoonMat;
+uniform sampler2DShadow uMoonShadow;
+const vec3 MOONLIGHT = vec3(0.185, 0.228, 0.285);
 
 vec3 worldAt(vec2 uv, float depth) {
     vec4 p = uInvViewProj * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
@@ -20,7 +24,9 @@ float fogDensity(vec3 p) {
     float low = exp(-max(p.y + 0.3, 0.0) * 0.45);
     float drift = noise(p * vec3(0.32, 0.55, 0.32) + vec3(uTime * 0.10, -uTime * 0.02, uTime * 0.06));
     drift = 0.55 * drift + 0.45 * noise(p * vec3(1.1, 1.5, 1.1) + vec3(-uTime * 0.13, 0.0, uTime * 0.17));
-    float outside = (0.045 + 0.075 * low) * (0.35 + 1.3 * drift);
+    // Thin at the height of the eye, thick around the ankles.
+    float mist = exp(-max(p.y + 0.35, 0.0) * 1.5);
+    float outside = 0.0085 + 0.011 * low * (0.3 + 1.4 * drift) + 0.10 * mist * smoothstep(0.30, 0.85, drift);
     float inside = 0.020 * (0.3 + 1.4 * drift);
     return mix(outside, inside, inHouse(p));
 }
@@ -51,5 +57,29 @@ vec3 waterNormal(vec2 p) {
     float h = waves(p);
     return normalize(vec3(h - waves(p + e.xy), 0.35, h - waves(p + e.yx)));
 }
-// The gray the fog has at night, looking along a ray.
-vec3 nightFog(vec3 ray) { return vec3(0.0150, 0.0185, 0.0225) * (0.75 + 0.5 * clamp(ray.y + 0.3, 0.0, 1.0)); }
+// The gray the fog has at night, looking along a ray: brighter toward the moon and low down.
+vec3 nightFog(vec3 ray) {
+    float m = max(dot(ray, uMoon), 0.0);
+    return vec3(0.0150, 0.0188, 0.0232) * (0.85 + 0.5 * (1.0 - smoothstep(-0.05, 0.55, ray.y)))
+         + MOONLIGHT * (0.085 * pow(m, 3.0) + 0.17 * pow(m, 14.0));
+}
+// Thin cloud, with the moon somewhere behind it.
+vec3 nightSky(vec3 ray) {
+    float m = max(dot(ray, uMoon), 0.0);
+    vec2 p = ray.xz / (0.16 + max(ray.y, 0.0)) * 1.1;
+    float cloud = 0.55 * noise(vec3(p, uTime * 0.012)) + 0.30 * noise(vec3(p * 2.3 + 4.0, uTime * 0.02)) + 0.15 * noise(vec3(p * 5.1, uTime * 0.03));
+    float gap = 1.0 - smoothstep(0.30, 0.68, cloud);
+    vec3 c = vec3(0.0090, 0.0115, 0.0150) * (0.7 + 0.8 * cloud);
+    c += MOONLIGHT * (0.16 * pow(m, 6.0) + 0.9 * pow(m, 90.0)) * (0.35 + 0.9 * gap);
+    // Half of it, in its last quarter: lit from below the horizon, where the sun is on its way.
+    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uMoon));
+    vec2 disk = vec2(dot(ray, side), dot(ray, cross(uMoon, side))) / 0.021;
+    float r2 = dot(disk, disk), half_ = dot(vec3(disk, sqrt(max(1.0 - r2, 0.0))), normalize(vec3(-0.80, -0.55, 0.16)));
+    if (m > 0.9) c += MOONLIGHT * 9.0 * smoothstep(1.0, 0.86, r2) * (0.03 + smoothstep(-0.05, 0.45, half_)) * (0.35 + gap);
+    return c;
+}
+float moonTap(vec3 p) {
+    vec3 c = (uMoonMat * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+    if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) return 1.0;
+    return texture(uMoonShadow, c);
+}

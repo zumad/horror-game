@@ -18,7 +18,9 @@ float ss(float a, float b, float x) { return glm::smoothstep(a, b, x); }
 // A point in the room: angle 0 is the door, a quarter turn is +x.
 vec3 polar(float angle, float r, float y = 0) { return {std::sin(angle) * r, y, std::cos(angle) * r}; }
 
+}  // namespace
 float pathX(float z) { return 0.55f * std::sin(z * 0.16f) + 0.6f * ss(20, 40, z); }
+namespace {
 
 template <class F>
 void rows(int n, F f) {
@@ -31,15 +33,21 @@ void rows(int n, F f) {
     for (auto& t : pool) t.join();
 }
 
+}  // namespace
 float broadGround(vec2 p) {
     float h = 0.14f * fbm(vec3(p.x * 0.22f, 3.0f, p.y * 0.22f), 3);
     h += -0.42f * ss(9, 27, p.y);                          // down to the dam
     h += 0.02f * std::max(0.0f, -6.0f - p.y);              // up toward Main Street
     h += 0.09f * std::pow(std::abs(p.x) / 11.0f, 2.0f);    // banks either side
+    // Past the walls the valley climbs: banks to the ridge on both sides, and Main Street uphill to the north.
+    const float side = std::max(0.0f, std::abs(p.x) - 13.0f), up = std::max(0.0f, -31.0f - p.y);
+    h += 0.0030f * side * side * ss(0, 30, side) + 0.05f * side + 0.075f * up;
+    h += 0.9f * fbm(vec3(p.x * 0.05f, 9, p.y * 0.05f), 3) * ss(0, 25, std::max(side, up));
     h -= 0.05f * std::exp(-std::pow((p.x - pathX(p.y)) / 0.9f, 2.0f)) * ss(4, 8, std::abs(p.y));
     const float d = std::max(std::abs(p.x), std::abs(p.y));
     return h * ss(3.6f, 6.5f, d);
 }
+namespace {
 
 // Where the child lies: middle, and the direction along the wall.
 const float kRestAngle = -PI * 0.61f;
@@ -167,6 +175,12 @@ void World::buildGround() {
     }
     terrain.i = kept;
     terrain.paint(M_MUD);
+    horizon = sheet(84, 104, [](float u, float v) {
+        const vec2 p(-130 + v * 260, -160 + u * 210);
+        const bool under = std::abs(p.x) < 33 && p.y > -39 && p.y < 57;  // the near ground lies over it here
+        return vec3(p.x, broadGround(p) - (under ? 0.6f : 0.0f), p.y);
+    });
+    horizon.paint(M_MUD);
 
     floor = sheet(300, 300, [&](float u, float v) {
         const vec2 p(-3.7f + v * 7.4f, -3.7f + u * 7.4f);
@@ -559,11 +573,11 @@ void World::buildOutside() {
 
     // The dam: poured lifts of concrete, leaning away, gone in the fog before it ends.
     solid.add(sheet(60, 40, [](float u, float v) {
-        const float x = -60 + v * 120, y = -1.5f + u * 46;
+        const float x = -130 + v * 260, y = -1.5f + u * 46;
         return vec3(x, y, 44.6f + y * 0.16f + 0.05f * noise3(vec3(x * 0.4f, y * 0.4f, 0)));
     }).paint(M_CONCRETE, vec3(1), 0.55f));
     for (int k = 0; k < 14; ++k)
-        solid.add(box({120, 0.07f, 0.12f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place({0, 1.0f + k * 1.8f, 44.55f + (1.0f + k * 1.8f) * 0.16f}));
+        solid.add(box({260, 0.07f, 0.12f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place({0, 1.0f + k * 1.8f, 44.55f + (1.0f + k * 1.8f) * 0.16f}));
     // The foot stair, going up along the face.
     for (int k = 0; k < 46; ++k)
         solid.add(stoneBlock({0.36f, 0.24f, 1.3f}, 0.1f, 0.012f, 900 + k, 4).paint(M_CONCRETE, vec3(0.9f), 0.8f),
@@ -791,6 +805,7 @@ void World::build() {
     buildContents();
     buildOutside();
     buildFigure();
+    buildScenery();
 }
 
 bool World::indoors(vec3 p) {

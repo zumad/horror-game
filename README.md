@@ -6,6 +6,8 @@ No combat. You look, you write down what you know, and somebody on the telephone
 
 This is the first playable scene, the well house. It takes five to ten minutes.
 
+![What is left of Harken](docs/harken.jpg)
+
 ![The well](docs/room.jpg)
 
 ## Play
@@ -53,6 +55,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/wellhouse_script.cpp` | every word of the scene |
 | `src/wellhouse_world.*` | the place, modelled in code |
+| `src/scenery.cpp` | what is left of the town around it, near and far |
 | `src/geometry.*` | the tools it is modelled with |
 | `src/game.*` | walking, looking, the notebook, the telephone, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |

@@ -64,6 +64,16 @@ void main() {
     vec3 dark = vec3(0.0021, 0.0023, 0.0027);
     float doorway = house * smoothstep(-2.5, 4.0, p.z) * smoothstep(1.9, 0.3, abs(p.x)) * max(dot(n, vec3(0.0, 0.25, 0.97)), 0.0);
     sum += albedo * (mix(sky, dark, house) + vec3(0.008, 0.010, 0.013) * doorway) * ao * PI;
+    if (house < 1.0) {
+        float a = ign(gl_FragCoord.xy, uFrame) * 2.0 * PI, lit = 0.0;
+        mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
+        vec3 side = normalize(cross(uMoon, vec3(0.0, 1.0, 0.0))), high = cross(side, uMoon);
+        for (int i = 0; i < 8; ++i) {
+            vec2 o = rot * DISK[i * 2] * 0.10;
+            lit += moonTap(p + n * 0.05 + side * o.x + high * o.y);
+        }
+        sum += (1.0 - house) * brdf(albedo, max(g0.a, 0.2), g1.a, n, v, uMoon) * MOONLIGHT * PI * (lit / 8.0) * mix(1.0, ao, 0.5);
+    }
     vec3 toLamp = uLamp - p;
     float ld2 = dot(toLamp, toLamp);
     vec3 ll = toLamp / sqrt(ld2);

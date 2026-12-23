@@ -13,15 +13,15 @@ void main() {
     float d = texture(uDepth, vUv).r;
     vec3 end = worldAt(vUv, min(d, 0.99999));
     vec3 ray = end - uEye;
-    float dist = min(length(ray), 60.0);
+    float dist = min(length(ray), 170.0);
     ray = normalize(ray);
-    const int N = 36;
+    const int N = 44;
     float dither = ign(gl_FragCoord.xy, uFrame);
     vec3 sum = vec3(0.0);
     float through = 1.0, last = 0.0;
     for (int i = 0; i < N; ++i) {
         float f = (float(i) + dither) / float(N);
-        float t = dist * f * f;  // short steps near the eye, where the beam is
+        float t = dist * f * f * (0.35 + 0.65 * f);  // short steps near the eye, where the beam is
         vec3 p = uEye + ray * t;
         float stepLen = max(t - last, 0.0);
         last = t;
@@ -29,6 +29,9 @@ void main() {
         float house = inHouse(p);
         // Night in fog: a little gray from everywhere, more from above.
         vec3 light = mix(nightFog(ray), vec3(0.00030, 0.00034, 0.0004), house);
+        // Moonlight comes down between things.
+        light += (1.0 - house) * MOONLIGHT * (0.05 + 0.50 * phase(dot(ray, uMoon), 0.55)) * (moonTap(p) - 0.55);
+        light = max(light, vec3(0.0));
         vec3 toLamp = uLamp - p;
         float ld = length(toLamp);
         light += (1.0 - house) * vec3(1.0, 0.66, 0.33) * 60.0 / (ld * ld + 5.0) * exp(-ld * 0.05) * (0.25 + 1.4 * phase(dot(ray, toLamp / ld), 0.72));
@@ -41,6 +44,5 @@ void main() {
         sum += through * light * (1.0 - seen);
         through *= seen;
     }
-    if (d >= 1.0) through = 0.0;
     oFog = vec4(sum, through);
 }

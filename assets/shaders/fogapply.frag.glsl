@@ -4,11 +4,14 @@
 in vec2 vUv;
 uniform sampler2D uScene, uFog, uDepth, uAlbedo, uNormal;
 uniform float uLevel;  // the risen water, or far below when there is none
+uniform vec4 uLights[16];  // windows on the ridge: where, and how red
+uniform int uLightCount;
+uniform vec2 uSize;
 layout(location = 0) out vec4 oColor;
 
 vec3 mirror(vec3 p, vec3 r) {
     const int N = 26;
-    float dither = ign(gl_FragCoord.xy, uFrame), reach = 16.0, before = 0.0;
+    float dither = ign(gl_FragCoord.xy, uFrame), reach = 30.0, before = 0.0;
     for (int i = 0; i < N; ++i) {
         float f = (float(i) + dither) / float(N), t = 0.05 + reach * f * f;
         vec4 c = uViewProj * vec4(p + r * t, 1.0);
@@ -26,7 +29,23 @@ vec3 mirror(vec3 p, vec3 r) {
         }
         before = t;
     }
-    return nightFog(r) * 2.0 * smoothstep(-0.05, 0.10, r.y);
+    return (nightFog(r) * 1.4 + nightSky(r)) * smoothstep(-0.05, 0.10, r.y);
+}
+// The fog is marched at half size. Near an edge, take it only from pixels at the same distance.
+vec4 fogAt(vec2 uv, float depth) {
+    vec2 size = vec2(textureSize(uFog, 0)), at = uv * size - 0.5, base = floor(at), part = at - base;
+    float mine = distance(worldAt(uv, min(depth, 0.99999)), uEye);
+    vec4 sum = vec4(0.0);
+    float total = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        vec2 o = vec2(i & 1, i >> 1), q = (base + o + 0.5) / size;
+        float other = distance(worldAt(q, min(textureLod(uDepth, q, 0.0).r, 0.99999)), uEye);
+        vec2 b = mix(1.0 - part, part, o);
+        float w = (b.x * b.y + 0.001) / (0.02 + abs(1.0 / other - 1.0 / mine) * mine);
+        sum += w * textureLod(uFog, q, 0.0);
+        total += w;
+    }
+    return sum / total;
 }
 void main() {
     vec3 col = texture(uScene, vUv).rgb;
@@ -59,6 +78,20 @@ void main() {
         r.y = max(r.y, 0.004);
         col = mix(col, mirror(p + vec3(0.0, 0.01, 0.0), normalize(r)), fres * smoothness);
     }
-    vec4 f = texture(uFog, vUv);
-    oColor = vec4(col * f.a + f.rgb, 1.0);
+    if (d >= 1.0) col = nightSky(ray);
+    vec4 f = fogAt(vUv, d);
+    col = col * f.a + f.rgb;
+    for (int i = 0; i < uLightCount; ++i) {
+        vec4 c = uViewProj * vec4(uLights[i].xyz, 1.0);
+        if (c.w <= 0.0) continue;
+        vec2 at = c.xy / c.w * 0.5 + 0.5;
+        if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0)))) continue;
+        float r = length((vUv - at) * uSize) * 1080.0 / uSize.y;
+        if (r > 40.0) continue;
+        vec3 thing = worldAt(at, min(textureLod(uDepth, at, 0.0).r, 0.999999));
+        if (distance(thing, uEye) < distance(uLights[i].xyz, uEye) - 12.0) continue;
+        vec3 tone = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.10, 0.06), uLights[i].w);
+        col += tone * (0.30 * exp(-r * r / 2.2) + 0.014 * exp(-r / 7.0));
+    }
+    oColor = vec4(col, 1.0);
 }

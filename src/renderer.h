@@ -39,15 +39,18 @@ private:
     static Model upload(const Mesh& m, float cell);
     void drawModel(const Model& m, const glm::mat4& viewProj, bool cull);
     void makeMaterials(int size);
+    void shadeMoon();
     void frameUniforms(Shader& s, const View& v);
 
     Shader gbuffer_, depth_, decal_, ssao_, volumetric_, lighting_, blur_, water_, fogApply_, bloom_, composite_, fxaa_;
-    Model solid_, terrain_, floor_, figure_;
+    Model solid_, terrain_, horizon_, floor_, figure_;
     std::vector<DecalMesh> decals_;
     GLuint colors_ = 0, normals_ = 0, groundMap_ = 0, siltMap_ = 0, planeVao_ = 0;
     glm::vec4 groundRect_{0}, siltRect_{0};
     glm::vec3 lamp_{0};
-    Target g_, ao_, aoBlur_, fog_, fogBlur_, scene_, fogged_, film_, shadow_, mips_[5];
+    glm::mat4 moonMat_{1};
+    std::vector<glm::vec4> lights_;
+    Target g_, ao_, aoBlur_, fog_, fogBlur_, scene_, fogged_, film_, shadow_, moon_, mips_[5];
     int outW_ = 0, outH_ = 0, triangles_ = 0;
     float frame_ = 0;
     glm::mat4 viewProj_{1}, shadowMat_{1};

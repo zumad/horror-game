@@ -40,13 +40,26 @@ void main() {
             n = normalize(vec3(-dx / meters.x, 1.0, -dz / meters.y));
             wet = h.g;
         } else {
-            wet = 0.6;
+            wet = 0.35;
         }
         vec2 p = vWorld.xz * SCALE[1];
         // Two sizes of the same mud, so the repeat never shows.
         vec4 a = texture(uColors, vec3(p, 1.0)), b = texture(uColors, vec3(p.yx * 0.37 + 0.31, 1.0));
         color = vec4(a.rgb * mix(vec3(1.0), b.rgb / 0.33, 0.6), a.a);
         vec2 da = texture(uNormals, vec3(p, 1.0)).xy * 2.0 - 1.0, db = texture(uNormals, vec3(p.yx * 0.37 + 0.31, 1.0)).yx * 2.0 - 1.0;
+        // No two stretches of a lake bed settle alike: pale silt, black peat, mats of dead weed.
+        float broad = noise(vec3(vWorld.xz * 0.13, 1.0)), patchy = noise(vec3(vWorld.xz * 0.45, 5.0)) * 0.7 + noise(vec3(vWorld.xz * 1.7, 9.0)) * 0.3;
+        color.rgb *= mix(0.72, 1.30, smoothstep(0.30, 0.72, broad));
+        color.rgb = mix(color.rgb, color.rgb * vec3(0.50, 0.62, 0.42), smoothstep(0.55, 0.70, patchy) * 0.8);
+        color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.35))) * vec3(1.55, 1.50, 1.40), smoothstep(0.56, 0.72, noise(vec3(vWorld.xz * 0.31, 13.0))) * 0.6 * (1.0 - wet));
+        // On the banks, every level the water ever stood at has left its line.
+        float bank = smoothstep(0.6, 2.2, vWorld.y);
+        if (bank > 0.0) {
+            float level = vWorld.y * 0.55 + 1.3 * noise(vec3(vWorld.xz * 0.09, 2.0)) + 0.25 * noise(vec3(vWorld.xz * 0.6, 4.0)), line = fract(level);
+            bank *= (1.0 - smoothstep(0.15, 0.6, fwidth(level))) * mix(0.25, 1.0, noise(vec3(vWorld.xz * 0.07, floor(level) * 3.7)));
+            color.rgb *= mix(1.0, mix(0.70, 1.40, smoothstep(0.10, 0.55, line) * (1.0 - smoothstep(0.80, 0.98, line))), bank * 0.75);
+            n = normalize(n + vec3(0.0, 0.6 * (smoothstep(0.55, 0.8, line) - 0.5), 0.0) * bank);
+        }
         float pool = smoothstep(0.72, 0.98, wet + 0.10 * (a.a - 0.5));
         vec2 d = (da + 0.7 * db) * (1.0 - pool) * 0.8;
         bent = normalize(vec3(n.x * (1.0 - 0.9 * pool) + d.x, n.y, n.z * (1.0 - 0.9 * pool) + d.y));
@@ -75,6 +88,9 @@ void main() {
         }
         bent = normalize(n + w.x * vec3(0.0, nx.y, nx.x) + w.y * vec3(ny.x, 0.0, ny.y) + w.z * vec3(nz.x, nz.y, 0.0));
         color.rgb *= sqrt(vTint.rgb);
+        // Weather: broad stains, and a tide mark of dried mud.
+        color.rgb *= mix(0.78, 1.14, noise(vWorld * vec3(0.55, 0.28, 0.55)));
+        if (vMaterial == 7) color.rgb *= mix(0.62, 1.10, noise(vec3(vWorld.x * 0.42, vWorld.y * 0.05, 3.0))) * mix(0.70, 1.0, smoothstep(1.0, 6.0, vWorld.y));
     }
     // Wet things are darker and shinier.
     color.rgb *= mix(1.0, 0.80, wet);

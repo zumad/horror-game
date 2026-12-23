@@ -72,6 +72,7 @@ private:
     void use();
     void say(const std::vector<Line>& lines, bool replace = true);
     void nextLine();
+    void caption(const std::string& text, float seconds);  // a sound, for those who can't hear it
     void hold(float dt, const Input& in);
     void notebook(const Input& in);
     void events(float dt);
@@ -114,6 +115,9 @@ private:
 
     std::deque<Line> lines_;
     float lineAge_ = 0;
+    std::string caption_;
+    float captionLeft_ = 0, captionFor_ = 1;
+    bool laughed_ = false;
     bool wasSolved_ = false;
 
     bool book_ = false, choosing_ = false;

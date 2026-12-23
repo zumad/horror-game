@@ -133,39 +133,55 @@ Buffer lapping() {
 
 // ---- the sounds that happen once
 
+// Footsteps are heard through a shoe and a coat: slow to start, and nothing sharp in them.
+Buffer soften(Buffer b, float hz) {
+    Filter one, two;
+    for (float& x : b) {
+        one.run(x, hz, 0.6f);
+        two.run(one.low, hz, 0.6f);
+        x = two.low;
+    }
+    return b;
+}
+float weight(float t, float at, float rise, float fall) {  // pressing down, then letting go
+    if (t < at) return 0;
+    const float in = std::min(1.0f, (t - at) / rise);
+    return in * in * (3 - 2 * in) * std::exp(-std::max(0.0f, t - at - rise) / fall);
+}
 Buffer stepMud(uint32_t seed) {
     Noise n(seed);
-    Filter low, suck, wet;
-    const float pull = n.range(0.16f, 0.22f), tone = n.range(0.85f, 1.2f);
-    return level(make(0.55f, [&, pull, tone](float t) {
-        const float press = std::exp(-t * 26) * std::min(1.0f, t * 250), lift = bump(t, pull + 0.05f, 0.055f);
-        low.run(n.next(), 170 * tone, 1.1f);
-        suck.run(n.next(), (420 + 1500 * std::max(0.0f, t - pull) * 3) * tone, 5);
-        wet.run(n.next(), 2100 * tone, 1.6f);
-        return 3.0f * low.low * press + 0.9f * suck.band * lift + 0.18f * wet.band * (press + 0.5f * lift);
-    }), 0.6f);
+    Filter low, body, wet;
+    const float tone = n.range(0.88f, 1.14f), lift = n.range(0.26f, 0.33f);
+    return level(soften(make(0.75f, [&, tone, lift](float t) {
+        const float heel = weight(t, 0.0f, 0.045f, 0.085f), toe = weight(t, 0.10f, 0.06f, 0.09f), pull = weight(t, lift, 0.09f, 0.07f);
+        low.run(n.next(), 95 * tone, 0.8f);
+        body.run(n.next(), 230 * tone, 0.7f);
+        wet.run(n.next(), (340 + 260 * pull) * tone, 1.3f);
+        return 3.2f * low.low * (heel + 0.7f * toe) + 0.9f * body.low * (0.8f * heel + toe) + 0.30f * wet.band * (0.4f * toe + pull);
+    }), 1100), 0.5f);
 }
 Buffer stepSilt(uint32_t seed) {
     Noise n(seed);
-    Filter low, grit;
-    const float tone = n.range(0.85f, 1.2f);
-    return level(make(0.35f, [&, tone](float t) {
-        const float heel = std::exp(-t * 34) * std::min(1.0f, t * 300), toe = 0.6f * bump(t, 0.12f, 0.035f);
-        low.run(n.next(), 210 * tone, 1.2f);
-        grit.run(n.next(), 1900 * tone, 0.9f);
-        return 2.4f * low.low * (heel + 0.6f * toe) + 0.14f * grit.band * (heel + toe);
-    }), 0.5f);
+    Filter low, body;
+    const float tone = n.range(0.88f, 1.14f);
+    return level(soften(make(0.55f, [&, tone](float t) {
+        const float heel = weight(t, 0.0f, 0.040f, 0.070f), toe = weight(t, 0.11f, 0.055f, 0.075f);
+        low.run(n.next(), 105 * tone, 0.8f);
+        body.run(n.next(), 300 * tone, 0.7f);
+        return 3.0f * low.low * (heel + 0.6f * toe) + 0.7f * body.low * (0.6f * heel + toe);
+    }), 900), 0.5f);
 }
 Buffer splash(uint32_t seed) {
     Noise n(seed);
-    Filter f, g;
-    const float tone = n.range(0.85f, 1.2f);
-    return level(make(0.7f, [&, tone](float t) {
-        const float e = std::min(1.0f, t * 120) * std::exp(-t * 9);
-        f.run(n.next(), (700 + 1800 * std::exp(-t * 14)) * tone, 1.4f);
-        g.run(n.next(), (900 + 500 * std::sin(t * 90) * std::exp(-t * 5)) * tone, 9);
-        return f.band * e + 0.5f * g.band * e;
-    }), 0.6f);
+    Filter low, f, g;
+    const float tone = n.range(0.88f, 1.14f);
+    return level(soften(make(0.95f, [&, tone](float t) {
+        const float e = weight(t, 0.0f, 0.05f, 0.13f), after = weight(t, 0.16f, 0.12f, 0.17f);
+        low.run(n.next(), 120 * tone, 0.8f);
+        f.run(n.next(), (420 + 380 * e) * tone, 0.9f);
+        g.run(n.next(), (560 + 160 * std::sin(t * 31)) * tone, 3.0f);
+        return 2.0f * low.low * e + 0.55f * f.band * e + 0.35f * g.band * after;
+    }), 1700), 0.5f);
 }
 Buffer drip(uint32_t seed) {
     Noise n(seed);
@@ -259,12 +275,12 @@ Buffer laugh() {
     struct Puff { float at, len, pitch, gain; };
     const Puff puffs[] = {{0.05f, 0.13f, 455, 0.75f}, {0.25f, 0.12f, 500, 1.0f}, {0.43f, 0.11f, 478, 0.95f}, {0.60f, 0.11f, 450, 0.85f},
                           {0.77f, 0.10f, 425, 0.65f}, {0.95f, 0.12f, 400, 0.45f}, {1.62f, 0.14f, 470, 0.55f}, {1.83f, 0.20f, 430, 0.5f}};
-    return level(make(2.4f, [&](float t) {
+    Buffer dry = make(5.2f, [&](float t) {
         float e = 0, hz = 440;
         for (const Puff& p : puffs)
             if (t > p.at && t < p.at + p.len + 0.12f) {
                 const float x = (t - p.at) / p.len;
-                e = p.gain * std::min(1.0f, x * 6) * std::exp(-std::max(0.0f, x - 0.5f) * 3.6f);
+                e = p.gain * std::min(1.0f, x * 5) * std::exp(-std::max(0.0f, x - 0.5f) * 3.6f);
                 hz = p.pitch * (1.07f - 0.13f * x) * (1 + 0.012f * std::sin(t * 41));
             }
         ph += hz / kRateF;
@@ -275,9 +291,24 @@ Buffer laugh() {
         f3.run(src, 3500, 8);
         const float gasp = 0.5f * bump(t, 1.34f, 0.10f);
         air.run(n.next(), 2100, 1.6f);
-        dull.run(e * (f1.band + 0.55f * f2.band + 0.22f * f3.band) + 0.25f * air.band * (gasp + 0.4f * e), 2700, 0.7f);
+        dull.run(e * (f1.band + 0.75f * f2.band + 0.35f * f3.band) + 0.25f * air.band * (gasp + 0.4f * e), 3600, 0.7f);
         return dull.low;
-    }), 0.5f);
+    });
+    // Round and round the stones on its way up.
+    Buffer out = dry;
+    const int delay[4] = {1409, 1777, 2269, 2917};
+    for (int k = 0; k < 4; ++k) {
+        Buffer line(static_cast<size_t>(delay[k]), 0.0f);
+        float lp = 0;
+        for (size_t s = 0; s < dry.size(); ++s) {
+            float& cell = line[s % line.size()];
+            const float heard = cell;
+            lp += 0.30f * (heard - lp);
+            cell = dry[s] + 0.83f * lp;
+            out[s] += 0.30f * heard;
+        }
+    }
+    return level(out, 0.75f);
 }
 Buffer swell() {
     Noise n(37);

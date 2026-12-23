@@ -15,7 +15,8 @@ using glm::vec3;
 using glm::vec4;
 
 static constexpr float kNear = 0.04f;
-static constexpr int kShadowSize = 2048;
+static constexpr int kShadowSize = 2048, kMoonSize = 4096;
+static const vec3 kMoon = glm::normalize(vec3(0.55f, 0.385f, -0.77f));  // last quarter, up since midnight
 
 Renderer::Model Renderer::upload(const Mesh& m, float cell) {
     // Sort triangles into squares of ground, so what is out of sight can be skipped.
@@ -156,11 +157,13 @@ void Renderer::init(const World& w, Ui& ui, int materialSize) {
 
     solid_ = upload(w.solid, 4.0f);
     terrain_ = upload(w.terrain, 8.0f);
+    horizon_ = upload(w.horizon, 40.0f);
     floor_ = upload(w.floor, 100.0f);
     figure_ = upload(w.figure, 100.0f);
     groundMap_ = heightTexture(w.ground, groundRect_);
     siltMap_ = heightTexture(w.silt, siltRect_);
     lamp_ = w.lamp;
+    lights_ = w.lights;
 
     for (const Decal& d : w.decals) {
         std::vector<vec4> v;
@@ -197,6 +200,31 @@ void Renderer::init(const World& w, Ui& ui, int materialSize) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    shadeMoon();
+}
+
+// Nothing that the moon throws a shadow of ever moves, so this is drawn once.
+void Renderer::shadeMoon() {
+    moon_.make(kMoonSize, kMoonSize, {}, true);
+    glBindTexture(GL_TEXTURE_2D, moon_.depth);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    const vec3 middle(0, 0, -4);
+    moonMat_ = glm::ortho(-52.0f, 52.0f, -34.0f, 34.0f, 1.0f, 220.0f) * glm::lookAt(middle + kMoon * 110.0f, middle, vec3(0, 1, 0));
+    moon_.use();
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(2.0f, 3.0f);
+    depth_.use();
+    depth_.set("uViewProj", moonMat_);
+    depth_.set("uModel", mat4(1));
+    drawModel(solid_, moonMat_, true);
+    drawModel(terrain_, moonMat_, true);
+    glDisable(GL_POLYGON_OFFSET_FILL);
 }
 
 void Renderer::resize(int width, int height, float renderScale) {
@@ -239,6 +267,9 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uTime", v.time);
     s.set("uFrame", frame_);
     s.bind("uShadow", 7, shadow_.depth);
+    s.set("uMoon", kMoon);
+    s.set("uMoonMat", moonMat_);
+    s.bind("uMoonShadow", 6, moon_.depth);
 }
 
 void Renderer::draw(const View& v, GLuint output) {
@@ -293,6 +324,7 @@ void Renderer::draw(const View& v, GLuint output) {
     gbuffer_.set("uGround", 1);
     gbuffer_.set("uHeightmapRect", groundRect_);
     drawModel(terrain_, viewProj_, true);
+    drawModel(horizon_, viewProj_, true);
     gbuffer_.bind("uHeightmap", 2, siltMap_);
     gbuffer_.set("uHeightmapRect", siltRect_);
     drawModel(floor_, viewProj_, true);
@@ -365,6 +397,9 @@ void Renderer::draw(const View& v, GLuint output) {
     fogApply_.bind("uDepth", 2, g_.depth);
     fogApply_.bind("uAlbedo", 3, g_.color[0]);
     fogApply_.bind("uNormal", 4, g_.color[1]);
+    for (size_t k = 0; k < lights_.size() && k < 16; ++k) fogApply_.set(("uLights[" + std::to_string(k) + "]").c_str(), lights_[k]);
+    fogApply_.set("uLightCount", static_cast<int>(std::min<size_t>(lights_.size(), 16)));
+    fogApply_.set("uSize", vec2(scene_.w, scene_.h));
     drawFullscreen();
 
     bloom_.use();
