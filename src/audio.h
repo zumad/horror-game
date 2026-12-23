@@ -7,14 +7,15 @@
 #include <glm/glm.hpp>
 
 enum class Sound {
-    StepMud, StepSilt, StepSplash,  // each has four variants, picked at random
+    StepMud, StepSilt, StepSplash, StepWood,  // each has four variants, picked at random
     Drip, Groan, Click, Page, Pencil, Ring, PickUp, HangUp, Laugh, Swell, Cloth, Metal,
+    Bell, Car, Pipe, Glass, Drawer, SignOff,  // the office
     Count,
 };
 
 // How loud each of the endless sounds should be. The mixer glides toward these.
 struct Ambience {
-    float wind = 0, drone = 0, well = 0, line = 0, water = 0;
+    float wind = 0, drone = 0, well = 0, line = 0, water = 0, rain = 0, buzz = 0;
     float room = 0;  // 0 open air, 1 the stone room's echo
 };
 

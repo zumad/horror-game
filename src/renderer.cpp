@@ -15,8 +15,7 @@ using glm::vec3;
 using glm::vec4;
 
 static constexpr float kNear = 0.04f;
-static constexpr int kShadowSize = 2048, kMoonSize = 4096;
-static const vec3 kMoon = glm::normalize(vec3(0.55f, 0.385f, -0.77f));  // last quarter, up since midnight
+static constexpr int kShadowSize = 2048;
 
 Renderer::Model Renderer::upload(const Mesh& m, float cell) {
     // Sort triangles into squares of ground, so what is out of sight can be skipped.
@@ -89,7 +88,7 @@ void Renderer::drawModel(const Model& m, const mat4& viewProj, bool cull) {
 
 void Renderer::makeMaterials(int size) {
     Shader paint("fullscreen.vert", "matgen.frag"), bend("fullscreen.vert", "matnormal.frag");
-    const float strength[M_COUNT] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f};
+    const float strength[M_COUNT] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f, 2, 2, 1, 0.3f};
     const int levels = static_cast<int>(std::log2(size)) + 1;
     for (GLuint* tex : {&colors_, &normals_}) {
         glGenTextures(1, tex);
@@ -140,7 +139,7 @@ static GLuint heightTexture(const Heightmap& h, vec4& rect) {
     return t;
 }
 
-void Renderer::init(const World& w, Ui& ui, int materialSize) {
+void Renderer::init(int materialSize) {
     gbuffer_ = Shader("gbuffer.vert", "gbuffer.frag");
     depth_ = Shader("depth.vert", "depth.frag");
     decal_ = Shader("decal.vert", "decal.frag");
@@ -154,35 +153,6 @@ void Renderer::init(const World& w, Ui& ui, int materialSize) {
     composite_ = Shader("fullscreen.vert", "composite.frag");
     fxaa_ = Shader("fullscreen.vert", "fxaa.frag");
     makeMaterials(materialSize);
-
-    solid_ = upload(w.solid, 4.0f);
-    terrain_ = upload(w.terrain, 8.0f);
-    horizon_ = upload(w.horizon, 40.0f);
-    floor_ = upload(w.floor, 100.0f);
-    figure_ = upload(w.figure, 100.0f);
-    groundMap_ = heightTexture(w.ground, groundRect_);
-    siltMap_ = heightTexture(w.silt, siltRect_);
-    lamp_ = w.lamp;
-    lights_ = w.lights;
-
-    for (const Decal& d : w.decals) {
-        std::vector<vec4> v;
-        DecalMesh m{};
-        m.tex = ui.decal(Face::Type, d.text, v);
-        for (vec4& p : v) p.x *= d.height, p.y *= d.height;
-        GLuint vbo;
-        glGenVertexArrays(1, &m.vao);
-        glGenBuffers(1, &vbo);
-        glBindVertexArray(m.vao);
-        glBindBuffer(GL_ARRAY_BUFFER, vbo);
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(v.size() * sizeof(vec4)), v.data(), GL_STATIC_DRAW);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
-        m.count = static_cast<GLsizei>(v.size());
-        m.transform = d.transform;
-        m.color = d.color;
-        decals_.push_back(m);
-    }
 
     const float plane[] = {-1, -1, 0, 0, 1, -1, 1, 0, 1, 1, 1, 1, -1, -1, 0, 0, 1, 1, 1, 1, -1, 1, 0, 1};
     GLuint vbo;
@@ -200,30 +170,60 @@ void Renderer::init(const World& w, Ui& ui, int materialSize) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    shadeMoon();
 }
 
-// Nothing that the moon throws a shadow of ever moves, so this is drawn once.
-void Renderer::shadeMoon() {
-    moon_.make(kMoonSize, kMoonSize, {}, true);
-    glBindTexture(GL_TEXTURE_2D, moon_.depth);
+void Renderer::load(const Place& w, Ui& ui) {
+    Loaded& l = places_[&w];
+    l.solid = upload(w.solid, 4.0f);
+    l.terrain = upload(w.terrain, 8.0f);
+    l.horizon = upload(w.horizon, 40.0f);
+    l.floor = upload(w.floor, 100.0f);
+    l.figure = upload(w.figure, 100.0f);
+    for (const Mesh& m : w.props) l.props.push_back(upload(m, 100.0f));
+    if (w.ground.w) l.groundMap = heightTexture(w.ground, l.groundRect);
+    if (w.silt.w) l.siltMap = heightTexture(w.silt, l.siltRect);
+
+    for (const Decal& d : w.decals) {
+        std::vector<vec4> v;
+        DecalMesh m{};
+        m.tex = ui.decal(Face::Type, d.text, v);
+        for (vec4& p : v) p.x *= d.height, p.y *= d.height;
+        GLuint vbo;
+        glGenVertexArrays(1, &m.vao);
+        glGenBuffers(1, &vbo);
+        glBindVertexArray(m.vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(v.size() * sizeof(vec4)), v.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+        m.count = static_cast<GLsizei>(v.size());
+        m.transform = d.transform;
+        m.color = d.color;
+        l.decals.push_back(m);
+    }
+
+    shadeKey(w, l);
+}
+
+// Nothing that the great light throws a shadow of ever moves, so this is drawn once.
+void Renderer::shadeKey(const Place& w, Loaded& l) {
+    l.keyShadow.make(w.keySize, w.keySize, {}, true);
+    glBindTexture(GL_TEXTURE_2D, l.keyShadow.depth);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    const vec3 middle(0, 0, -4);
-    moonMat_ = glm::ortho(-52.0f, 52.0f, -34.0f, 34.0f, 1.0f, 220.0f) * glm::lookAt(middle + kMoon * 110.0f, middle, vec3(0, 1, 0));
-    moon_.use();
+    l.keyShadow.use();
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glClear(GL_DEPTH_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(2.0f, 3.0f);
     depth_.use();
-    depth_.set("uViewProj", moonMat_);
+    depth_.set("uViewProj", w.keyView);
     depth_.set("uModel", mat4(1));
-    drawModel(solid_, moonMat_, true);
-    drawModel(terrain_, moonMat_, true);
+    drawModel(l.solid, w.keyView, true);
+    drawModel(l.terrain, w.keyView, true);
     glDisable(GL_POLYGON_OFFSET_FILL);
 }
 
@@ -243,16 +243,19 @@ void Renderer::resize(int width, int height, float renderScale) {
     for (int k = 0; k < 5; ++k) mips_[k].make(std::max(4, w >> (k + 1)), std::max(4, h >> (k + 1)), {GL_RGBA16F}, false);
 }
 
-void Renderer::groundChanged(const Heightmap& m, bool indoors, glm::ivec4 b) {
+void Renderer::groundChanged(const Place& w, bool indoors, glm::ivec4 b) {
     if (b.z <= b.x || b.w <= b.y) return;
-    glBindTexture(GL_TEXTURE_2D, indoors ? siltMap_ : groundMap_);
+    const Heightmap& m = indoors ? w.silt : w.ground;
+    const Loaded& l = places_.at(&w);
+    glBindTexture(GL_TEXTURE_2D, indoors ? l.siltMap : l.groundMap);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, m.w);
     glTexSubImage2D(GL_TEXTURE_2D, 0, b.x, b.y, b.z - b.x, b.w - b.y, GL_RG, GL_FLOAT, &m.data[static_cast<size_t>(b.y) * m.w + b.x]);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
 
 void Renderer::frameUniforms(Shader& s, const View& v) {
-    const vec3 torch = vec3(1.0f, 0.84f, 0.63f) * 9.5f * v.torch;
+    const Place& w = *v.place;
+    const vec3 torch = v.torchTint * 9.5f * v.torch;
     s.set("uViewProj", viewProj_);
     s.set("uInvViewProj", glm::inverse(viewProj_));
     s.set("uShadowMat", shadowMat_);
@@ -263,16 +266,27 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uBouncePos", v.torchHit.point + v.torchHit.normal * 0.12f);
     s.set("uBounceNormal", v.torchHit.normal);
     s.set("uBounceColor", torch * v.torchHit.albedo * 0.17f);
-    s.set("uLamp", lamp_);
+    s.set("uTorchWide", v.torchWide);
+    s.set("uLamp", w.lamp);
+    s.set("uRoom", w.air == Place::Air::Room ? 1 : 0);
+    s.set("uKeyAt", w.key);
+    s.set("uKey", v.key);
+    s.set("uWindow", w.window);
+    s.set("uWindowZ", w.windowZ);
+    for (size_t k = 0; k < 6; ++k) {
+        const Glow g = k < w.glows.size() ? w.glows[k] : Glow{vec3(0), vec3(0)};
+        s.set(("uGlowAt[" + std::to_string(k) + "]").c_str(), g.at);
+        s.set(("uGlowColor[" + std::to_string(k) + "]").c_str(), g.keyed ? g.color * v.key : g.color);
+    }
     s.set("uTime", v.time);
     s.set("uFrame", frame_);
     s.bind("uShadow", 7, shadow_.depth);
-    s.set("uMoon", kMoon);
-    s.set("uMoonMat", moonMat_);
-    s.bind("uMoonShadow", 6, moon_.depth);
+    s.set("uKeyMat", w.keyView);
+    s.bind("uKeyShadow", 6, places_.at(&w).keyShadow.depth);
 }
 
 void Renderer::draw(const View& v, GLuint output) {
+    const Loaded& l = places_.at(v.place);
     frame_ = std::fmod(frame_ + 1.0f, 64.0f);
     triangles_ = 0;
     const float aspect = static_cast<float>(outW_) / static_cast<float>(outH_);
@@ -290,7 +304,7 @@ void Renderer::draw(const View& v, GLuint output) {
     // What the flashlight sees.
     if (v.torch > 0) {
         const vec3 su = std::abs(v.torchDir.y) > 0.95f ? vec3(0, 0, 1) : vec3(0, 1, 0);
-        shadowMat_ = glm::perspective(1.14f, 1.0f, 0.10f, 45.0f) * glm::lookAt(v.torchPos, v.torchPos + v.torchDir, su);
+        shadowMat_ = glm::perspective(std::min(1.14f * v.torchWide, 2.5f), 1.0f, 0.10f, 45.0f) * glm::lookAt(v.torchPos, v.torchPos + v.torchDir, su);
         shadow_.use();
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_POLYGON_OFFSET_FILL);
@@ -298,10 +312,14 @@ void Renderer::draw(const View& v, GLuint output) {
         depth_.use();
         depth_.set("uViewProj", shadowMat_);
         depth_.set("uModel", mat4(1));
-        drawModel(solid_, shadowMat_, true);
-        drawModel(terrain_, shadowMat_, true);
+        drawModel(l.solid, shadowMat_, true);
+        drawModel(l.terrain, shadowMat_, true);
         depth_.set("uModel", figure);
-        drawModel(figure_, shadowMat_, false);
+        drawModel(l.figure, shadowMat_, false);
+        for (const View::Prop& p : v.props) {
+            depth_.set("uModel", p.at);
+            drawModel(l.props[p.which], shadowMat_, false);
+        }
         glDisable(GL_POLYGON_OFFSET_FILL);
     }
 
@@ -316,21 +334,25 @@ void Renderer::draw(const View& v, GLuint output) {
     gbuffer_.set("uGround", 0);
     gbuffer_.bind("uColors", 0, colors_, GL_TEXTURE_2D_ARRAY);
     gbuffer_.bind("uNormals", 1, normals_, GL_TEXTURE_2D_ARRAY);
-    gbuffer_.bind("uHeightmap", 2, groundMap_);
-    drawModel(solid_, viewProj_, true);
+    gbuffer_.bind("uHeightmap", 2, l.groundMap);
+    drawModel(l.solid, viewProj_, true);
     gbuffer_.set("uModel", figure);
-    drawModel(figure_, viewProj_, false);
+    drawModel(l.figure, viewProj_, false);
+    for (const View::Prop& p : v.props) {
+        gbuffer_.set("uModel", p.at);
+        drawModel(l.props[p.which], viewProj_, false);
+    }
     gbuffer_.set("uModel", mat4(1));
     gbuffer_.set("uGround", 1);
-    gbuffer_.set("uHeightmapRect", groundRect_);
-    drawModel(terrain_, viewProj_, true);
-    drawModel(horizon_, viewProj_, true);
-    gbuffer_.bind("uHeightmap", 2, siltMap_);
-    gbuffer_.set("uHeightmapRect", siltRect_);
-    drawModel(floor_, viewProj_, true);
+    gbuffer_.set("uHeightmapRect", l.groundRect);
+    drawModel(l.terrain, viewProj_, true);
+    drawModel(l.horizon, viewProj_, true);
+    gbuffer_.bind("uHeightmap", 2, l.siltMap);
+    gbuffer_.set("uHeightmapRect", l.siltRect);
+    drawModel(l.floor, viewProj_, true);
     decal_.use();
     decal_.set("uViewProj", viewProj_);
-    for (const DecalMesh& d : decals_) {
+    for (const DecalMesh& d : l.decals) {
         decal_.set("uModel", d.transform);
         decal_.set("uColor", d.color);
         decal_.bind("uAtlas", 0, d.tex);
@@ -397,9 +419,10 @@ void Renderer::draw(const View& v, GLuint output) {
     fogApply_.bind("uDepth", 2, g_.depth);
     fogApply_.bind("uAlbedo", 3, g_.color[0]);
     fogApply_.bind("uNormal", 4, g_.color[1]);
-    for (size_t k = 0; k < lights_.size() && k < 16; ++k) fogApply_.set(("uLights[" + std::to_string(k) + "]").c_str(), lights_[k]);
-    fogApply_.set("uLightCount", static_cast<int>(std::min<size_t>(lights_.size(), 16)));
+    for (size_t k = 0; k < v.place->lights.size() && k < 16; ++k) fogApply_.set(("uLights[" + std::to_string(k) + "]").c_str(), v.place->lights[k]);
+    fogApply_.set("uLightCount", static_cast<int>(std::min<size_t>(v.place->lights.size(), 16)));
     fogApply_.set("uSize", vec2(scene_.w, scene_.h));
+
     drawFullscreen();
 
     bloom_.use();

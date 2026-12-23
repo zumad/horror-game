@@ -8,6 +8,7 @@ SceneScript build() {
     SceneScript s;
     s.place = "The well house";
     s.time = "Harken, 3.20am";
+    s.book = "Pask, H.    the well house";
     s.arrival = {
         {VO, "Two hundred steps down, and then there weren't any more."},
         {VO, "Somewhere out here was a man named Howard Pask. His wife wanted him back. She'd said the well house was the first thing I'd come to."},

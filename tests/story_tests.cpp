@@ -35,6 +35,23 @@ static void theScriptIsWellFormed() {
     }
 }
 
+static void theOfficeIsWellFormed() {
+    Story s(officeScript());
+    std::set<std::string> ids;
+    for (const auto& e : s.script().examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.lines.empty() && !e.prompt.empty());
+        CHECK(!s.examine(e.id).empty());
+    }
+    CHECK(s.notes().empty());  // nothing in the office is about the case
+    CHECK(s.stage() == Stage::Searching && s.findingState() == FindingState::Hidden);
+    CHECK(s.script().call.choices.size() == 2);
+    for (const auto& c : s.script().call.choices) CHECK(!c.lines.empty() && !c.reports);
+    CHECK(!s.script().call.closing.empty() && !s.script().leaving.empty());
+    s.note(s.script().call.note);
+    CHECK(s.notes().size() == 1 && !s.notes()[0].empty());
+}
+
 static void theSentenceOpensOnlyWithEveryFact() {
     Story s(wellhouseScript());
     const auto& needs = s.script().finding.needs;
@@ -109,6 +126,7 @@ static void whatIsToldIsLost() {
 
 int main() {
     theScriptIsWellFormed();
+    theOfficeIsWellFormed();
     theSentenceOpensOnlyWithEveryFact();
     lookingTwiceNotesOnce();
     everyWrongSentenceIsRefusedAndTheRightOneIsNot();

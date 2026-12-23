@@ -155,6 +155,31 @@ void main() {
         h = 0.5;
         c = mix(vec3(0.03, 0.035, 0.035), vec3(0.16, 0.14, 0.11), smoothstep(0.4, 0.7, dirt));
         r = 0.08 + 0.5 * smoothstep(0.4, 0.7, dirt);
+    } else if (uLayer == 16) {  // plaster, painted twice, smoked in for years
+        float big = tfbm(uv, 3.0, 5, 161.0), fine = tfbm(uv, 40.0, 4, 162.0);
+        vec2 cr = cells(uv + 0.03 * tfbm(uv, 8.0, 4, 163.0), 3.0, 164.0);
+        float crack = smoothstep(0.012, 0.0, cr.y - cr.x) * smoothstep(0.5, 0.65, tfbm(uv, 3.0, 3, 165.0));
+        h = 0.6 + 0.10 * fine + 0.10 * tnoise(uv, 12.0, 166.0) - 0.5 * crack;
+        c = mix(vec3(0.40, 0.385, 0.33), vec3(0.54, 0.52, 0.45), big) * (0.92 + 0.12 * fine) * (1.0 - 0.6 * crack);
+        c = mix(c, vec3(0.30, 0.25, 0.17), 0.45 * stain(uv, 167.0, 0.56, 0.74));
+        r = 0.78;
+    } else if (uLayer == 17) {  // varnished wood, grain along x
+        vec2 g = vec2(uv.x, uv.y + 0.03 * (tnoise(uv, 3.0, 171.0) - 0.5));
+        float grain = 0.55 * tnoise(vec2(g.x * 0.0625, g.y), 48.0, 172.0) + 0.3 * tnoise(vec2(g.x * 0.0625, g.y), 128.0, 173.0) + 0.15 * tnoise(vec2(g.x * 0.25, g.y), 64.0, 174.0);
+        float scratch = smoothstep(0.86, 0.97, tnoise(vec2(uv.x * 0.125 + uv.y * 3.0, uv.y), 64.0, 175.0));
+        h = 0.5 + 0.12 * grain - 0.15 * scratch;
+        c = mix(vec3(0.060, 0.030, 0.015), vec3(0.185, 0.100, 0.052), grain) + 0.05 * scratch;
+        r = 0.30 + 0.18 * tfbm(uv, 6.0, 5, 176.0) + 0.2 * scratch;
+    } else if (uLayer == 18) {  // paper and card. White: the mesh tints it.
+        float fiber = tfbm(uv, 48.0, 4, 181.0), age = tfbm(uv, 4.0, 5, 182.0);
+        h = 0.5 + 0.10 * fiber;
+        c = mix(vec3(0.78, 0.74, 0.64), vec3(0.88, 0.86, 0.80), age) * (0.93 + 0.1 * fiber);
+        r = 0.88;
+    } else if (uLayer == 19) {  // bakelite and enamel. White: the mesh tints it.
+        float wipe = tfbm(uv, 5.0, 5, 191.0);
+        h = 0.5;
+        c = vec3(0.90 + 0.10 * wipe);
+        r = 0.16 + 0.22 * smoothstep(0.45, 0.75, wipe);
     } else {
         c = vec3(0.0);
         r = 1.0;

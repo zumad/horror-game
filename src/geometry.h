@@ -10,7 +10,9 @@
 enum Material : int {
     M_STONE, M_MUD, M_IRON, M_WOOD, M_CANVAS, M_WOOL, M_KNIT, M_CONCRETE,
     M_SILT, M_WEED, M_SHELL, M_LEATHER, M_LEAD, M_PAINT, M_GLASS, M_VOID,
-    M_COUNT
+    M_PLASTER, M_VARNISH, M_PAPER, M_ENAMEL,
+    M_COUNT,
+    M_GLOW = M_COUNT  // gives light; tint.a over 0.5 follows the place's great light
 };
 
 struct Vertex {

@@ -130,6 +130,36 @@ Buffer lapping() {
         return f.band * (0.15f + w) + 0.2f * g.band * w;
     }), 2), 0.4f);
 }
+// Rain on a street, and nearer: drops on the glass and on the tin of the sill.
+Buffer rain() {
+    Noise n(9);
+    Filter far, near, glass, tin;
+    float drop = 0, big = 0;
+    return level(loop(make(19, [&](float t) {
+        far.run(n.next(), 1500 + 250 * std::sin(t * 0.41f), 0.5f);
+        near.run(n.next(), 420, 0.6f);
+        if (n.next() > 0.9975f) drop = n.range(0.2f, 1.0f);
+        if (n.next() > 0.99985f) big = n.range(0.5f, 1.0f);
+        drop *= 0.985f;
+        big *= 0.994f;
+        glass.run(drop * n.next(), 2300, 1.4f);
+        tin.run(big * n.next(), 760, 5);
+        const float gust = 0.85f + 0.15f * std::sin(t * 0.63f + 2 * std::sin(t * 0.19f));
+        return gust * (0.55f * far.band + 0.35f * near.low) + 1.1f * glass.band + 1.3f * tin.band;
+    }), 2), 0.45f);
+}
+// Neon: twice the mains, and everything above it, through a sheet of glass.
+Buffer neon() {
+    Noise n(10);
+    Filter f;
+    float ph = 0;
+    return level(loop(make(8, [&](float t) {
+        ph += 120.0f / kRateF;
+        const float x = ph - std::floor(ph), spike = std::exp(-x * 9) - 0.11f;
+        f.run(spike * (0.8f + 0.2f * std::sin(t * 5.3f)) + 0.05f * n.next(), 1500, 0.8f);
+        return f.low + 0.25f * std::sin(2 * kPi * 120 * t);
+    }), 1), 0.35f);
+}
 
 // ---- the sounds that happen once
 
@@ -182,6 +212,22 @@ Buffer splash(uint32_t seed) {
         g.run(n.next(), (560 + 160 * std::sin(t * 31)) * tone, 3.0f);
         return 2.0f * low.low * e + 0.55f * f.band * e + 0.35f * g.band * after;
     }), 1700), 0.5f);
+}
+// Leather on old boards, with a rug between. Now and then a board has something to say.
+Buffer stepWood(uint32_t seed) {
+    Noise n(seed);
+    Filter low, body, board;
+    const float tone = n.range(0.90f, 1.12f), creak = seed % 4 == 1 ? 0.10f : 0.0f;
+    float ph = 0;
+    return level(soften(make(0.6f, [&, tone, creak](float t) {
+        const float heel = weight(t, 0.0f, 0.020f, 0.050f), toe = weight(t, 0.12f, 0.030f, 0.045f);
+        low.run(n.next(), 88 * tone, 1.6f);
+        body.run(n.next(), 260 * tone, 0.9f);
+        board.run(n.next() * (heel + 0.6f * toe), 172 * tone, 7);
+        ph += (310 + 130 * t + 14 * std::sin(t * 57)) / kRateF;
+        const float groan = creak * weight(t, 0.10f, 0.12f, 0.10f) * (2 * (ph - std::floor(ph)) - 1);
+        return 2.6f * low.low * (heel + 0.5f * toe) + 0.6f * body.low * (heel + 0.8f * toe) + 0.9f * board.band + groan;
+    }), 1000), 0.5f);
 }
 Buffer drip(uint32_t seed) {
     Noise n(seed);
@@ -257,6 +303,88 @@ Buffer ringing() {
         x = box.low;
     }
     return level(out, 0.6f);
+}
+// The desk telephone: two brass gongs, a clapper that keeps time, and a desk to stand on.
+Buffer bell() {
+    Buffer out(static_cast<size_t>(2.7f * kRateF), 0.0f);
+    Noise n(35);
+    const float partial[5] = {1.0f, 1.51f, 2.63f, 3.92f, 5.2f}, amount[5] = {1.0f, 0.35f, 0.40f, 0.16f, 0.07f}, decay[5] = {4.2f, 6, 9, 15, 24};
+    int k = 0;
+    for (float at = 0; at < 1.55f; at += n.range(0.0485f, 0.0515f), ++k) {
+        const float base = k % 2 ? 1397.0f : 1109.0f, hit = n.range(0.85f, 1.0f);
+        const size_t from = static_cast<size_t>(at * kRateF);
+        for (size_t i = from; i < out.size(); ++i) {
+            const float t = static_cast<float>(i - from) / kRateF;
+            if (t > 1.1f) break;
+            float x = 0;
+            for (int p = 0; p < 5; ++p) x += amount[p] * std::sin(2 * kPi * base * partial[p] * t) * std::exp(-t * decay[p]);
+            out[i] += hit * x * std::min(1.0f, t * 1200) + 0.5f * hit * std::sin(2 * kPi * 215 * t) * std::exp(-t * 55);
+        }
+    }
+    Filter shell;
+    for (float& x : out) {
+        shell.run(x, 3800, 0.7f);
+        x = shell.low;
+    }
+    return level(out, 0.55f);
+}
+// Tires on a wet street, three floors down.
+Buffer car() {
+    Noise n(42);
+    Filter hiss, low;
+    float ph = 0;
+    return level(make(7.5f, [&](float t) {
+        const float e = std::pow(bump(t, 3.4f, 1.7f), 1.3f) * std::min(1.0f, t) * std::min(1.0f, 7.5f - t), pass = glm::smoothstep(2.9f, 4.1f, t);
+        hiss.run(n.next(), 1300 - 420 * pass, 0.6f);
+        ph += (47 - 6 * pass) / kRateF;
+        low.run(2 * (ph - std::floor(ph)) - 1, 150, 0.9f);
+        return e * (hiss.band + 0.30f * low.low);
+    }), 0.4f);
+}
+Buffer pipe(uint32_t seed) {  // the heat coming up
+    Noise n(seed);
+    Buffer out(static_cast<size_t>(3.2f * kRateF), 0.0f);
+    float at = 0.05f;
+    for (int k = 0; k < 5; ++k, at += n.range(0.16f, 0.75f)) {
+        const float gain = n.range(0.25f, 1.0f), hz = 196 * n.range(0.97f, 1.03f);
+        for (size_t i = static_cast<size_t>(at * kRateF); i < out.size(); ++i) {
+            const float t = static_cast<float>(i) / kRateF - at;
+            if (t > 0.8f) break;
+            out[i] += gain * (std::sin(2 * kPi * hz * t) * std::exp(-t * 13) + 0.5f * std::sin(2 * kPi * hz * 2.71f * t) * std::exp(-t * 21) + 0.22f * std::sin(2 * kPi * hz * 5.2f * t) * std::exp(-t * 34)) * std::min(1.0f, t * 700);
+        }
+    }
+    return level(soften(out, 1600), 0.35f);
+}
+Buffer glass() {
+    return level(make(0.8f, [&](float t) {
+        float x = 0;
+        for (float hz : {1870.0f, 3120.0f, 4730.0f}) {  // the bottle, and the glass beside it
+            x += 1870 / hz * std::sin(2 * kPi * hz * t) * std::exp(-t * 11);
+            if (t > 0.13f) x += 700 / hz * std::sin(2 * kPi * hz * 1.02f * (t - 0.13f)) * std::exp(-(t - 0.13f) * 14);
+        }
+        return x * std::min(1.0f, t * 800);
+    }), 0.22f);
+}
+Buffer drawer() {
+    Noise n(43);
+    Filter rub, box;
+    return level(soften(make(0.8f, [&](float t) {
+        const float slide = weight(t, 0.02f, 0.12f, 0.16f), stop = weight(t, 0.46f, 0.008f, 0.05f);
+        rub.run(n.next(), 420 + 260 * t, 1.2f);
+        box.run(n.next(), 140, 3);
+        return rub.band * slide * (0.7f + 0.3f * std::sin(t * 170)) + 2.4f * box.low * (stop + 0.3f * slide);
+    }), 1900), 0.4f);
+}
+Buffer signOff() {  // a relay somewhere, and then the tubes letting go
+    Noise n(44);
+    Filter f;
+    float ph = 0;
+    return level(make(1.4f, [&](float t) {
+        ph += 120.0f / kRateF;
+        const float buzz = t < 0.5f ? (std::sin(t * 90) > 0.2f ? 1.0f : 0.2f) * (0.5f - t) * 2 : 0.0f;
+        f.run(std::exp(-(ph - std::floor(ph)) * 8) * buzz + 0.9f * n.next() * (std::exp(-t * 70) + (t > 0.5f ? std::exp(-(t - 0.5f) * 60) : 0.0f)), 1100, 1.1f);
+        return f.band + 0.7f * std::sin(2 * kPi * 82 * t) * (t > 0.5f ? std::exp(-(t - 0.5f) * 14) : 0.0f);
+    }), 0.4f);
 }
 Buffer clunk(uint32_t seed, float tone) {
     Noise n(seed);
@@ -387,7 +515,7 @@ struct Audio::Impl {
     };
     std::mutex lock;
     std::vector<Buffer> once[static_cast<int>(Sound::Count)];
-    Buffer windL, windR, droneBuf, wellBuf, lineBuf, waterBuf;
+    Buffer windL, windR, droneBuf, wellBuf, lineBuf, waterBuf, rainBuf, buzzBuf;
     std::vector<Voice> voices;
     Ambience target, now;
     Reverb reverb;
@@ -450,6 +578,8 @@ struct Audio::Impl {
             now.well += (target.well - now.well) * glide;
             now.water += (target.water - now.water) * glide;
             now.line += (target.line - now.line) * quick;
+            now.rain += (target.rain - now.rain) * glide;
+            now.buzz += (target.buzz - now.buzz) * quick;
             now.room += (target.room - now.room) * glide * 2;
             volumeNow += (volume - volumeNow) * quick;
             float l = out[2 * i], r = out[2 * i + 1];
@@ -457,9 +587,9 @@ struct Audio::Impl {
             const float wl = reverb.run(0, l * 0.5f), wr = reverb.run(1, r * 0.5f);
             l += wl * air;
             r += wr * air;
-            const float mono = now.drone * at(droneBuf) + now.well * at(wellBuf) + now.line * at(lineBuf) + now.water * at(waterBuf);
-            l += now.wind * at(windL) + mono;
-            r += now.wind * at(windR) + mono;
+            const float mono = now.drone * at(droneBuf) + now.well * at(wellBuf) + now.line * at(lineBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf);
+            l += now.wind * at(windL) + now.rain * at(rainBuf) + mono;
+            r += now.wind * at(windR) + now.rain * at(rainBuf, 7 * kRate) + mono;
             out[2 * i] = std::tanh(l * volumeNow);
             out[2 * i + 1] = std::tanh(r * volumeNow);
         }
@@ -479,11 +609,14 @@ void Audio::start(bool device) {
     m.wellBuf = breath();
     m.lineBuf = lineNoise();
     m.waterBuf = lapping();
+    m.rainBuf = rain();
+    m.buzzBuf = neon();
     for (uint32_t k = 0; k < 4; ++k) {
         m.bank(Sound::StepMud).push_back(stepMud(50 + k));
         m.bank(Sound::StepSilt).push_back(stepSilt(60 + k));
         m.bank(Sound::StepSplash).push_back(splash(70 + k));
         m.bank(Sound::Drip).push_back(drip(80 + k));
+        m.bank(Sound::StepWood).push_back(stepWood(100 + k));
     }
     m.bank(Sound::Groan) = {groan(90), groan(91)};
     m.bank(Sound::Click) = {click()};
@@ -496,6 +629,12 @@ void Audio::start(bool device) {
     m.bank(Sound::Swell) = {swell()};
     m.bank(Sound::Cloth) = {cloth()};
     m.bank(Sound::Metal) = {metal()};
+    m.bank(Sound::Bell) = {bell()};
+    m.bank(Sound::Car) = {car()};
+    m.bank(Sound::Pipe) = {pipe(45), pipe(46), pipe(47)};
+    m.bank(Sound::Glass) = {glass()};
+    m.bank(Sound::Drawer) = {drawer()};
+    m.bank(Sound::SignOff) = {signOff()};
     if (!device) return;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32;

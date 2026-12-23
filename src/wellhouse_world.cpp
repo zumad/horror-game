@@ -9,6 +9,7 @@
 using glm::mat4;
 using glm::vec2;
 using glm::vec3;
+using glm::vec4;
 
 namespace {
 constexpr float PI = 3.14159265f;
@@ -64,38 +65,7 @@ vec3 bezier(vec3 a, vec3 b, vec3 c, float t) {
 
 // ---------------------------------------------------------------- heightmaps
 
-float Heightmap::height(vec2 p) const {
-    const vec2 g = glm::clamp((p - lo) / (hi - lo), 0.0f, 1.0f) * vec2(w, h) - 0.5f;
-    const int x = glm::clamp(static_cast<int>(std::floor(g.x)), 0, w - 2);
-    const int y = glm::clamp(static_cast<int>(std::floor(g.y)), 0, h - 2);
-    const vec2 f = glm::clamp(g - vec2(x, y), 0.0f, 1.0f);
-    auto at = [&](int a, int b) { return data[static_cast<size_t>(b) * w + a].x; };
-    return glm::mix(glm::mix(at(x, y), at(x + 1, y), f.x), glm::mix(at(x, y + 1), at(x + 1, y + 1), f.x), f.y);
-}
 
-glm::ivec4 Heightmap::boot(vec2 at, float yaw, bool left, float depth) {
-    const vec2 fwd(-std::sin(yaw), -std::cos(yaw)), right(-fwd.y, fwd.x);
-    const vec2 mid = at + right * (left ? -0.09f : 0.09f);
-    const vec2 size = (hi - lo) / vec2(w, h);
-    glm::ivec4 box(glm::floor((mid - 0.24f - lo) / size), glm::ceil((mid + 0.24f - lo) / size));
-    box = glm::clamp(box, glm::ivec4(0), glm::ivec4(w, h, w, h));
-    for (int y = box.y; y < box.w; ++y)
-        for (int x = box.x; x < box.z; ++x) {
-            const vec2 d = lo + (vec2(x, y) + 0.5f) * size - mid;
-            const float u = glm::dot(d, fwd), v = glm::dot(d, right) * (left ? 1.0f : -1.0f);
-            // Two ellipses, sole and heel, joined by a narrow waist.
-            const float sole = glm::length(vec2((u - 0.055f) / 0.105f, (v + 0.004f) / 0.052f)) - 1.0f;
-            const float heel = glm::length(vec2((u + 0.105f) / 0.047f, v / 0.040f)) - 1.0f;
-            const float s = smin(sole * 0.06f, heel * 0.04f, 0.022f);
-            const float press = 1.0f - ss(-0.012f, 0.006f, s);
-            const float rim = std::exp(-std::pow((s - 0.016f) / 0.010f, 2.0f));
-            const float tread = heel * 0.04f < sole * 0.06f ? 0.0f : 0.12f * ss(0.2f, 0.8f, std::sin(u * 190.0f));
-            glm::vec2& c = data[static_cast<size_t>(y) * w + x];
-            c.x += depth * (-press * (1.0f - tread) + 0.28f * rim);
-            c.y = std::max(c.y, press * glm::clamp(depth * 22.0f, 0.0f, 0.95f));
-        }
-    return box;
-}
 
 void World::buildGround() {
     ground.lo = {-16, -32};
@@ -800,6 +770,10 @@ void World::buildFigure() {
 // ---------------------------------------------------------------- queries
 
 void World::build() {
+    start = {0.6f, 0, 40.4f};
+    key = vec4(glm::normalize(vec3(0.55f, 0.385f, -0.77f)), 0);  // last quarter, up since midnight
+    const vec3 middle(0, 0, -4);
+    keyView = glm::ortho(-52.0f, 52.0f, -34.0f, 34.0f, 1.0f, 220.0f) * glm::lookAt(middle + vec3(key) * 110.0f, middle, vec3(0, 1, 0));
     buildGround();
     buildHouse();
     buildContents();
@@ -825,21 +799,7 @@ vec2 World::walk(vec2 from, vec2 to, float r) const {
     if (std::abs(p.x) > near && std::abs(p.x) < 0.85f && dz > 0 && from.y > kHouse && from.y < kHouse + r + 0.7f)
         p.x -= std::copysign(std::min(std::abs(p.x) - near, dz * 1.3f), p.x);
     for (int pass = 0; pass < 3; ++pass) {
-        for (const vec3& c : pillars) {
-            const vec2 d = p - vec2(c.x, c.y);
-            const float l = glm::length(d), need = c.z + r;
-            if (l < need) p = vec2(c.x, c.y) + (l > 1e-4f ? d / l : vec2(1, 0)) * need;
-        }
-        for (const glm::vec4& b : blocks) {
-            if (p.x > b.x - r && p.x < b.z + r && p.y > b.y - r && p.y < b.w + r) {
-                const float px[4] = {p.x - (b.x - r), (b.z + r) - p.x, p.y - (b.y - r), (b.w + r) - p.y};
-                const int k = static_cast<int>(std::min_element(px, px + 4) - px);
-                if (k == 0) p.x = b.x - r;
-                if (k == 1) p.x = b.z + r;
-                if (k == 2) p.y = b.y - r;
-                if (k == 3) p.y = b.w + r;
-            }
-        }
+        p = around(p, r);
         // The house: a round room, a doorway through the wall, and the outside of a square.
         const float out = kHouse + r, in = kRoom - r - 0.02f, gap = kDoorHalf - r - 0.02f;
         const bool room = glm::length(p) <= in, doorway = std::abs(p.x) <= gap && p.y > 0;
@@ -915,8 +875,3 @@ Hit World::cast(vec3 o, vec3 d) const {
     return h;
 }
 
-const Thing* World::thing(const std::string& id) const {
-    for (const Thing& t : things)
-        if (t.id == id) return &t;
-    return nullptr;
-}

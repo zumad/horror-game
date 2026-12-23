@@ -45,10 +45,13 @@ struct CallChoice {
 struct CallDef {
     std::vector<Line> opening;
     std::vector<CallChoice> choices;
+    std::vector<Line> closing;  // after the last answer, empty when that ends it
+    std::string note;           // what Walt writes down when he has hung up
 };
 
 struct SceneScript {
     std::string place, time;
+    std::string book;  // what is written at the top of the notebook page
     std::vector<Line> arrival;
     std::vector<ExamineDef> examines;
     FindingDef finding;
@@ -58,6 +61,7 @@ struct SceneScript {
     std::vector<Line> notYet;  // trying to leave before the call
 };
 
+const SceneScript& officeScript();
 const SceneScript& wellhouseScript();
 
 enum class Stage {
@@ -87,6 +91,7 @@ public:
     const ExamineDef* find(const std::string& id) const;
     // Returns what is said. Looking twice repeats the lines but not the note.
     std::vector<Line> examine(const std::string& id);
+    void note(const std::string& text) { notes_.push_back(text); }
     bool examined(const std::string& id) const { return seen_.count(id) > 0; }
 
     const std::vector<std::string>& notes() const { return notes_; }

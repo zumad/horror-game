@@ -15,7 +15,6 @@ constexpr float kDt = 1.0f / 30.0f;
 
 struct Player {
     Game& game;
-    World& world;
     Audio& audio;
     const AutoplayOptions& options;
     const std::function<void(const std::string&)>& picture;
@@ -96,8 +95,9 @@ struct Player {
         wait(0.35f);
     }
     void examine(const std::string& id, bool take = false) {
-        const Thing* t = world.thing(id);
-        look(id == "figure" ? vec3(game.figure().x, game.eye().y - 0.45f, game.figure().y) : t->at);
+        const vec3 it = game.wellhouse().figure();
+        const Thing* t = game.chapter().place().thing(id);
+        look(id == "figure" ? vec3(it.x, game.eye().y - 0.45f, it.y) : t->at);
         tick();
         if (game.aimedAt() != id) stuck("looked at " + id + " but the prompt is '" + game.aimedAt() + "'");
         Input in;
@@ -123,11 +123,85 @@ void writeWav(const std::string& path, const std::vector<float>& x) {
     for (float s : x) put(static_cast<int16_t>(glm::clamp(s, -1.0f, 1.0f) * 32767));
 }
 
-void playScene(Player& p) {
+void playOffice(Player& p) {
     Game& g = p.game;
+    Office& o = g.office();
+    using State = Office::State;
     p.wait(6);
     p.shot("title");
     p.press(&Input::use);  // Begin
+    p.wait(6);
+    p.shot("rain");
+    for (int k = 0; k < 600 && o.state() == State::Dark; ++k) p.tick();
+    p.wait(3);
+    p.shot("office");
+    p.wait(3);
+    p.look(o.place().thing("hat")->at);
+    p.go({1.2f, 1.7f});
+    p.examine("hat", true);
+    p.go({-0.9f, 1.7f});
+    p.examine("door", true);
+    if (o.state() != State::Ringing) p.stuck("Walt left with the telephone ringing");
+
+    // Round the room, looking at whatever is near.
+    std::vector<std::string> left = {"drawing", "notebooks", "bottle", "letter", "photo", "citation"};
+    const std::vector<vec2> round = {{1.3f, 1.0f}, {1.5f, 0.1f}, {1.6f, -0.9f}, {1.5f, -1.9f}, {1.6f, -0.9f}, {1.3f, -0.2f}, {0.0f, -0.2f}, {-1.3f, -0.6f}, {-1.4f, -1.9f}, {-1.3f, -0.6f}, {0.2f, -0.2f}};
+    for (const vec2& to : round) {
+        p.go(to, 0.3f);
+        for (size_t k = 0; k < left.size();) {
+            const Thing* t = o.place().thing(left[k]);
+            const float d = glm::distance(vec2(t->at.x, t->at.z), g.position());
+            if (d < t->reach * 0.85f && d > 0.35f) {
+                p.examine(left[k], true);
+                left.erase(left.begin() + static_cast<long>(k));
+            } else {
+                ++k;
+            }
+        }
+    }
+    if (!left.empty()) p.stuck("never got near " + left[0]);
+    p.look(o.place().thing("phone")->at);
+    p.wait(0.5f);
+    p.shot("ringing");
+    if (g.aimedAt() != "phone") p.stuck("cannot reach the telephone");
+    p.press(&Input::use);
+    if (o.state() != State::Call) p.stuck("could not answer the telephone");
+    p.look(o.place().thing("phone")->at);
+    p.shot("off-the-hook");
+    p.look({0.2f, 1.55f, -3});
+    p.shot("on-the-line");
+    for (int asked = 0; asked < 2; ++asked) {
+        for (int k = 0; k < 2400 && !g.choosing(); ++k) p.tick();
+        if (!g.choosing()) p.stuck("Walt was not asked anything");
+        p.wait(0.3f);
+        p.shot(asked ? "second-question" : "question");
+        if (p.options.holdBack) p.press(&Input::down);  // one question, and that is enough
+        p.press(&Input::use);
+    }
+    for (int k = 0; k < 1200 && !g.writing(); ++k) p.tick();
+    if (!g.writing()) p.stuck("the case was never written down");
+    p.wait(4);
+    p.shot("writing");
+    for (int k = 0; k < 900 && o.state() == State::Writing; ++k) p.tick();
+    if (o.state() != State::Ready || g.bookOpen() || g.story().notes().size() != 1) p.stuck("the notebook did not close");
+    p.hush();
+    for (const vec2 to : {vec2(-1.5f, 0.1f), vec2(0.0f, 0.4f), vec2(1.2f, 1.7f)}) p.go(to, 0.4f);
+    p.look(o.place().thing("hat")->at);
+    p.wait(0.4f);
+    p.shot("hat");
+    p.press(&Input::use);
+    if (o.state() != State::Leaving) p.stuck("could not take the hat");
+    p.wait(1.4f);
+    p.shot("lamp-out");
+    p.wait(1.9f);
+    p.shot("sign-out");
+    for (int k = 0; k < 600 && &g.chapter() == static_cast<Chapter*>(&o); ++k) p.tick();
+    if (&g.chapter() != static_cast<Chapter*>(&g.wellhouse())) p.stuck("the office never ended");
+    std::printf("The office took %.0f s\n", p.clock);
+}
+
+void playWellHouse(Player& p) {
+    Game& g = p.game;
     p.wait(3);
     p.shot("arrival");
     p.wait(3);
@@ -136,7 +210,7 @@ void playScene(Player& p) {
     p.go({-2.6f, 34.0f});
     p.examine("transit", true);
     p.go({-1.5f, 27.0f});
-    p.look(vec3(g.figure().x, 1.3f, g.figure().y));
+    p.look(vec3(g.wellhouse().figure().x, 1.3f, g.wellhouse().figure().y));
     p.shot("figure-far");
     p.go({-5.0f, 20.8f});
     p.examine("figure", true);
@@ -173,7 +247,7 @@ void playScene(Player& p) {
         const vec2 spot(1.75f * std::sin(a), 1.75f * std::cos(a));
         p.go(spot, 0.3f);
         for (size_t k = 0; k < left.size();) {
-            const Thing* t = p.world.thing(left[k]);
+            const Thing* t = g.chapter().place().thing(left[k]);
             const float d = glm::distance(vec2(t->at.x, t->at.z), g.position());
             if (d < t->reach * 0.8f && d > 0.4f) {
                 p.examine(left[k], true);
@@ -210,7 +284,7 @@ void playScene(Player& p) {
     p.shot("way-out");
     p.go({0, 5.2f});
     p.go({1.5f, 7.4f});
-    p.look(p.world.phone);
+    p.look(g.wellhouse().phone());
     p.wait(0.5f);
     p.shot("ringing");
     p.press(&Input::use);
@@ -223,8 +297,8 @@ void playScene(Player& p) {
     p.press(&Input::use);
     if (g.story().stage() != Stage::Called) p.stuck("the call did not end");
     p.hush();
-    if (glm::distance(vec2(g.figure()), g.position()) > 3.0f) p.stuck("nobody is standing behind Walt");
-    p.look({g.figure().x, 1.35f, g.figure().y});
+    if (glm::distance(vec2(g.wellhouse().figure()), g.position()) > 3.0f) p.stuck("nobody is standing behind Walt");
+    p.look({g.wellhouse().figure().x, 1.35f, g.wellhouse().figure().y});
     p.shot("behind-you");
     p.wait(1);
     p.press(&Input::book);
@@ -258,12 +332,13 @@ void playScene(Player& p) {
 }
 }  // namespace
 
-int autoplay(Game& game, World& world, Audio& audio, const AutoplayOptions& options,
+int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
              const std::function<void(const std::string&)>& picture) {
-    Player p{game, world, audio, options, picture, {}, {}, 0, 0};
+    Player p{game, audio, options, picture, {}, {}, 0, 0};
     int result = 0;
     try {
-        playScene(p);
+        playOffice(p);
+        playWellHouse(p);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");

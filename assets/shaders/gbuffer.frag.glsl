@@ -12,12 +12,17 @@ layout(location = 0) out vec4 oAlbedo;  // sqrt albedo, roughness
 layout(location = 1) out vec4 oNormal;  // world normal, metal (-1: gives no light back at all)
 
 // Repeats per meter, one for each layer of the material array.
-const float SCALE[16] = float[16](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0);
+const float SCALE[20] = float[20](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0, 0.5, 0.8, 3.0, 4.0);
 
 void main() {
     if (vMaterial == 15) {
         oAlbedo = vec4(0.0, 0.0, 0.0, 1.0);
         oNormal = vec4(0.0, 1.0, 0.0, -1.0);
+        return;
+    }
+    if (vMaterial == 20) {  // a tube of neon, a pane with a lamp behind it
+        oAlbedo = vec4(sqrt(vTint.rgb), vTint.a);
+        oNormal = vec4(0.0, 1.0, 0.0, -2.0);
         return;
     }
     vec3 n = dot(vNormal, vNormal) > 1e-8 ? normalize(vNormal) : vec3(0.0, 1.0, 0.0);

@@ -36,6 +36,10 @@ void main() {
     float d = texture(uDepth, vUv).r;
     if (d >= 1.0) { oColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec4 g0 = texture(uAlbedo, vUv), g1 = texture(uNormal, vUv);
+    if (g1.a < -1.5) {  // gives light: roughness says how much, and whether the sign's flicker rules it
+        oColor = vec4(g0.rgb * g0.rgb * (g0.a > 0.5 ? uKey * 7.0 : vec3(g0.a * 2.0)), 1.0);
+        return;
+    }
     if (g1.a < -0.5) { oColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec3 albedo = g0.rgb * g0.rgb, n = normalize(g1.xyz);
     vec3 p = worldAt(vUv, d), v = normalize(uEye - p);
@@ -59,20 +63,27 @@ void main() {
     sum += albedo * uTorchColor * 0.007 / (td * td + 0.4) * max(dot(n, -q / td), 0.0) * ao;
 
     // The night: gray from above outside, next to nothing inside.
-    float up = n.y * 0.5 + 0.5;
+    float up = n.y * 0.5 + 0.5, open = uRoom == 1 ? 1.0 : 1.0 - house;
     vec3 sky = mix(vec3(0.0075, 0.0088, 0.0106), vec3(0.021, 0.0255, 0.031), up);
     vec3 dark = vec3(0.0021, 0.0023, 0.0027);
-    float doorway = house * smoothstep(-2.5, 4.0, p.z) * smoothstep(1.9, 0.3, abs(p.x)) * max(dot(n, vec3(0.0, 0.25, 0.97)), 0.0);
+    float doorway = house * smoothstep(-2.5, 4.0, p.z) * smoothstep(1.9, 0.3, abs(p.x)) * max(dot(n, vec3(0.0, 0.25, 0.97)), 0.0) * float(1 - uRoom);
     sum += albedo * (mix(sky, dark, house) + vec3(0.008, 0.010, 0.013) * doorway) * ao * PI;
-    if (house < 1.0) {
+    for (int i = 0; i < 6; ++i) {
+        vec3 to = uGlowAt[i] - p;
+        float d2 = dot(to, to);
+        sum += albedo * uGlowColor[i] * max(dot(n, to / sqrt(d2 + 1e-4)) * 0.6 + 0.4, 0.0) / (d2 + 0.25) * ao;
+    }
+    if (open > 0.0) {
+        vec3 l = toKey(p);
+        float soft = uRoom == 1 ? 0.009 : 0.10;
         float a = ign(gl_FragCoord.xy, uFrame) * 2.0 * PI, lit = 0.0;
         mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
-        vec3 side = normalize(cross(uMoon, vec3(0.0, 1.0, 0.0))), high = cross(side, uMoon);
+        vec3 side = normalize(cross(l, vec3(0.0, 1.0, 0.0))), high = cross(side, l);
         for (int i = 0; i < 8; ++i) {
-            vec2 o = rot * DISK[i * 2] * 0.10;
-            lit += moonTap(p + n * 0.05 + side * o.x + high * o.y);
+            vec2 o = rot * DISK[i * 2] * soft;
+            lit += keyTap(p + n * soft * 0.5 + side * o.x + high * o.y);
         }
-        sum += (1.0 - house) * brdf(albedo, max(g0.a, 0.2), g1.a, n, v, uMoon) * MOONLIGHT * PI * (lit / 8.0) * mix(1.0, ao, 0.5);
+        sum += open * brdf(albedo, max(g0.a, 0.2), g1.a, n, v, l) * uKey * PI * (lit / 8.0) * mix(1.0, ao, 0.5);
     }
     vec3 toLamp = uLamp - p;
     float ld2 = dot(toLamp, toLamp);

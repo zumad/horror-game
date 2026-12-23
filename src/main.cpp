@@ -145,16 +145,24 @@ int run(const Arguments& args) {
     glfwSwapBuffers(window);
     glfwPollEvents();
 
-    // The world and the sounds are made from scratch at every start, side by side.
+    // The places and the sounds are made from scratch at every start, side by side.
     World world;
+    OfficePlace room;
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
     world.build();
+    room.build();
     sounds.join();
     Renderer renderer;
     const bool pictures = !args.autoplay || !args.auto_.shots.empty();
-    if (pictures) renderer.init(world, ui, args.autoplay ? 512 : 1024);
-    Game game(world, audio, pictures ? &renderer : nullptr, settings);
+    if (pictures) {
+        renderer.init(args.autoplay ? 512 : 1024);
+        renderer.load(world, ui);
+        renderer.load(room, ui);
+    }
+    Office office(room);
+    WellHouse wellhouse(world);
+    Game game(office, wellhouse, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
 
     if (args.autoplay) {
@@ -164,7 +172,7 @@ int run(const Arguments& args) {
             frame.make(width, height, {GL_RGBA8}, false);
             std::filesystem::create_directories(args.auto_.shots);
         }
-        const int result = autoplay(game, world, audio, args.auto_, [&](const std::string& file) {
+        const int result = autoplay(game, audio, args.auto_, [&](const std::string& file) {
             game.draw(renderer, ui, width, height, frame.fbo);  // twice: some panels learn their size from the frame before
             game.draw(renderer, ui, width, height, frame.fbo);
             std::string pixels(static_cast<size_t>(width) * height * 4, '\0');

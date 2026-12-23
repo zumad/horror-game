@@ -19,7 +19,7 @@ std::vector<Line> Story::examine(const std::string& id) {
 
     if (stage_ == Stage::Searching) {
         const auto& needs = script_->finding.needs;
-        if (std::all_of(needs.begin(), needs.end(), [&](const std::string& n) { return examined(n); })) {
+        if (!needs.empty() && std::all_of(needs.begin(), needs.end(), [&](const std::string& n) { return examined(n); })) {
             stage_ = Stage::Reasoning;
             finding_ = FindingState::Open;
         }

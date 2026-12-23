@@ -28,9 +28,15 @@ void main() {
         float dens = fogDensity(p);
         float house = inHouse(p);
         // Night in fog: a little gray from everywhere, more from above.
-        vec3 light = mix(nightFog(ray), vec3(0.00030, 0.00034, 0.0004), house);
-        // Moonlight comes down between things.
-        light += (1.0 - house) * MOONLIGHT * (0.05 + 0.50 * phase(dot(ray, uMoon), 0.55)) * (moonTap(p) - 0.55);
+        vec3 light;
+        if (uRoom == 1) {
+            light = p.z < uWindowZ ? vec3(0.016, 0.013, 0.014) + uKey * 0.010 : vec3(0.0016, 0.0016, 0.0019);
+            light += uKey * (0.04 + 0.60 * phase(dot(ray, toKey(p)), 0.45)) * keyTap(p);
+        } else {
+            light = mix(nightFog(ray), vec3(0.00030, 0.00034, 0.0004), house);
+            // Moonlight comes down between things.
+            light += (1.0 - house) * uKey * (0.05 + 0.50 * phase(dot(ray, uKeyAt.xyz), 0.55)) * (keyTap(p) - 0.55);
+        }
         light = max(light, vec3(0.0));
         vec3 toLamp = uLamp - p;
         float ld = length(toLamp);
