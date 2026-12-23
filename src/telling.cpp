@@ -252,10 +252,7 @@ void Telling::update(Game& g, float dt) {
     const vec2 at = g.position();
 
     float open = 0;  // his mouth, once we see that he has one
-    if (const Line* l = g.line(); l && act_ == Act::Told) {
-        const float t = g.lineAge(), talk = 0.058f * static_cast<float>(l->text.size());
-        open = t < talk ? (0.30f + 0.26f * std::sin(t * 16) + 0.20f * std::sin(t * 9.7f + 1)) * ss(0, 0.12f, t) * ss(talk, talk - 0.2f, t) : 0.0f;
-    }
+    if (act_ == Act::Told) open = g.mouth();
     jaw_ = ease(jaw_, std::max(open, 0.0f), 20, dt);
 
     if (act_ == Act::Road) {
@@ -412,7 +409,7 @@ void Telling::last(Game& g, float dt) {
     } else if (step_ == 3) {
         g.swell(1 + 1.2f * ss(0, 40, since_));
         const Line* l = g.line();
-        if ((l && l->cue == "off" && g.lineAge() > 1.25f) || !g.speaking()) {
+        if ((l && l->cue == "off" && g.lineAge() > (g.lineLasts() > 0 ? g.lineLasts() : 1.25f)) || !g.speaking()) {
             g.say({});
             g.withdraw();
             asking_ = false;

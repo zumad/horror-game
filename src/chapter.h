@@ -6,6 +6,7 @@
 
 #include <glm/glm.hpp>
 
+#include "audio.h"
 #include "place.h"
 #include "renderer.h"
 #include "story.h"
@@ -45,6 +46,16 @@ public:
     virtual void hands(Game&, const Input&) {}
     virtual void overlay(const Game&, Ui&) {}
     virtual std::string hint() const { return ""; }    // the line at the bottom, empty for none
+    virtual glm::vec3 mouthOf(Voice) const { return glm::vec3(0); }  // where somebody in the place speaks from
+    virtual Heard heard(Voice who) const {                            // and how that sounds
+        switch (who) {
+            case Voice::Narration: return Heard::Inside;
+            case Voice::Walt: return Heard::Self;
+            case Voice::Helen: case Voice::Lorraine: case Voice::Child: return Heard::Wire;
+            case Voice::Boy: case Voice::Girl: return Heard::Behind;
+            default: return Heard::There;
+        }
+    }
     virtual void card(Ui&, const std::string& /*name*/, float /*shown*/) {}
     virtual bool morePages() const { return false; }   // of the card he is holding
     virtual void turnPage(Game&) {}

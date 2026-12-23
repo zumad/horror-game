@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "assets.h"
 #include "valley.h"
 
 using glm::vec2;
@@ -1607,7 +1608,11 @@ void playEnding(Player& p) {
 int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
              const std::function<void(const std::string&)>& picture) {
     Player p{game, audio, options, picture, {}, {}, 0, 0};
-    int result = 0;
+    int result = 0, silent = 0;
+    for (const SceneScript* s : allScripts())
+        for (const Line& l : spokenLines(*s))
+            if (assetOr("assets/voices/" + voiceName(l) + ".mp3", "").empty() && ++silent <= 20) std::printf("not recorded: %s  %s\n", voiceName(l).c_str(), l.text.c_str());
+    if (silent) std::printf("%d lines have no voice\n", silent);
     try {
         if (!options.scene || options.scene == 1) playOffice(p);
         else if (options.scene == 10) {  // only what comes of it

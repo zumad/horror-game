@@ -25,6 +25,7 @@ void Settings::load(const std::string& path) {
     while (f >> key >> v) {
         if (key == "look") look = glm::clamp(v, 0.2f, 3.0f);
         if (key == "volume") volume = glm::clamp(v, 0.0f, 1.0f);
+        if (key == "voices") voices = glm::clamp(v, 0.0f, 1.0f);
         if (key == "weather") weather = glm::clamp(v, 0.0f, 2.0f);
         if (key == "brightness") brightness = glm::clamp(v, 0.6f, 1.8f);
         if (key == "detail") detail = glm::clamp(static_cast<int>(v), 0, 2);
@@ -33,7 +34,7 @@ void Settings::load(const std::string& path) {
 }
 void Settings::save(const std::string& path) const {
     std::ofstream f(path);
-    f << "look " << look << "\nvolume " << volume << "\nweather " << weather << "\nbrightness " << brightness << "\ndetail " << detail << "\nfullscreen " << fullscreen << "\n";
+    f << "look " << look << "\nvolume " << volume << "\nvoices " << voices << "\nweather " << weather << "\nbrightness " << brightness << "\ndetail " << detail << "\nfullscreen " << fullscreen << "\n";
 }
 
 std::string Chapter::prompt(const Game& g, const std::string& id) const {
@@ -62,6 +63,9 @@ void Game::begin(Chapter& c) {
     aimed_.clear();
     said_.clear();
     lines_.clear();
+    begun_ = false;
+    voiced_ = 0;
+    audio_.hush();
     card_.clear();
     choices_.clear();
     book_ = false;
@@ -116,6 +120,32 @@ void Game::update(float dt, const Input& in) {
         audio_.ambience(a);
     }
     view_.gamma = settings_.brightness;
+    voice();
+}
+
+void Game::voice() {
+    const bool paused = screen_ == Screen::Paused || (screen_ == Screen::Options && optionsFrom_ == Screen::Paused);
+    audio_.holdSpeech(paused);
+    if (paused) return;
+    if (screen_ != Screen::Playing) return audio_.hush();
+    if (begun_ || lines_.empty() || lineAge_ < 0) return;
+    const Line& l = lines_.front();
+    voiced_ = audio_.speak(voiceName(l), l.cue == "wire" ? Heard::Wire : chapter_->heard(l.who), chapter_->mouthOf(l.who), l.loud);
+    begun_ = true;
+}
+
+float Game::lineTime() const {
+    const float read = reading(lines_.front().text);
+    return voiced_ > 0 ? std::max(voiced_ + 0.40f, 1.5f) : read;
+}
+
+float Game::mouth() const {
+    if (lines_.empty() || lineAge_ < 0) return 0;
+    if (voiced_ > 0) return audio_.mouth();
+    const float t = lineAge_, length = 0.055f * static_cast<float>(lines_.front().text.size()) + 0.15f;
+    if (t > length) return 0;
+    const float beat = std::abs(std::sin(t * 8.3f + 1.7f * std::sin(t * 3.7f)));
+    return (0.17f + 0.83f * beat * (0.55f + 0.45f * std::sin(t * 2.9f + 1))) * ss(length, length - 0.25f, t);
 }
 
 void Game::play(float dt, const Input& in) {
@@ -159,7 +189,7 @@ void Game::play(float dt, const Input& in) {
             }
         }
     }
-    if (!lines_.empty() && lineAge_ > reading(lines_.front().text)) nextLine();
+    if (!lines_.empty() && lineAge_ > lineTime()) nextLine();
     if (leaning_ && lines_.empty() && card_.empty() && !chapter_->handling()) leaning_ = false;
 
     walk(dt, in);
@@ -227,7 +257,7 @@ void Game::aim() {
 
 void Game::use() {
     const std::string id = aimed_;
-    if (nudging_) lines_.clear();  // he found it himself, in the middle of saying so
+    if (nudging_) say({});  // he found it himself, in the middle of saying so
     if (!chapter_->use(*this, id)) show(id);
     aimed_.clear();
 }
@@ -301,7 +331,7 @@ void Game::write(const std::string& note) {
 void Game::dread(float to, float dt) { dread_ = ease(dread_, to, 0.7f, dt); }
 
 void Game::say(const std::vector<Line>& lines, bool replace) {
-    if (replace) lines_.clear();
+    if (replace) lines_.clear(), begun_ = false, voiced_ = 0, audio_.hush();
     nudging_ = false;
     const bool first = lines_.empty();
     lines_.insert(lines_.end(), lines.begin(), lines.end());
@@ -313,6 +343,9 @@ void Game::caption(const std::string& text, float seconds) {
 }
 void Game::nextLine() {
     lines_.pop_front();
+    begun_ = false;
+    voiced_ = 0;
+    audio_.hush();
     lineAge_ = lines_.empty() ? 0.0f : -lines_.front().pause;
 }
 
@@ -405,9 +438,10 @@ void Game::compose(float dt) {
 // ---------------------------------------------------------------- menus
 
 std::vector<Game::Item> Game::menuItems() const {
-    char look[16], volume[16], weather[16], bright[16];
+    char look[16], volume[16], voices[16], weather[16], bright[16];
     std::snprintf(look, sizeof look, "%.1f", settings_.look);
     std::snprintf(volume, sizeof volume, "%d%%", static_cast<int>(std::lround(settings_.volume * 100)));
+    std::snprintf(voices, sizeof voices, "%d%%", static_cast<int>(std::lround(settings_.voices * 100)));
     std::snprintf(weather, sizeof weather, "%d%%", static_cast<int>(std::lround(settings_.weather * 100)));
     std::snprintf(bright, sizeof bright, "%.1f", settings_.brightness);
     const char* detail[] = {"Low", "Medium", "High"};
@@ -416,7 +450,7 @@ std::vector<Game::Item> Game::menuItems() const {
         case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {meetingScript().place, ""}, {haleScript().place, ""}, {tellingScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
-            return {{"Look speed", look}, {"Volume", volume}, {"Rain and wind", weather}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
+            return {{"Look speed", look}, {"Volume", volume}, {"Voices", voices}, {"Rain and wind", weather}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
                     {"Full screen", settings_.fullscreen ? "Yes" : "No"}, {"Back", ""}};
         case Screen::Ended: return {{"Back to the title", ""}};
         default: return {};
@@ -480,11 +514,12 @@ void Game::choose(int item, int direction) {
         };
         if (item == 0) turn(settings_.look, 0.1f, 0.2f, 3.0f);
         if (item == 1) turn(settings_.volume, 0.1f, 0.0f, 1.0f);
-        if (item == 2) turn(settings_.weather, 0.1f, 0.0f, 2.0f);
-        if (item == 3) turn(settings_.brightness, 0.1f, 0.6f, 1.8f);
-        if (item == 4) settings_.detail = (settings_.detail + d + 3) % 3;
-        if (item == 5) settings_.fullscreen = !settings_.fullscreen;
-        if (item == 6) {
+        if (item == 2) turn(settings_.voices, 0.1f, 0.0f, 1.0f);
+        if (item == 3) turn(settings_.weather, 0.1f, 0.0f, 2.0f);
+        if (item == 4) turn(settings_.brightness, 0.1f, 0.6f, 1.8f);
+        if (item == 5) settings_.detail = (settings_.detail + d + 3) % 3;
+        if (item == 6) settings_.fullscreen = !settings_.fullscreen;
+        if (item == 7) {
             if (direction == 1) screen_ = optionsFrom_, menuItem_ = optionsFrom_ == Screen::Title ? 2 : 1;
         } else {
             settingsChanged_ = true;
@@ -527,7 +562,7 @@ void Game::drawSubtitle(Ui& ui) {
     }
     if (lines_.empty() || lineAge_ < 0) return;
     const Line& l = lines_.front();
-    const float total = reading(l.text), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_) * std::min(1.0f, 0.15f + 0.85f * l.loud);
+    const float total = lineTime(), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_) * std::min(1.0f, 0.15f + 0.85f * l.loud);
     const Face face = l.who == Voice::Narration ? Face::Italic : Face::Serif;
     struct Speaker { const char* name; vec4 color; };
     const Speaker speakers[] = {  // in the order of Voice

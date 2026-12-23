@@ -1,0 +1,3 @@
+Nobody recorded these. The voices were made up from written descriptions with Qwen3-TTS (VoiceDesign and Base, 1.7B),
+https://github.com/QwenLM/Qwen3-TTS, Copyright Alibaba Cloud, Apache License 2.0, and no real person's voice was copied.
+How: tools/voices/README.md.

@@ -352,7 +352,20 @@ static void whatIsMissingHasAName() {
     CHECK(!dinerScript().addUp.empty());
 }
 
+static void everyRecordingHasItsOwnName() {
+    std::map<std::string, std::string> had;
+    for (const SceneScript* s : allScripts())
+        for (const Line& l : spokenLines(*s)) {
+            const auto [at, fresh] = had.insert({voiceName(l), l.text});
+            CHECK(fresh || at->second == l.text);
+        }
+    CHECK(voiceName({Voice::Helen, "..."}).empty());
+    CHECK(voiceName({Voice::Walt, "Stone cold."}) != voiceName({Voice::Walt, "Stone cold!"}));
+    CHECK(voiceName({Voice::Walt, "Stone cold."}) != voiceName({Voice::Narration, "Stone cold."}));
+}
+
 int main() {
+    everyRecordingHasItsOwnName();
     theScriptIsWellFormed();
     theOfficeIsWellFormed();
     theDinerIsWellFormed();

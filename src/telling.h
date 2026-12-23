@@ -43,6 +43,8 @@ public:
     void turnPage(Game& g) override;
     std::string missing(const Game& g) const override;
     std::string called(Voice who, const std::string& name) const override;
+    glm::vec3 mouthOf(Voice) const override { return {0, 0.3f, 0}; }  // all of them
+    Heard heard(Voice who) const override { return who == Voice::Walt || who == Voice::Narration ? Chapter::heard(who) : Heard::Well; }
 
     // How he answered, for what comes after.
     Act answer() const { return act_; }

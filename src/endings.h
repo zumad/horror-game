@@ -34,6 +34,7 @@ public:
     void card(Ui& ui, const std::string& name, float shown) override;
     void ending(Ui& ui, float age) override;
     std::string called(Voice who, const std::string& name) const override;
+    glm::vec3 mouthOf(Voice) const override { return glm::vec3(kitchen_.seat * glm::vec4(0, 1.05f, 0.15f, 1)); }  // hers
 
     void choose(Telling::Act how) {  // before it begins
         how_ = how;

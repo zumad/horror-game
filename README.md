@@ -41,7 +41,7 @@ down to the well, and this time it wants to hear something only he can tell it.
 ## Play
 
 Run `WhatTheWaterWasTold.exe`. It is one file and needs a graphics card with OpenGL 3.3.
-Wear headphones. The voices are subtitles only for now.
+Wear headphones. Everybody speaks, and there are subtitles.
 
 | | |
 |---|---|
@@ -99,9 +99,10 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
+| `assets/voices/`, `tools/voices/` | every spoken line, and how to record a new one ([how](tools/voices/README.md)) |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people, the light and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the light, the voices and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
@@ -125,6 +126,7 @@ If the file does not fit the room, the game says so when it starts and works out
 ## Where things come from
 
 The people start from MakeHuman's base body and its photographs of skin, which are in the public domain (CC0).
+The voices are made with Qwen3-TTS (Apache 2.0) from written descriptions; no real person was copied.
 The footsteps are cut from recordings by Erdie and AGFX (CC BY 3.0), worthahep88 and Ryding (CC0), changed as
 [the credits](assets/sounds/CREDITS.txt) say.
 Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.

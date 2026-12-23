@@ -27,6 +27,7 @@ public:
     void overlay(const Game& g, Ui& ui) override;
     std::string hint() const override;
     std::string missing(const Game& g) const override;
+    glm::vec3 mouthOf(Voice who) const override { return {who == Voice::Girl ? -0.9f : 1.3f, 1.0f, HalePlace::kZ + 1.0f}; }  // under the window
     void card(Ui& ui, const std::string& name, float shown) override;
     bool morePages() const override { return reading_ && page_ < 1; }
     void turnPage(Game& g) override;

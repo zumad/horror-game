@@ -188,7 +188,7 @@ void Endings::update(Game& g, float dt) {
         case Act::Kitchen: {
             if (!spoke_ && since_ > 5.0f) spoke_ = true, g.aside("breakfast");
             const Line* l = g.line();
-            if (spoke_ && since_ > 6 && (!l || l->who == Voice::Walt || g.lineAge() > 0.058f * static_cast<float>(l->text.size()) + 0.5f)) shown_ = true;  // she has asked
+            if (spoke_ && since_ > 6 && (!l || l->who == Voice::Walt || g.lineAge() > (g.lineLasts() > 0 ? g.lineLasts() : 0.058f * static_cast<float>(l->text.size())) + 0.4f)) shown_ = true;  // she has asked
             stir_ = ease(stir_, shown_ ? 0.0f : 1.0f, 9, dt);
             turn_ += dt * stir_;
             if ((dripIn_ -= dt) <= 0) dripIn_ = shown_ ? 1.9f : 2.7f, falling_ = 0;
