@@ -5,7 +5,9 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "clutter.h"
 #include "furniture.h"
+#include "util.h"
 
 using glm::mat4;
 using glm::vec2;
@@ -14,9 +16,10 @@ using glm::vec4;
 
 namespace {
 constexpr float PI = 3.14159265f;
-const vec3 kWall(0.62f, 0.66f, 0.56f), kTrim(0.85f, 0.80f, 0.74f), kSteel(0.10f, 0.135f, 0.115f), kBlack(0.012f), kBrass(1.5f, 1.12f, 0.5f);
+const vec3 kOne(1), kWall(0.60f, 0.62f, 0.50f), kTrim(0.50f, 0.52f, 0.52f), kSteel(0.11f, 0.13f, 0.105f), kBlack(0.012f), kBrass(0.95f, 0.70f, 0.32f);
+const vec3 kLeak(-1.75f, 0, 1.9f);  // where the bathroom upstairs comes through
 
-Mesh bottle() {
+Mesh rye() {
     Mesh m = lathe({{0.0f, 0.300f}, {0.0135f, 0.300f}, {0.0145f, 0.288f}, {0.0130f, 0.280f}, {0.0135f, 0.222f}, {0.024f, 0.196f}, {0.0385f, 0.172f}, {0.0400f, 0.155f}, {0.0400f, 0.008f}, {0.036f, 0.0f}, {0.0f, 0.0f}}, 26).paint(M_ENAMEL, vec3(0.085f, 0.030f, 0.008f));
     m.add(lathe({{0.0406f, 0.132f}, {0.0406f, 0.050f}}, 26).paint(M_PAPER, vec3(0.80f, 0.70f, 0.48f)));
     m.add(lathe({{0.0409f, 0.112f}, {0.0409f, 0.092f}}, 26).paint(M_PAPER, vec3(0.30f, 0.05f, 0.04f)));
@@ -48,17 +51,54 @@ void OfficePlace::build() {
     key = {0.95f, 3.3f, -12.7f, 1};
     keySize = 2048;
     keyView = glm::perspective(0.32f, 1.0f, 6.0f, 22.0f) * glm::lookAt(vec3(key), vec3(0, 1.55f, -3), vec3(0, 1, 0));
+    keySoft = 0.013f;
     glows = {
         {{0.95f, 3.2f, -12.3f}, vec3(0.50f), true},              // the sign on its own wall
-        {{-0.5f, 0.9f, 1.9f}, vec3(0.10f), true},              // what the stripes throw back into the room
-        {{0.1f, 1.7f, -2.5f}, {0.075f, 0.090f, 0.125f}},        // the street, through the blinds
-        {{-0.9f, 1.7f, 2.65f}, {0.14f, 0.066f, 0.022f}},       // the hall, through the frosted glass
         {{-3.2f, -3.5f, -12.0f}, {1.6f, 1.05f, 0.55f}},         // a street lamp, two floors down
     };
     buildRoom();
     buildStreet();
     buildFurniture();
+    buildClutter();
     buildDesk();
+
+    light.name = "office";
+    light.lo = {-kX - 0.0137f, -0.0137f, -kZ - 0.0737f};
+    light.hi = {kX + 0.8637f, kHigh + 0.0137f, kZ + 0.0937f};
+    light.sky = vec3(0.055f, 0.066f, 0.092f);  // the street, through the blinds
+    // The lamp on the desk, and the hall through the frosted glass.
+    light.bulbs = {{bulb, 0.026f, lampLight, true}, {{-0.80f, 1.75f, kZ + 0.42f}, 0.22f, vec3(1.0f, 0.55f, 0.24f) * 0.55f}};
+    grime = 1;
+    light.lay(*this, [](Vertex& v) {
+        const int m = static_cast<int>(v.material);
+        const float a = noise3(v.p * 0.9f + 13.0f), b = noise3(v.p * 3.1f + 2.0f), c = noise3(v.p * 9.0f + 5.0f);
+        const float leak = glm::length(vec2(v.p.x - kLeak.x, (v.p.z - kLeak.z) * 1.2f)) + 0.18f * b + 0.14f * a;
+        if (m == M_PLASTER) {  // nine years of two packs a day
+            float dark = 0.34f * ss(0.9f, 2.8f, v.p.y) + 0.26f * a + 0.15f * b + 0.05f * c;
+            const float top = kHigh - v.p.y, run = noise3(vec3(v.p.x * 7, 0.35f * v.p.y, v.p.z * 7));
+            if (v.n.y < -0.5f) dark += 0.60f * ss(0.72f, 0.66f, leak) * ss(0.44f, 0.64f, leak) + 0.32f * ss(0.40f, 0.36f, leak) * ss(0.20f, 0.34f, leak) + 0.20f * ss(0.7f, 0.4f, leak);
+            else if (v.p.x < -kX + 0.05f) dark += 0.75f * ss(1.0f, 0.55f, std::abs(v.p.z - kLeak.z) + 0.3f * run) * ss(2.0f, 0.4f, top + 0.5f * run);
+            else if (v.p.z < -kZ + 0.05f) dark += 0.60f * ss(0.30f, 0.0f, std::abs(std::abs(v.p.x) - 0.98f) + 0.12f * run) * ss(0.35f, 0.95f, v.p.y) * ss(1.25f, 0.6f, v.p.y);  // rain that gets in at the sill
+            // Where something hung for years, before he moved in.
+            if (v.p.x > kX - 0.05f && std::abs(v.p.z + 1.62f) < 0.26f && std::abs(v.p.y - 1.72f) < 0.20f) dark -= 0.34f;
+            v.tint *= vec4(glm::mix(vec3(1), vec3(0.33f, 0.215f, 0.10f), glm::clamp(dark, 0.0f, 0.92f)), 1);
+        } else if (m == M_VARNISH && v.p.y < 0.004f && v.n.y > 0.5f) {  // the way from the door to the chair, down to the wood
+            const vec2 p(v.p.x, v.p.z);
+            float d = 9;
+            const vec2 way[] = {{-0.9f, 2.9f}, {-1.05f, 1.6f}, {-1.25f, 0.1f}, {-1.22f, -1.5f}, {-0.5f, -2.2f}, {0.4f, -2.2f}};
+            for (int k = 0; k < 5; ++k) {
+                const vec2 e = way[k + 1] - way[k];
+                d = std::min(d, glm::distance(p, way[k] + e * glm::clamp(glm::dot(p - way[k], e) / glm::dot(e, e), 0.0f, 1.0f)));
+            }
+            const float worn = ss(0.42f, 0.10f, d + 0.16f * b);
+            v.tint = vec4(vec3(v.tint) * glm::mix(vec3(0.62f), vec3(1.45f, 1.55f, 1.60f), worn) * (1 + 0.2f * c), 0.5f * ss(0.55f, 0.25f, leak));
+        } else if (m == M_ENAMEL && v.p.x < -1.9f && v.p.z < -1.6f) {  // the cabinet: rust from the bottom, bare steel where it is handled
+            const float rust = ss(0.62f, 0.90f, 0.5f + 0.5f * noise3(v.p * 17.0f) + 0.30f * ss(0.25f, 0.0f, v.p.y) + 0.10f * b), hand = ss(0.10f, 0.02f, std::abs(v.p.x + 2.33f)) * ss(0.25f, 0.55f, 0.5f + 0.5f * c);
+            v.tint = vec4(glm::mix(glm::mix(vec3(v.tint) * (1 + 0.3f * b), vec3(0.20f, 0.10f, 0.045f), 0.85f * rust), vec3(0.26f, 0.26f, 0.24f), 0.35f * hand), v.tint.a);
+        } else if (m == M_VARNISH) {
+            v.tint *= vec4(vec3(1 + 0.22f * b + 0.12f * c), 1);
+        }
+    });
 }
 
 void OfficePlace::buildRoom() {
@@ -68,12 +108,12 @@ void OfficePlace::buildRoom() {
         float x = -kX - rng.range(0, 1.6f);
         while (x < kX) {
             const float len = rng.range(1.4f, 2.6f), g = rng.range(0.65f, 1.10f);
-            block(solid, {std::max(x, -kX), -0.05f, z}, {std::min(x + len - 0.003f, kX), rng.range(-0.0012f, 0.0012f), z + 0.102f}, M_VARNISH, vec3(g, g * 0.95f, g * 0.88f));
+            block(solid, {std::max(x, -kX), -0.05f, z}, {std::min(x + len - 0.003f, kX), rng.range(-0.0012f, 0.0012f), z + 0.102f}, M_VARNISH, vec3(0.72f, 0.74f, 0.74f) * g);
             x += len;
         }
     }
     // Plaster above, panels below.
-    auto wall = [&](vec3 lo, vec3 hi) { block(solid, lo, hi, M_PLASTER, kWall); };
+    auto wall = [&](vec3 lo, vec3 hi) { block(solid, lo, hi, M_PLASTER, kWall, -1.0f); };
     const float t = 0.2f;
     wall({-kX - t, 0, -kZ - t}, {window.x, kHigh, -kZ});
     wall({window.z, 0, -kZ - t}, {kX + t, kHigh, -kZ});
@@ -88,7 +128,7 @@ void OfficePlace::buildRoom() {
     wall({-kX - t, 0, kZ}, {d0, kHigh, kZ + t});
     wall({d1, 0, kZ}, {kX + t, kHigh, kZ + t});
     wall({d0, 2.56f, kZ}, {d1, kHigh, kZ + t});
-    block(solid, {-kX - t, kHigh, -kZ - t}, {kX + t, kHigh + 0.1f, kZ + t}, M_PLASTER, vec3(0.75f, 0.73f, 0.66f));
+    block(solid, {-kX - t, kHigh, -kZ - t}, {kX + t, kHigh + 0.1f, kZ + t}, M_PLASTER, vec3(0.72f, 0.69f, 0.58f), -1.0f);
 
     auto along = [&](vec2 a, vec2 b, vec2 n) {  // baseboard, wainscot, rails. n points into the room
         const float len = glm::distance(a, b);
@@ -131,12 +171,12 @@ void OfficePlace::buildRoom() {
     block(solid, {left, window.w - 0.05f, bz - 0.03f}, {right, window.w, bz + 0.03f}, M_ENAMEL, vec3(0.45f, 0.43f, 0.38f));
     for (int k = 0; k < 33; ++k) {
         const float y = window.y + 0.03f + k * 0.0435f;
-        const bool bent = k > 17 && k < 22;
+        const bool bent = k > 17 && k < 22, loose = k == 8;  // one has come off its tape
         solid.add(sheet(24, 2, [&](float u, float v) {
             const float x = glm::mix(left, right, u), w = (v - 0.5f) * 0.048f;
             const float dent = bent ? (k < 20 ? -0.018f : 0.020f) * std::exp(-std::pow((x - 0.38f) / 0.10f, 2.0f)) : 0.0f;
             const float tilt = 0.30f + (bent ? 0.3f * std::exp(-std::pow((x - 0.38f) / 0.13f, 2.0f)) : 0.0f) + 0.02f * std::sin(k * 2.3f);
-            return vec3(x, y + dent - w * std::sin(tilt) + 0.0035f * std::cos(v * PI - PI / 2) + 0.003f * std::sin(u * 3 + k), bz + w * std::cos(tilt));
+            return vec3(x, y + dent - (loose ? 0.036f * ss(-0.72f, 1.0f, x) + 0.012f * u : 0.0f) - w * std::sin(tilt) + 0.0035f * std::cos(v * PI - PI / 2) + 0.003f * std::sin(u * 3 + k), bz + w * std::cos(tilt));
         }).paint(M_ENAMEL, vec3(0.45f, 0.43f, 0.38f)));
     }
     for (float x : {-0.72f, 0.0f, 0.72f})
@@ -151,17 +191,18 @@ void OfficePlace::buildRoom() {
     for (vec2 y : {vec2(0.01f, 0.24f), vec2(0.86f, 0.98f), vec2(1.90f, 2.045f)}) block(solid, {d0 + 0.13f, y.x, dz}, {d1 - 0.13f, y.y, dz + 0.045f}, M_VARNISH, kTrim * 0.9f);
     block(solid, {d0 + 0.13f, 0.24f, dz + 0.014f}, {d1 - 0.13f, 0.86f, dz + 0.030f}, M_VARNISH, kTrim * 0.7f);
     auto pane = [&](vec2 lo, vec2 hi, float bright) {
-        Mesh p = sheet(20, 20, [&](float u, float v) { return vec3(glm::mix(lo.x, hi.x, u), glm::mix(lo.y, hi.y, v), dz + 0.02f); });
+        Mesh p = sheet(36, 36, [&](float u, float v) { return vec3(glm::mix(lo.x, hi.x, u), glm::mix(lo.y, hi.y, v), dz + 0.02f); });
         p.paint(M_GLOW);
         for (Vertex& x : p.v) {
             // One bulb down the hall, and the rippled glass it comes through.
             const float r = glm::length(vec2(x.p.x + 0.72f, (x.p.y - 2.0f) * 0.8f)), l = bright * (0.16f + 0.84f * std::exp(-r * r * 1.7f)) * (0.93f + 0.07f * noise3(x.p * 30.0f));
-            x.tint = vec4(vec3(1.0f, 0.43f, 0.10f) * l, 0.14f);
+            const float dirty = 1 - 0.45f * ss(0.25f, 0.75f, 0.5f + 0.5f * noise3(vec3(x.p.x * 9, x.p.y * 1.7f, 3)) + 0.35f * ss(lo.y + 0.25f, lo.y, x.p.y));
+            x.tint = vec4(vec3(1.0f, 0.46f, 0.13f) * l * dirty, 0.14f);
         }
         solid.add(p);
     };
-    pane({d0 + 0.13f, 0.98f}, {d1 - 0.13f, 1.90f}, 0.80f);
-    pane({d0, 2.12f}, {d1, 2.56f}, 0.95f);
+    pane({d0 + 0.13f, 0.98f}, {d1 - 0.13f, 1.90f}, 0.42f);
+    pane({d0, 2.12f}, {d1, 2.56f}, 0.50f);
     solid.add(ball(0.030f, 18).paint(M_LEAD, kBrass), place({d0 + 0.065f, 0.95f, dz - 0.055f}, 0, {1, 1, 0.8f}));
     rod(solid, {{d0 + 0.065f, 0.95f, dz - 0.05f}, {d0 + 0.065f, 0.95f, dz + 0.01f}}, 0.012f, M_LEAD, kBrass);
     decals.push_back({"W. DUNNING", glm::translate(mat4(1), {-1.185f, 1.50f, dz + 0.008f}), 0.060f, vec3(0.012f)});
@@ -199,7 +240,7 @@ void OfficePlace::buildRoom() {
     wax({{0.60f, 0.18f}, {0.60f, 0.52f}, {0.75f, 0.74f}, {0.90f, 0.52f}, {0.90f, 0.18f}}, {0.45f, 0.08f, 0.06f});
     for (vec3 f : {vec3(0.14f, 0.62f, 0), vec3(0.30f, 0.56f, 0), vec3(0.45f, 0.40f, 1)}) {
         const vec3 color = f.z > 0 ? vec3(0.08f, 0.16f, 0.55f) : vec3(0.05f);
-        wax({{f.x, f.y - 0.10f}, {f.x, 0.30f}, {f.x - 0.03f, 0.18f}}, color);
+        wax({{f.x, f.y - 0.08f}, {f.x, 0.30f}, {f.x - 0.03f, 0.18f}}, color);
         wax({{f.x, 0.30f}, {f.x + 0.03f, 0.18f}}, color);
         wax({{f.x - 0.05f, f.y - 0.20f}, {f.x + 0.05f, f.y - 0.18f}}, color);
         for (int k = 0; k < 5; ++k) wax({{f.x - 0.035f, f.y - 0.07f + 0.03f * k}, {f.x + 0.035f, f.y - 0.05f + 0.03f * k}}, vec3(0.12f, 0.10f, 0.11f), 0.004f);  // no faces
@@ -214,7 +255,9 @@ void OfficePlace::buildRoom() {
     }
     // A lamp overhead that has not been switched on.
     rod(solid, {{0, kHigh, 0.2f}, {0, 2.52f, 0.2f}}, 0.010f, M_LEAD, kBrass);
-    solid.add(ball(0.15f, 24).paint(M_ENAMEL, vec3(0.62f, 0.60f, 0.52f)), place({0, 2.42f, 0.2f}, 0, {1, 0.8f, 1}));
+    Mesh globe = ball(0.15f, 26).paint(M_ENAMEL, vec3(0.44f, 0.42f, 0.34f), -1.0f);
+    for (Vertex& v : globe.v) v.tint *= vec4(vec3(1 - 0.75f * ss(-0.03f, -0.15f, v.p.y + 0.03f * noise3(v.p * 20.0f))), 1);
+    solid.add(globe, place({0, 2.42f, 0.2f}, 0, {1, 0.8f, 1}));
     solid.add(lathe({{0.0f, 0.03f}, {0.07f, 0.02f}, {0.08f, 0.0f}}, 20).paint(M_LEAD, kBrass), place({0, 2.53f, 0.2f}));
 }
 
@@ -265,18 +308,18 @@ void OfficePlace::buildFurniture() {
     // A radiator, under the window like all of them.
     for (int k = 0; k < 15; ++k) {
         const float x = -0.62f + k * 0.062f;
-        for (float z : {-2.86f, -2.80f}) rod(solid, {{x, 0.09f, z}, {x, 0.62f, z}}, 0.017f, M_ENAMEL, vec3(0.42f, 0.38f, 0.28f));
-        for (float y : {0.10f, 0.62f}) solid.add(ball(0.030f, 10).paint(M_ENAMEL, vec3(0.42f, 0.38f, 0.28f)), place({x, y, -2.83f}, 0, {0.95f, 0.9f, 1.9f}));
+        for (float z : {-2.86f, -2.80f}) rod(solid, {{x, 0.09f, z}, {x, 0.62f, z}}, 0.017f, M_PAINT, vec3(0.40f, 0.36f, 0.27f));
+        for (float y : {0.10f, 0.62f}) solid.add(ball(0.030f, 10).paint(M_PAINT, vec3(0.40f, 0.36f, 0.27f)), place({x, y, -2.83f}, 0, {0.95f, 0.9f, 1.9f}));
     }
     rod(solid, {{0.25f, 0.10f, -2.83f}, {0.40f, 0.10f, -2.83f}, {0.40f, 0, -2.83f}}, 0.014f, M_IRON);
     blocks.push_back({-1.0f, -3.0f, 1.0f, -2.72f});
 
     // The filing cabinet, and the notebooks he cannot account for.
     const vec3 cab(-2.33f, 0, -2.42f);
-    block(solid, cab + vec3(-0.24f, 0.02f, -0.34f), cab + vec3(0.24f, 1.32f, 0.34f), M_ENAMEL, kSteel * 1.5f, 0, 0.008f);
+    block(solid, cab + vec3(-0.24f, 0.02f, -0.34f), cab + vec3(0.24f, 1.32f, 0.34f), M_ENAMEL, kSteel * 1.5f, -0.4f, 0.008f);
     for (int k = 0; k < 4; ++k) {
-        const float y = 0.06f + k * 0.315f, pull = k == 2 ? 0.05f : 0.0f;
-        block(solid, cab + vec3(-0.215f, y, 0.33f), cab + vec3(0.215f, y + 0.295f, 0.352f + pull), M_ENAMEL, kSteel * 1.9f, 0, 0.006f);
+        const float y = 0.06f + k * 0.315f, pull = k == 2 ? 0.05f : k == 1 ? 0.16f : 0.0f;
+        block(solid, cab + vec3(-0.215f, y, 0.33f), cab + vec3(0.215f, y + 0.295f, 0.352f + pull), M_ENAMEL, kSteel * 1.9f, -0.4f, 0.006f);
         rod(solid, {cab + vec3(-0.06f, y + 0.12f, 0.35f + pull), cab + vec3(-0.05f, y + 0.12f, 0.375f + pull), cab + vec3(0.05f, y + 0.12f, 0.375f + pull), cab + vec3(0.06f, y + 0.12f, 0.35f + pull)}, 0.006f, M_LEAD, kBrass);
         block(solid, cab + vec3(-0.045f, y + 0.18f, 0.350f + pull), cab + vec3(0.045f, y + 0.225f, 0.356f + pull), M_PAPER, vec3(0.8f, 0.75f, 0.6f));
     }
@@ -291,14 +334,27 @@ void OfficePlace::buildFurniture() {
     things.push_back({"notebooks", {cab.x + 0.03f, y - 0.05f, cab.z + 0.06f}, 0.24f, 1.7f, {}, false, true});
 
     // He sleeps here more than he says.
-    const vec3 hide(0.62f, 0.55f, 0.50f);
-    auto cushion = [&](vec3 c, vec3 size, float roll = 0) { solid.add(box(size, 0.05f).paint(M_LEATHER, hide * rng.range(0.9f, 1.1f), 0.25f), place(c, 0, vec3(1), 0, roll)); };
-    cushion({-2.12f, 0.20f, 0.95f}, {0.86f, 0.24f, 1.86f});
+    const vec3 hide(0.50f, 0.42f, 0.36f);
+    const auto part = [&](vec3 c, vec3 size, float puff, float yaw = 0, float pitch = 0, float roll = 0) {
+        Mesh m = cushion(size, std::min(0.06f, 0.45f * std::min(size.x, std::min(size.y, size.z))), puff).paint(M_LEATHER, hide * rng.range(0.85f, 1.1f), 0.12f);
+        const float s = rng.range(0, 50);
+        for (Vertex& v : m.v) {  // rubbed through along the edges, and gone dark where he lies
+            const vec3 q = glm::abs(v.p) / (size * 0.5f);
+            const float edge = ss(0.80f, 0.98f, std::max(q.x, std::max(q.y, q.z))) * ss(-0.1f, 0.35f, noise3(v.p * 14.0f + s));
+            v.tint *= vec4(glm::mix(vec3(1 + 0.25f * noise3(v.p * 6.0f + s)), vec3(2.0f, 1.75f, 1.5f), 0.7f * edge), 1);
+        }
+        solid.add(m, place(c, yaw, kOne, pitch, roll));
+    };
+    part({-2.12f, 0.20f, 0.95f}, {0.84f, 0.22f, 1.84f}, 0);
     for (float z : {0.38f, 0.95f, 1.52f}) {
-        cushion({-2.06f, 0.38f, z}, {0.74f, 0.15f, 0.565f});
-        cushion({-2.40f, 0.64f, z}, {0.20f, 0.46f, 0.565f}, 0.18f);
+        part({-2.06f, 0.37f + (z == 0.95f ? -0.018f : 0.0f), z}, {0.555f, 0.74f, 0.13f}, 0.026f, PI / 2 + rng.range(-0.03f, 0.03f), -PI / 2, 0);
+        part({-2.41f, 0.64f, z}, {0.555f, 0.47f, 0.15f}, 0.030f, PI / 2, -0.17f + rng.range(-0.03f, 0.03f), 0);
     }
-    for (float z : {-0.02f, 1.92f}) cushion({-2.12f, 0.42f, z}, {0.86f, 0.46f, 0.17f});
+    for (float z : {-0.02f, 1.92f}) part({-2.12f, 0.42f, z}, {0.84f, 0.44f, 0.17f}, 0.008f);
+    for (float x : {-2.48f, -1.76f})
+        for (float z : {0.06f, 1.84f}) block(solid, {x - 0.025f, 0, z - 0.025f}, {x + 0.025f, 0.10f, z + 0.025f}, M_VARNISH, kTrim * 0.6f);
+    // Tape, where it has split.
+    solid.add(sheet(8, 3, [](float u, float v) { return vec3((u - 0.5f) * 0.17f, 0.0010f + 0.0015f * std::sin(u * 14), (0.5f - v) * 0.048f); }).smooth().paint(M_VINYL, vec3(0.05f)), place({-1.98f, 0.455f, 0.86f}, 0.5f));
     solid.add(sheet(30, 30, [](float u, float v) {
         const float x = -2.44f + 0.80f * u, z = 0.35f + 0.95f * v;
         const float drop = u > 0.86f ? (u - 0.86f) * 3.0f : 0.0f;
@@ -312,9 +368,21 @@ void OfficePlace::buildFurniture() {
     pillars.push_back({desk.x, desk.z, 0.27f});
     solid.add(chair(false), place({0.62f, 0, 0.28f}, 0.35f));
     pillars.push_back({0.62f, 0.28f, 0.24f});
-    solid.add(sheet(24, 32, [](float u, float v) {
-        return vec3(-1.35f + 2.7f * u, 0.008f + 0.002f * noise3(vec3(u * 20, v * 20, 0)), -1.75f + 2.9f * v);
-    }).smooth().paint(M_WOOL, vec3(1.0f, 0.42f, 0.34f)));
+    // A rug that was somebody's good one.
+    Mesh rug = sheet(110, 118, [](float u, float v) {
+        const float x = -1.35f + 2.7f * u, z = -1.75f + 2.9f * v, rim = std::min(std::min(u, 1 - u) * 2.7f, std::min(v, 1 - v) * 2.9f);
+        const float ruck = 0.030f * std::exp(-std::pow((z - 0.62f - 0.35f * (x + 0.5f)) / 0.035f, 2.0f)) * ss(-1.30f, -1.0f, x) * ss(0.25f, -0.3f, x);  // where the chair caught it
+        return vec3(x, 0.007f + 0.002f * noise3(vec3(u * 20, v * 20, 0)) + ruck + 0.007f * ss(0.07f, 0.0f, rim) * std::max(0.0f, noise3(vec3(u * 7, v * 7, 2))), z + 0.02f * noise3(vec3(u * 3, v * 3, 7)));
+    }).smooth().paint(M_WOOL, vec3(1));
+    for (Vertex& v : rug.v) {
+        const float x = v.p.x / 1.35f, z = (v.p.z + 0.30f) / 1.45f, rim = std::min(1.35f * (1 - std::abs(x)), 1.45f * (1 - std::abs(z)));
+        const float vine = std::sin(v.p.x * 21) * std::sin(v.p.z * 21) + 0.6f * std::sin((v.p.x + v.p.z) * 14), star = std::abs(x) * 1.2f + std::abs(z);
+        vec3 c = rim < 0.05f ? vec3(0.55f, 0.46f, 0.30f) : rim < 0.30f ? (vine > 0.55f ? vec3(0.80f, 0.62f, 0.36f) : vec3(0.14f, 0.16f, 0.22f)) : rim < 0.34f ? vec3(0.75f, 0.62f, 0.40f)
+               : star < 0.42f                                     ? (vine > 0.5f ? vec3(0.62f, 0.44f, 0.25f) : vec3(0.15f, 0.17f, 0.23f)) : vine > 0.75f ? vec3(0.62f, 0.42f, 0.24f) : vec3(0.46f, 0.12f, 0.085f);
+        const float worn = glm::clamp(0.55f * ss(0.6f, 0.0f, glm::length(vec2(v.p.x + 1.0f, (v.p.z - 0.4f) * 0.45f))) + 0.4f * ss(0.7f, 0.1f, glm::length(vec2(v.p.x - 0.6f, v.p.z - 0.2f))) + 0.45f * noise3(v.p * 2.7f) + 0.2f, 0.0f, 1.0f);
+        v.tint = vec4(glm::mix(c * 2.4f, vec3(1.10f, 0.95f, 0.74f), 0.70f * worn) * (0.85f + 0.3f * noise3(v.p * 11.0f)), 0);
+    }
+    solid.add(rug);
 
     // By the door: a stand, a raincoat, a hat.
     const vec3 stand(0.30f, 0, 2.62f);
@@ -371,9 +439,120 @@ void OfficePlace::buildFurniture() {
     write("Walter Dunning", {-kX + 0.021f, 1.59f, -0.950f}, 0.015f, vec3(0.05f, 0.05f, 0.15f), PI / 2);
 }
 
+void OfficePlace::buildClutter() {
+    Rng rng(808);
+    const auto hung = [&](const Mesh& m, vec3 at, float yaw) { solid.add(m, place(at, yaw)); };  // things made to face +z, on a wall
+    const vec3 bare(1.45f, 1.36f, 1.18f), skin = kWall * 0.95f;
+    // The walls let go of their paint, most of it where the water comes in.
+    hung(peeling(0.62f, 0.80f, 4, skin, bare * 0.8f), {-kX + 0.001f, 2.05f, 1.95f}, PI / 2);
+    hung(peeling(0.26f, 0.34f, 5, skin, bare * 0.7f), {-kX + 0.001f, 1.45f, 2.42f}, PI / 2);
+    hung(peeling(0.30f, 0.22f, 6, skin, bare), {-kX + 0.001f, 1.86f, -1.95f}, PI / 2);
+    hung(peeling(0.46f, 0.30f, 7, skin, bare * 0.8f), {1.38f, 1.20f, -kZ + 0.001f}, 0);
+    hung(peeling(0.24f, 0.40f, 8, skin, bare * 0.8f), {-1.30f, 1.30f, -kZ + 0.001f}, 0);
+    hung(peeling(0.50f, 0.60f, 9, skin, bare), {kX - 0.001f, 2.30f, -2.62f}, -PI / 2);
+    hung(peeling(0.34f, 0.44f, 10, skin, bare), {1.72f, 1.95f, kZ - 0.001f}, PI);
+    solid.add(peeling(0.80f, 0.66f, 11, vec3(0.70f, 0.67f, 0.56f), bare * 0.6f), place({kLeak.x + 0.1f, kHigh - 0.001f, kLeak.z - 0.1f}, 0.4f, kOne, PI / 2));
+    hung(drips(1.0f, 1.25f, 21, vec3(0.13f, 0.085f, 0.04f)), {-kX + 0.0015f, 2.44f, 1.8f}, PI / 2);
+    hung(drips(0.34f, 0.42f, 22, vec3(0.11f, 0.07f, 0.035f)), {0.95f, 0.84f, -kZ + 0.0115f}, 0);
+    // A pail under it.
+    solid.add(lathe({{0.105f, 0.0f}, {0.140f, 0.25f}, {0.146f, 0.255f}, {0.137f, 0.25f}, {0.102f, 0.008f}, {0.0f, 0.008f}}, 30).paint(M_STEEL, vec3(0.62f, 0.60f, 0.55f)), place({kLeak.x + 0.42f, 0, kLeak.z + 0.52f}));
+    solid.add(lathe({{0.118f, 0.10f}, {0.0f, 0.10f}}, 30).paint(M_ENAMEL, vec3(0.035f, 0.028f, 0.018f)), place({kLeak.x + 0.42f, 0, kLeak.z + 0.52f}));
+    pillars.push_back({kLeak.x + 0.42f, kLeak.z + 0.52f, 0.14f});
+
+    // Steam to the floors above, wrapped by somebody and never looked at again.
+    const vec3 riser(kX - 0.10f, 0, -kZ + 0.10f);
+    rod(solid, {riser, riser + vec3(0, kHigh, 0)}, 0.034f, M_PAINT, vec3(0.40f, 0.36f, 0.27f), 0, 18);
+    for (float y : {0.70f, 0.98f, 1.24f}) {
+        Mesh wrap = tube({riser + vec3(0, y, 0), riser + vec3(0.002f, y + 0.12f, 0.001f), riser + vec3(0, y + 0.25f, 0)}, {0.052f, 0.056f, 0.053f}, 22).paint(M_CANVAS, vec3(0.95f, 0.88f, 0.72f));
+        for (Vertex& v : wrap.v) v.p += v.n * 0.004f * noise3(v.p * 40.0f);
+        solid.add(wrap.smooth());
+    }
+    for (float y : {0.02f, 2.86f}) solid.add(lathe({{0.036f, 0.012f}, {0.062f, 0.008f}, {0.066f, 0.0f}}, 24).paint(M_STEEL, vec3(0.6f, 0.52f, 0.42f)), place(riser + vec3(0, y, 0)));
+
+    // A basin, in the corner. It is why the rent is what it is.
+    const vec3 basin(kX - 0.02f, 0.80f, -2.12f);
+    Mesh bowl = sculpt([](vec3 p) {
+        const float half = std::max(0.0f, sdRoundBox(p - vec3(-0.19f, -0.075f, 0), {0.19f, 0.085f, 0.24f}, 0.05f));
+        const float out = half > 0 ? half : sdRoundBox(p - vec3(-0.19f, -0.075f, 0), {0.19f, 0.085f, 0.24f}, 0.05f), in = glm::length((p - vec3(-0.215f, 0.035f, 0)) * vec3(1.0f, 1.25f, 0.80f)) - 0.155f;
+        return std::min(smax(out, -in, 0.015f), sdRoundBox(p - vec3(-0.012f, 0.07f, 0), {0.012f, 0.10f, 0.24f}, 0.008f));
+    }, {-0.41f, -0.19f, -0.27f}, {0.02f, 0.20f, 0.27f}, 0.0105f).paint(M_ENAMEL, vec3(0.56f, 0.54f, 0.46f));
+    for (Vertex& v : bowl.v) {
+        const float tap = ss(0.045f, 0.0f, std::abs(v.p.z - 0.09f) + 0.012f * noise3(v.p * 60.0f)) * ss(-0.17f, -0.02f, v.p.x) * ss(-0.20f, 0.0f, v.p.y + 0.1f), ring = ss(0.03f, 0.0f, std::abs(v.p.y + 0.055f + 0.012f * noise3(v.p * 9.0f)));
+        v.tint *= vec4(glm::mix(vec3(1 + 0.12f * noise3(v.p * 12.0f)), vec3(0.42f, 0.21f, 0.08f), glm::clamp(0.85f * tap + 0.5f * ring, 0.0f, 0.9f)), 1);
+    }
+    solid.add(bowl, place(basin));
+    for (float z : {-0.09f, 0.09f}) {
+        rod(solid, {basin + vec3(-0.02f, 0.085f, z), basin + vec3(-0.085f, 0.10f, z), basin + vec3(-0.125f, 0.085f, z), basin + vec3(-0.128f, 0.055f, z)}, 0.0105f, M_STEEL, vec3(0.75f, 0.68f, 0.55f), 0, 12);
+        for (float a : {0.3f, 0.3f + PI / 2}) rod(solid, {basin + vec3(-0.06f + 0.026f * std::cos(a), 0.140f, z + 0.026f * std::sin(a)), basin + vec3(-0.06f - 0.026f * std::cos(a), 0.140f, z - 0.026f * std::sin(a))}, 0.0055f, M_STEEL, vec3(0.7f, 0.62f, 0.5f));
+        rod(solid, {basin + vec3(-0.06f, 0.10f, z), basin + vec3(-0.06f, 0.14f, z)}, 0.007f, M_STEEL, vec3(0.7f, 0.62f, 0.5f));
+        rod(solid, {basin + vec3(-0.05f, -0.14f, z * 1.6f), basin + vec3(-0.05f, -0.80f, z * 1.6f)}, 0.011f, M_PAINT, vec3(0.40f, 0.36f, 0.27f), 0, 10);
+    }
+    rod(solid, {basin + vec3(-0.215f, -0.15f, 0), basin + vec3(-0.215f, -0.30f, 0), basin + vec3(-0.19f, -0.36f, 0), basin + vec3(-0.15f, -0.36f, 0), basin + vec3(-0.12f, -0.30f, 0), basin + vec3(-0.08f, -0.27f, 0), basin + vec3(0.0f, -0.27f, 0)}, 0.021f, M_STEEL, vec3(0.42f, 0.36f, 0.28f), 0, 14);
+    hung(drips(0.30f, 0.45f, 23, vec3(0.14f, 0.075f, 0.03f)), {kX - 0.0115f, 0.80f, -2.10f}, -PI / 2);
+    solid.add(rag(vec3(0.50f, 0.46f, 0.38f), 31, 0.24f), place({basin.x - 0.20f, basin.y + 0.012f, basin.z - 0.21f}, 0.3f));
+    blocks.push_back({kX - 0.46f, basin.z - 0.28f, kX, basin.z + 0.28f});
+
+    // What the cabinet will not take.
+    const auto box_ = [&](vec3 at, vec3 size, uint32_t seed, float yaw) { solid.add(carton(size, seed), place(at, yaw)); };
+    box_({2.30f, 0, -0.95f}, {0.40f, 0.29f, 0.34f}, 41, -PI / 2 + 0.08f);
+    box_({2.33f, 0.305f, -0.97f}, {0.38f, 0.27f, 0.32f}, 42, -PI / 2 - 0.10f);
+    box_({2.27f, 0, -0.42f}, {0.44f, 0.30f, 0.35f}, 43, -PI / 2 + 0.22f);
+    solid.add(papers(26, 51), place({2.25f, 0.312f, -0.44f}, 0.5f));
+    solid.add(papers(14, 52, vec3(0.62f, 0.52f, 0.36f)), place({1.88f, 0.002f, -0.72f}, 1.2f));
+    solid.add(newspaper(53), place({1.86f, 0.045f, -0.70f}, -0.4f));
+    blocks.push_back({2.03f, -1.20f, kX, -0.18f});
+    float y = 0;
+    for (int k = 0; k < 9; ++k) {  // newspapers, by the couch
+        solid.add(newspaper(60 + static_cast<uint32_t>(k)), place({-2.20f + rng.range(-0.02f, 0.02f), y, 2.38f + rng.range(-0.02f, 0.02f)}, PI / 2 + rng.range(-0.25f, 0.25f)));
+        y += 0.024f;
+    }
+    pillars.push_back({-2.25f, 2.38f, 0.17f});
+    // The pull of the open drawer, and what sticks out of it.
+    for (int k = 0; k < 15; ++k) {
+        const float z = -2.42f + 0.352f + 0.012f + 0.0095f * static_cast<float>(k), up = rng.range(-0.012f, 0.020f);
+        solid.add(sheet(6, 4, [=](float u, float v) { return vec3((u - 0.5f) * 0.36f, v * 0.21f + up * (0.4f + u), 0.004f * noise3(vec3(u * 3, v * 2, static_cast<float>(k)))); }).smooth().paint(M_PAPER, vec3(0.58f, 0.46f, 0.28f) * rng.range(0.7f, 1.1f)), place({-2.33f, 0.44f, z}, rng.range(-0.02f, 0.02f), kOne, rng.range(-0.05f, 0.05f)));
+    }
+
+    // Beside the desk: a bin that was full on Monday.
+    const vec3 bin(1.16f, 0, -1.32f);
+    solid.add(lathe({{0.115f, 0.0f}, {0.150f, 0.30f}, {0.155f, 0.302f}, {0.147f, 0.30f}, {0.112f, 0.006f}, {0.0f, 0.006f}}, 30).paint(M_STEEL, vec3(0.30f, 0.29f, 0.26f)), place(bin));
+    for (int k = 0; k < 16; ++k) {
+        const float a = rng.range(0, 6.28f), r = std::sqrt(rng.f()) * 0.105f;
+        solid.add(crumpled(70 + static_cast<uint32_t>(k)), place(bin + vec3(r * std::cos(a), 0.20f + 0.012f * static_cast<float>(k) * (1 - r * 5), r * std::sin(a)), rng.range(0, 6)));
+    }
+    for (vec2 p : {vec2(1.42f, -1.12f), vec2(1.05f, -1.02f), vec2(1.48f, -1.50f), vec2(1.30f, -0.80f), vec2(-0.55f, -0.35f)}) solid.add(crumpled(static_cast<uint32_t>(90 + p.x * 9)), place({p.x, 0.0f, p.y}, p.x * 9));
+    const Mesh dead = rye();
+    solid.add(dead, place(bin + vec3(0.03f, 0.10f, 0.05f), 0.4f, kOne, 0.42f, 0.25f));
+    pillars.push_back({bin.x, bin.z, 0.16f});
+    solid.add(dead, place({-1.60f, 0.040f, 0.34f}, 0.5f, kOne, PI / 2 - 0.02f));  // and one under the edge of the couch
+    solid.add(ashtray(9, 11, vec3(0.10f, 0.10f, 0.09f)), place({-1.52f, 0.003f, 1.18f}));
+
+    // A board over the couch. Everybody on it was found.
+    const vec3 board(-kX + 0.014f, 1.62f, 0.78f);
+    solid.add(box({0.86f, 0.58f, 0.014f}).paint(M_CONCRETE, vec3(0.62f, 0.38f, 0.20f), -1.0f), place(board, PI / 2));
+    for (float e : {-1.0f, 1.0f}) {
+        solid.add(box({0.90f, 0.030f, 0.024f}, 0.003f).paint(M_VARNISH, kTrim * 0.8f), place(board + vec3(0.004f, e * 0.29f, 0), PI / 2));
+        solid.add(box({0.030f, 0.60f, 0.024f}, 0.003f).paint(M_VARNISH, kTrim * 0.8f), place(board + vec3(0.004f, 0, e * 0.435f), PI / 2));
+    }
+    for (int k = 0; k < 15; ++k) {
+        const float w = rng.range(0.07f, 0.15f), h = w * rng.range(0.75f, 1.4f), u = rng.range(-0.34f, 0.34f), v = rng.range(-0.19f, 0.19f), tilt = rng.range(-0.18f, 0.18f), curl = rng.range(0.004f, 0.022f);
+        const bool photo = k % 3 == 0;
+        Mesh m = sheet(7, 7, [=](float s, float t) { return vec3((s - 0.5f) * w, (t - 0.5f) * h, 0.0010f * static_cast<float>(k % 4) + curl * std::pow(1 - t, 2.0f) * (0.4f + s)); }).smooth().paint(M_PAPER, photo ? vec3(0.70f, 0.66f, 0.56f) : vec3(0.80f, 0.72f, 0.54f) * rng.range(0.7f, 1.0f));
+        if (photo)
+            for (Vertex& x : m.v)
+                if (std::max(std::abs(x.p.x) / w, std::abs(x.p.y) / h) < 0.42f) x.tint = vec4(vec3(0.16f, 0.14f, 0.115f) * (1.0f + 0.9f * noise3(vec3(x.p.x * 25, x.p.y * 25, static_cast<float>(k)))), 0);
+        const mat4 at = place(board + vec3(0.010f, v, -u), PI / 2) * place({0, 0, 0}, 0, kOne, 0, tilt);
+        solid.add(m, at);
+        solid.add(ball(0.0045f, 8).paint(M_ENAMEL, k % 4 ? vec3(0.35f, 0.03f, 0.025f) : vec3(0.5f, 0.4f, 0.1f)), at * place({0, h * 0.44f, 0.006f}));
+    }
+    // A switch by the door, black round the edges from ten years of hands.
+    solid.add(box({0.070f, 0.115f, 0.008f}, 0.003f).paint(M_ENAMEL, vec3(0.30f, 0.25f, 0.17f)), place({-0.24f, 1.22f, kZ - 0.005f}));
+    rod(solid, {{-0.24f, 1.22f, kZ - 0.008f}, {-0.24f, 1.21f, kZ - 0.024f}}, 0.0042f, M_ENAMEL, vec3(0.2f, 0.16f, 0.1f));
+}
+
 void OfficePlace::buildDesk() {
     Rng rng(200);
-    const vec3 wood(0.95f, 0.85f, 0.78f);
+    const vec3 wood(0.62f, 0.60f, 0.56f);
     const float top = kDesk, front = -0.72f, back = -1.58f;
     block(solid, {-0.90f, top - 0.045f, back}, {0.90f, top, front}, M_VARNISH, wood, 0, 0.012f);
     for (float s : {-1.0f, 1.0f}) {
@@ -404,14 +583,15 @@ void OfficePlace::buildDesk() {
 
     // The lamp.
     const vec3 foot(-0.62f, top, -1.36f), head(-0.36f, top + 0.40f, -1.12f);
-    solid.add(lathe({{0.0f, 0.030f}, {0.030f, 0.028f}, {0.070f, 0.016f}, {0.078f, 0.0f}, {0.0f, 0.0f}}, 26).paint(M_ENAMEL, vec3(0.018f, 0.055f, 0.036f)), place(foot));
+    solid.add(lathe({{0.0f, 0.030f}, {0.030f, 0.028f}, {0.070f, 0.016f}, {0.078f, 0.0f}, {0.0f, 0.0f}}, 26).paint(M_ENAMEL, vec3(0.020f, 0.046f, 0.032f)), place(foot));
     rod(solid, {foot, foot + vec3(0.005f, 0.22f, 0.005f), foot + vec3(0.05f, 0.40f, 0.05f), foot + vec3(0.15f, 0.475f, 0.14f), head + vec3(-0.01f, 0.055f, -0.01f)}, 0.0075f, M_LEAD, kBrass);
     const mat4 shade = place(head, 0.82f, vec3(1), 0.10f);
-    solid.add(lathe({{0.0f, 0.075f}, {0.026f, 0.072f}, {0.040f, 0.050f}, {0.088f, 0.010f}, {0.118f, -0.050f}, {0.121f, -0.050f}}, 32).paint(M_ENAMEL, vec3(0.018f, 0.055f, 0.036f)), shade);
+    solid.add(lathe({{0.121f, -0.050f}, {0.118f, -0.047f}, {0.088f, 0.010f}, {0.040f, 0.050f}, {0.026f, 0.072f}, {0.0f, 0.075f}}, 32).paint(M_ENAMEL, vec3(0.020f, 0.046f, 0.032f)), shade);
     solid.add(lathe({{0.116f, -0.0495f}, {0.085f, 0.007f}, {0.038f, 0.045f}, {0.0f, 0.060f}}, 32).paint(M_GLOW, vec3(1.0f, 0.72f, 0.40f), 0.22f), shade);
     solid.add(ball(0.026f).paint(M_GLOW, vec3(1.0f, 0.86f, 0.62f), 0.5f), shade * place({0, -0.004f, 0}));
     bulb = vec3(shade * vec4(0, -0.02f, 0, 1));
     bulbAim = glm::normalize(vec3(shade * vec4(0, -1, 0, 0)));
+    lampLight = vec3(1.0f, 0.62f, 0.31f) * 0.60f;
 
     solid.add(box({0.62f, 0.004f, 0.42f}).paint(M_CANVAS, vec3(0.35f, 0.50f, 0.38f)), place({-0.08f, top + 0.002f, -1.14f}));
 
@@ -433,8 +613,8 @@ void OfficePlace::buildDesk() {
     things.push_back({"phone", phone, 0.30f, 1.9f, {}, false, true});
 
     const vec3 whiskey(-0.30f, top, -1.44f), glass(-0.175f, top, -1.40f);
-    solid.add(bottle(), place(whiskey, 0.6f));
-    solid.add(lathe({{0.034f, 0.086f}, {0.036f, 0.086f}, {0.032f, 0.004f}, {0.0f, 0.0f}}, 22).paint(M_GLASS, vec3(1.6f)), place(glass));
+    solid.add(rye(), place(whiskey, 0.6f));
+    solid.add(lathe({{0.034f, 0.086f}, {0.036f, 0.086f}, {0.032f, 0.004f}, {0.0f, 0.0f}}, 22).paint(M_ENAMEL, vec3(0.085f, 0.090f, 0.080f)), place(glass));
     solid.add(lathe({{0.033f, 0.030f}, {0.0f, 0.030f}}, 22).paint(M_ENAMEL, vec3(0.16f, 0.06f, 0.012f)), place(glass));
     things.push_back({"bottle", whiskey + vec3(0.03f, 0.15f, 0), 0.20f, 1.9f, {}, false, true});
 
@@ -461,15 +641,23 @@ void OfficePlace::buildDesk() {
 
     // The rest of an evening.
     const vec3 tray(0.18f, top, -1.42f);
-    solid.add(lathe({{0.0f, 0.007f}, {0.046f, 0.008f}, {0.056f, 0.026f}, {0.062f, 0.024f}, {0.056f, 0.0f}, {0.0f, 0.0f}}, 24).paint(M_ENAMEL, vec3(0.05f, 0.045f, 0.04f)), place(tray));
-    for (int k = 0; k < 7; ++k) {
-        const float a = rng.range(0, 6.28f), r = rng.range(0.005f, 0.030f);
-        const vec3 p = tray + vec3(r * std::cos(a), 0.012f + 0.002f * k, r * std::sin(a)), d(0.013f * std::cos(a * 3), 0.002f, 0.013f * std::sin(a * 3));
-        rod(solid, {p - d, p + d}, 0.0036f, M_PAPER, vec3(0.85f, 0.80f, 0.70f), 0, 7);
-    }
-    const vec3 lit = tray + vec3(0.050f, 0.028f, 0.018f), tip = tray + vec3(0.004f, 0.020f, 0.006f);
+    solid.add(ashtray(3, 13, vec3(0.05f, 0.045f, 0.04f)), place(tray, 0.6f));
+    const vec3 lit = tray + vec3(0.050f, 0.033f, 0.018f), tip = tray + vec3(0.008f, 0.024f, 0.006f);
     rod(solid, {lit, tip}, 0.0037f, M_PAPER, vec3(0.95f, 0.93f, 0.90f), 0, 8);
     rod(solid, {tip, tip + (tip - lit) * 0.07f}, 0.0036f, M_GLOW, vec3(1.0f, 0.22f, 0.05f), 0.30f, 8);
+    solid.add(smokes(5), place({0.33f, top, -1.44f}, 0.7f));
+    solid.add(papers(34, 11), place({0.70f, top, -1.40f}, 0.12f));
+    solid.add(papers(9, 12, vec3(0.62f, 0.52f, 0.36f)), place({0.70f, top + 0.036f, -1.39f}, -0.25f));
+    solid.add(papers(16, 13), place({-0.76f, top, -0.92f}, 0.35f));
+    solid.add(newspaper(14), place({0.60f, top, -0.86f}, -0.30f));
+    solid.add(crumpled(15), place({0.27f, top, -0.80f}));
+    solid.add(crumbs(0.7f, 0.4f, 60, 16), place({0.12f, top + 0.0005f, -1.25f}));
+    // Coffee, from some morning.
+    const vec3 cup(-0.55f, top, -1.18f);
+    solid.add(lathe({{0.0f, 0.004f}, {0.030f, 0.0f}, {0.038f, 0.010f}, {0.041f, 0.085f}, {0.0385f, 0.088f}, {0.0365f, 0.084f}, {0.035f, 0.012f}, {0.0f, 0.010f}}, 28).paint(M_ENAMEL, vec3(0.42f, 0.40f, 0.33f)), place(cup));
+    solid.add(lathe({{0.0362f, 0.036f}, {0.0f, 0.036f}}, 24).paint(M_ENAMEL, vec3(0.012f, 0.007f, 0.004f)), place(cup));
+    rod(solid, {cup + vec3(-0.038f, 0.070f, 0.010f), cup + vec3(-0.064f, 0.062f, 0.014f), cup + vec3(-0.064f, 0.032f, 0.014f), cup + vec3(-0.038f, 0.022f, 0.010f)}, 0.0052f, M_ENAMEL, vec3(0.42f, 0.40f, 0.33f), 0, 10);
+    for (vec2 p : {vec2(-0.43f, -1.27f), vec2(-0.10f, -0.78f), vec2(0.36f, -1.30f), vec2(0.02f, -1.50f)}) solid.add(lathe({{0.0335f, 0.0f}, {0.0350f, 0.0007f}, {0.0365f, 0.0f}}, 36).paint(M_ENAMEL, vec3(0.035f, 0.018f, 0.009f), -1.0f), place({p.x, top, p.y}));
     // Tonight's notebook and a pencil.
     const mat4 book = place({0.10f, top + 0.004f, -1.14f}, 0.30f);
     solid.add(box({0.128f, 0.012f, 0.194f}, 0.002f).paint(M_LEATHER, vec3(0.16f)), book * place({0, 0.006f, 0}));

@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -73,6 +74,9 @@ void onButton(GLFWwindow*, int button, int action, int) {
 struct Arguments {
     bool autoplay = false, windowed = false, stats = false;
     int width = 1280, height = 720;
+    std::string light;  // work out the light of the rooms and leave it in this folder
+    int rays = 512;
+    std::string room;  // which one to work out, or nothing for all of them
     AutoplayOptions auto_;
 };
 
@@ -87,6 +91,9 @@ Arguments parse(int argc, char** argv) {
         else if (s == "--shots") a.auto_.shots = next();
         else if (s == "--sound") a.auto_.sound = next();
         else if (s == "--windowed") a.windowed = true;
+        else if (s == "--light") a.light = next();
+        else if (s == "--rays") a.rays = std::atoi(next().c_str());
+        else if (s == "--room") a.room = next();
         else if (s == "--stats") a.stats = true;
         else if (s == "--size") {
             if (std::sscanf(next().c_str(), "%dx%d", &a.width, &a.height) != 2) a.width = 1280, a.height = 720;
@@ -288,9 +295,27 @@ int run(const Arguments& args) {
 }
 }  // namespace
 
+// For whoever changes a room: its lamps, worked out in full.
+static int light(const std::string& folder, int rays, const std::string& room) {
+    Lightfield::again = rays;
+    std::filesystem::create_directories(folder);
+    const auto keep = [&](Place& place) {
+        if (!place.light.any()) return;
+        const std::string all = place.light.pack();
+        std::ofstream(folder + "/" + place.light.name + ".light", std::ios::binary).write(all.data(), static_cast<std::streamsize>(all.size()));
+        std::printf("%s: %zu points, %zu bytes\n", place.light.name.c_str(), place.light.laid.size() / 8, all.size());
+    };
+    const auto wanted = [&](const char* name) { return room.empty() || room == name; };
+    if (wanted("office")) { OfficePlace p; p.build(); keep(p); }
+    if (wanted("gatehouse")) { GatehousePlace p; p.build(); keep(p); }
+    if (wanted("diner")) { DinerPlace p; p.build(); keep(p); }
+    return 0;
+}
+
 int main(int argc, char** argv) {
     try {
-        return run(parse(argc, argv));
+        const Arguments args = parse(argc, argv);
+        return args.light.empty() ? run(args) : light(args.light, args.rays, args.room);
     } catch (const std::exception& e) {
         complain(e.what());
         return 1;

@@ -2,6 +2,7 @@
 import bpy
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 import human
 import mesh as M
@@ -11,14 +12,14 @@ BASE = human.Base()
 
 # How each face looks up close. Colors are linear.
 LOOKS = {
-    "dot": dict(age=0.55, skin=(0.60, 0.385, 0.295), ruddy=0.45, blush=0.55, freckles=0.6, spots=0.10, tired=0.55, shadow=0.35, forehead=0.55, frown=0.35, crow=0.75, under=0.75,
-                laugh=0.75, pucker=0.65, neck=0.8, beard=0, stubble_tint=(0.1, 0.1, 0.1), scalp=0.75, root=(0.10, 0.055, 0.035), lip=(0.42, 0.050, 0.045), lipstick=True, oily=1.0, brow=(0.075, 0.042, 0.028)),
-    "earl": dict(age=0.40, skin=(0.545, 0.335, 0.245), ruddy=0.75, blush=0, freckles=0.5, spots=0.05, tired=0.95, shadow=0, forehead=0.85, frown=0.75, crow=0.9, under=0.8,
+    "dot": dict(photo={"old_caucasian_female": 0.55, "middleage_caucasian_female": 0.45}, age=0.60, skin=(0.50, 0.325, 0.245), ruddy=0.45, blush=0.55, freckles=0.6, spots=0.10, tired=0.55, shadow=0.35, forehead=0.75, frown=0.5, crow=1.0, under=1.0,
+                laugh=1.0, pucker=0.65, neck=0.8, beard=0, stubble_tint=(0.1, 0.1, 0.1), scalp=0.75, root=(0.075, 0.058, 0.046), lip=(0.205, 0.072, 0.062), lipstick=True, oily=1.0, brow=(0.075, 0.042, 0.028)),
+    "earl": dict(photo={"middleage_caucasian_male": 0.6, "old_caucasian_male": 0.4}, age=0.45, skin=(0.42, 0.262, 0.188), ruddy=0.75, blush=0, freckles=0.5, spots=0.05, tired=0.95, shadow=0, forehead=0.85, frown=0.75, crow=0.9, under=0.8,
                  laugh=0.7, pucker=0.15, neck=0.6, beard=0.85, stubble_tint=(0.050, 0.045, 0.045), scalp=0.7, root=(0.045, 0.034, 0.028), lip=(0.40, 0.205, 0.170), lipstick=False, oily=1.4, brow=(0.040, 0.030, 0.024)),
-    "harry": dict(age=1.0, skin=(0.600, 0.400, 0.315), ruddy=0.95, blush=0, freckles=0.4, spots=0.85, tired=0.9, shadow=0, forehead=1.0, frown=0.55, crow=1.15, under=1.1,
+    "harry": dict(photo={"old_caucasian_male": 1.0}, age=1.0, skin=(0.485, 0.325, 0.245), ruddy=0.95, blush=0, freckles=0.4, spots=0.85, tired=0.9, shadow=0, forehead=1.0, frown=0.55, crow=1.15, under=1.1,
                   laugh=1.1, pucker=0.75, neck=1.2, beard=0.35, stubble_tint=(0.45, 0.43, 0.41), scalp=0.35, root=(0.40, 0.36, 0.33), lip=(0.43, 0.235, 0.200), lipstick=False, oily=0.9, brow=(0.36, 0.33, 0.30)),
     # Three days wet and two unshaved.
-    "howard": dict(age=0.60, skin=(0.560, 0.400, 0.330), ruddy=0.35, blush=0, freckles=0.3, spots=0.25, tired=1.15, shadow=0.2, forehead=0.95, frown=0.45, crow=0.9, under=1.0,
+    "howard": dict(photo={"old_caucasian_male": 0.5, "middleage_caucasian_male": 0.5}, age=0.60, skin=(0.435, 0.312, 0.255), ruddy=0.35, blush=0, freckles=0.3, spots=0.25, tired=1.15, shadow=0.2, forehead=0.95, frown=0.45, crow=0.9, under=1.0,
                    laugh=0.9, pucker=0.35, neck=0.8, beard=1.0, stubble_tint=(0.17, 0.16, 0.155), scalp=0.6, root=(0.085, 0.072, 0.064), lip=(0.35, 0.225, 0.215), lipstick=False, oily=1.9, brow=(0.075, 0.062, 0.054)),
 }
 
@@ -106,17 +107,37 @@ def make(name, pos, scalp, cache=None):
         tree.links.new(where.outputs[0], tex.inputs[0])
         tree.links.new(tex.outputs[0], emit.inputs[0])
         masks[mask] = skin.bake(obj, "EMIT")[..., 0]
+    for link in list(emit.inputs[0].links):
+        tree.links.remove(link)
+    tree.links.new(where.outputs[0], emit.inputs[0])
+    masks["old-u"], masks["old-v"] = skin.bake(obj, "EMIT")[..., :2].transpose(2, 0, 1)
     np.savez(cache, p=p[..., :3].astype(np.float32), n=n.astype(np.float32), ao=ao.astype(np.float32), **{f"m_{k}": v.astype(np.float32) for k, v in masks.items()})
     return out
+
+
+def photograph(which, u, v):
+    """A photographed skin (or a mix of them) laid on the head: how each spot differs from the whole, and its fine relief."""
+    total = 0
+    for name, share in which.items():
+        shot = np.asarray(Image.open(f"{human.PHOTO}/skin_{name}.jpg").convert("RGB"), np.float32) / 255
+        shot = np.where(shot < 0.04045, shot / 12.92, ((shot + 0.055) / 1.055) ** 2.4)
+        size = shot.shape[0]
+        at = [np.clip((1 - v) * size - 0.5, 0, size - 1), np.clip(u * size - 0.5, 0, size - 1)]
+        total = total + share * np.stack([ndimage.map_coordinates(shot[..., k], at, order=1) for k in range(3)], -1)
+    light = total.mean(-1)
+    fine = ndimage.gaussian_filter(light, 1.0) - ndimage.gaussian_filter(light, 7)
+    return total.astype(np.float32), (fine / np.maximum(ndimage.gaussian_filter(light, 7), 0.02)).astype(np.float32)
 
 
 def texture(name, head, pos, cache, scalp, brow, out):
     data = np.load(cache)
     p, n, ao = data["p"], data["n"], data["ao"]
     masks = {k[2:]: data[k] for k in data.files if k.startswith("m_")}
+    who = dict(LOOKS[name])
+    shot, detail = photograph(who["photo"], masks.pop("old-u"), masks.pop("old-v"))
+    masks["photo"], masks["detail"] = shot, detail
     masks["scalp"] = scalp(p).astype(np.float32)
     masks["brow"] = brow(p).astype(np.float32)
-    who = dict(LOOKS[name])
     rng = np.random.default_rng(7)
     tris = np.array([t for f in head["faces"] for t in ((f[0], f[1], f[2]), (f[0], f[2], f[3]))])
     a, b, c = (head["points"][tris[:, k]] for k in range(3))

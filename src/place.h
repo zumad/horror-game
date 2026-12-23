@@ -8,6 +8,7 @@
 
 #include "figure.h"
 #include "geometry.h"
+#include "lightfield.h"
 
 struct Heightmap {
     int w = 0, h = 0;
@@ -72,6 +73,8 @@ struct Place {
     glm::mat4 keyView{1};
     int keySize = 4096;
     float keySoft = 0.009f;          // how wide the lamp is, meters
+    Lightfield light;                // what the lamps of a room come to, once it has bounced about
+    float grime = 0;                 // how long since anybody scrubbed, 0 to 1
     bool movers = false;             // props throw its shadow too
     // A second one, for a house whose windows light the ground outside. Same kind as the first.
     glm::vec4 spill{0};              // w = 0: there is none

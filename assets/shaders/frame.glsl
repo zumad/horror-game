@@ -10,7 +10,7 @@ uniform float uHouseOpen;                         // how much of its roof has go
 uniform float uFogThick, uFogLevel;               // how thick it is, and the height it lies at
 uniform float uTime, uFrame, uIndoors;
 uniform sampler2DShadow uShadow;
-uniform float uTorchWide;                         // 1: a flashlight, more: a lamp with a shade
+uniform float uTorchWide;                         // 1: a flashlight, 2: a lamp with a shade
 uniform int uRoom;                                // 0: the valley, 1: a room with a window, 2: the valley with the lake back in it
 uniform float uFill;                              // above this height it is under water already
 uniform float uMurk;                              // what is stirred up in the water
@@ -107,13 +107,14 @@ float fogDensity(vec3 p) {
 float torchCone(vec3 toPoint) {
     vec3 d = normalize(toPoint);
     float c = dot(d, uTorchDir);
+    if (uTorchWide > 1.9) return smoothstep(0.23, 0.36, c);  // a bulb in a shade
     float a = acos(clamp(c, -1.0, 1.0)) / uTorchWide;
     float spot = exp(-pow(a / 0.125, 2.0)) * 1.5;
     float body = 0.55 * (1.0 - smoothstep(0.27, 0.54, a));
-    float ring = 0.16 * exp(-pow((a - 0.285) / 0.022, 2.0)) - 0.10 * exp(-pow((a - 0.16) / 0.03, 2.0));
+    float ring = 0.08 * exp(-pow((a - 0.285) / 0.022, 2.0)) - 0.10 * exp(-pow((a - 0.16) / 0.03, 2.0));
     return max(spot + body + ring, 0.0) * step(0.0, c);
 }
-float torchFalloff(float d) { return 1.0 / (d * d + 0.55); }
+float torchFalloff(float d) { return 1.0 / (d * d + (uTorchWide > 1.9 ? 0.006 : 0.55)); }
 // Water takes the red out of a light first.
 vec3 torchTaken(float d, float wet) { return exp(-d * wet * vec3(0.36, 0.09, 0.13)); }
 float shadowTap(vec3 p) {

@@ -1,7 +1,10 @@
 #include "common.glsl"
+#include "laid.glsl"
 in vec3 vWorld, vLocal, vNormal;
 in vec4 vTint;
 in vec2 vUv;
+in vec4 vLaid0;
+in vec3 vLaid1;
 flat in int vMaterial, vGrain;
 uniform mat4 uModel;
 uniform vec3 uEye;
@@ -10,13 +13,25 @@ uniform sampler2D uSkin, uRelief;     // a painted face: sqrt color; bend of the
 uniform int uGround;               // 1: the lake bed or the room's floor, with a heightmap
 uniform sampler2D uHeightmap;      // r: height, g: wet
 uniform vec4 uHeightmapRect;       // x0, z0, 1 / width, 1 / depth
+uniform int uLaid;                 // the room's light: 0 none, 1 in the vertices, 2 in the air
+uniform vec2 uMost;                // the brightest of each layer
+uniform float uGrime;              // how long since anybody scrubbed
 layout(location = 0) out vec4 oAlbedo;  // sqrt albedo, roughness
 layout(location = 1) out vec4 oNormal;  // world normal, metal (-0.25: skin, -1: gives no light back at all, -2: gives light)
+layout(location = 2) out vec3 oLaid;    // what the room lays on it
 
 // Repeats per meter, one for each layer of the material array.
-const float SCALE[25] = float[25](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0, 0.5, 0.8, 3.0, 4.0, 11.0, 9.0, 5.0, 2.0, 1.6667);
+const float SCALE[29] = float[29](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0, 0.5, 0.8, 3.0, 4.0, 11.0, 9.0, 5.0, 2.0, 1.6667, 2.314815, 1.7, 1.0, 1.0);
+
+// Cloth that is worn has been sat in, slept in and wrung out. On people only.
+uniform int uFigure;
+float creased(vec3 p) {
+    vec3 q = p + 0.012 * vec3(noise(p * 21.0), noise(p * 21.0 + 5.0), noise(p * 21.0 + 9.0));
+    return 0.65 * abs(noise(q * vec3(36.0, 15.0, 36.0)) - 0.5) + 0.35 * abs(noise(q * vec3(83.0, 47.0, 83.0) + 3.0) - 0.5);
+}
 
 void main() {
+    oLaid = vec3(0.0);
     if (vMaterial == 15) {
         oAlbedo = vec4(0.0, 0.0, 0.0, 1.0);
         oNormal = vec4(0.0, 1.0, 0.0, -1.0);
@@ -33,13 +48,15 @@ void main() {
     float wet = max(vTint.a, 0.0), chalk = max(-vTint.a, 0.0);  // below nothing: flat paint
     vec4 color;
     vec3 bent;
-    float layer = float(vMaterial);
+    int kind = vMaterial > 28 ? vMaterial - 4 : vMaterial;
+    float layer = float(kind);
+    float openness = uLaid == 1 ? vLaid0.a : 0.8;
 
     if (vMaterial == 28) {  // an eye: always wet, and it lets a little light through, like skin
         color = vec4(sqrt(vTint.rgb), 0.10);
         bent = n;
         wet = 0.0;
-    } else if (vMaterial >= 26) {
+    } else if (vMaterial == 26 || vMaterial == 27) {
         // Along the texture's two directions, on the surface as it is now.
         vec3 face = normalize(mat3(uModel) * n), dx = dFdx(vWorld), dy = dFdy(vWorld);
         vec2 ux = dFdx(vUv), uy = dFdy(vUv);
@@ -52,11 +69,12 @@ void main() {
             color = vec4(texture(uSkin, uv).rgb, relief.b);
             bent = face + (t * m.x + s * m.y) * fit;
         } else {
-            // A lock of hair: strands that end one by one toward the tip.
-            float id = vTint.a * 97.0, x = vUv.x * 9.0 + id, strand = noise(vec3(x, vUv.y * 1.5, id)), fine = noise(vec3(x * 2.7, vUv.y * 2.5, id + 7.0));
-            float edge = 1.0 - abs(vUv.x * 2.0 - 1.0), width = max(fwidth(vUv.x) * 9.0, 0.0);
-            if (width < 1.2 && strand * 0.75 + 0.35 * edge < 0.12 + 0.55 * vUv.y * vUv.y) discard;
-            color = vec4(sqrt(vTint.rgb * mix(0.45, 1.35, mix(0.5 * (strand + fine), 0.5, clamp(width - 0.6, 0.0, 1.0)))), mix(0.40 + 0.18 * fine, 0.72, clamp(width - 0.3, 0.0, 1.0)));
+            // A lock of hair: strands that end one by one toward the tip, and what is finer than a pixel only as an average.
+            float id = vTint.a * 97.0, wide = fwidth(vUv.x);
+            float some = noise(vec3(vUv.x * 6.0 + id, vUv.y * 1.3, id)), strand = mix(noise(vec3(vUv.x * 22.0 + id, vUv.y * 1.2, id + 3.0)), 0.5, smoothstep(0.4, 1.1, wide * 22.0));
+            float fine = mix(noise(vec3(vUv.x * 64.0, vUv.y * 2.0, id + 7.0)), 0.5, smoothstep(0.4, 1.1, wide * 64.0)), edge = 1.0 - abs(vUv.x * 2.0 - 1.0);
+            if (wide < 0.45 && 0.45 * some + 0.40 * strand + 0.30 * edge < 0.20 + 0.42 * vUv.y * vUv.y) discard;
+            color = vec4(sqrt(vTint.rgb * mix(0.55, 1.30, 0.30 * some + 0.40 * strand + 0.30 * fine) * mix(0.50, 1.10, smoothstep(0.0, 0.55, vUv.y))), 0.52 + 0.16 * fine + 0.12 * smoothstep(0.02, 0.3, wide));
             // Seen across, a strand is a cylinder: light runs along it.
             vec3 along = normalize(s + 1e-9), round = normalize(view - along * dot(view, along) + 1e-6);
             bent = normalize(mix(face, round, 0.35) + along * 0.35 * (strand - 0.5));
@@ -114,7 +132,7 @@ void main() {
         color.rgb *= sqrt(vTint.rgb);
         wet = 0.0;
     } else {
-        vec3 p = vLocal * SCALE[vMaterial];
+        vec3 p = vLocal * SCALE[kind];
         vec3 w = pow(abs(n), vec3(5.0));
         w /= w.x + w.y + w.z;
         color = vec4(0.0);
@@ -144,9 +162,32 @@ void main() {
         }
         bent = normalize(n + w.x * vec3(0.0, nx.y, nx.x) + w.y * vec3(ny.x, 0.0, ny.y) + w.z * vec3(nz.x, nz.y, 0.0));
         color.rgb *= sqrt(vTint.rgb);
+        if (uFigure == 1 && (vMaterial == 22 || vMaterial == 5 || vMaterial == 6)) {
+            float here = creased(vLocal), e = 0.0016;
+            vec3 slope = vec3(creased(vLocal + vec3(e, 0.0, 0.0)), creased(vLocal + vec3(0.0, e, 0.0)), creased(vLocal + vec3(0.0, 0.0, e))) - here;
+            slope *= 0.0042 / e;
+            bent = normalize(bent - (slope - n * dot(slope, n)));
+            float used = noise(vLocal * 5.0 + 2.0), spill = smoothstep(0.62, 0.74, noise(vLocal * 11.0 + 6.0));
+            color.rgb *= mix(0.80, 1.05, used) * mix(0.86, 1.04, smoothstep(0.02, 0.16, here)) * (1.0 - 0.13 * spill);
+        }
         // Weather: broad stains, and a tide mark of dried mud.
         color.rgb *= mix(0.78, 1.14, noise(vWorld * vec3(0.55, 0.28, 0.55)));
         if (vMaterial == 7) color.rgb *= mix(0.62, 1.10, noise(vec3(vWorld.x * 0.42, vWorld.y * 0.05, 3.0))) * mix(0.70, 1.0, smoothstep(1.0, 6.0, vWorld.y));
+    }
+    if (uGrime > 0.0 && uGround == 0 && vMaterial < 26 || uGrime > 0.0 && vMaterial > 28) {
+        // Nobody gets a cloth into the corners. What runs down a wall dries there, and what is wiped is only smeared.
+        float wall = 1.0 - smoothstep(0.35, 0.8, abs(n.y));
+        float a = noise(vWorld * 2.3 + 11.0), b = noise(vWorld * 7.9 + 3.0), c = noise(vWorld * 31.0), blot = 0.5 * a + 0.32 * b + 0.18 * c;
+        float crack = smoothstep(0.74, 0.26, openness + 0.45 * (blot - 0.5));
+        float run = noise(vec3(vWorld.x * 17.0, vWorld.y * 0.9, vWorld.z * 17.0)) * 0.65 + noise(vec3(vWorld.x * 47.0, vWorld.y * 2.1, vWorld.z * 47.0)) * 0.35;
+        run = smoothstep(0.56, 0.86, run) * smoothstep(0.35, 0.7, a) * wall;
+        float low = wall * smoothstep(0.32, 0.0, vWorld.y + 0.22 * (b - 0.5)) * step(-0.3, vWorld.y);
+        float spots = smoothstep(0.70, 0.80, noise(vWorld * 13.0 + 7.0)) * smoothstep(0.45, 0.75, a);
+        float dirt = clamp((0.95 * crack + 0.55 * run + 0.60 * low + 0.35 * spots + 0.30 * smoothstep(0.45, 0.8, blot)) * uGrime, 0.0, 1.0);
+        vec3 soil = vec3(0.30, 0.245, 0.17) * (0.7 + 0.5 * c);
+        color.rgb = mix(color.rgb, min(color.rgb, color.rgb * 0.45 + soil * 0.5), dirt * (vMaterial == 23 || vMaterial == 32 ? 0.55 : 0.85));
+        color.a = mix(color.a, 0.78, dirt * 0.8);
+        color.a = clamp(color.a + uGrime * 0.22 * (smoothstep(0.35, 0.75, noise(vWorld * vec3(5.0, 3.0, 5.0) + 0.6 * b)) - 0.25) * (1.0 - color.a), 0.04, 1.0);
     }
     // Wet things are darker and shinier.
     color.rgb *= mix(1.0, 0.80, wet);
@@ -161,5 +202,11 @@ void main() {
     color.a = sqrt(clamp(color.a * color.a + 0.45 * spread, 0.0, 1.0));
 
     oAlbedo = vec4(min(color.rgb, 1.0), color.a);
-    oNormal = vec4(world, vMaterial == 12 ? 0.9 : vMaterial == 23 ? 1.0 : vMaterial == 20 || vMaterial == 26 || vMaterial == 28 ? -0.25 : 0.0);
+    if (uLaid > 0) {
+        vec3 flat_ = normalize(mat3(uModel) * n), at = vWorld + flat_ * 0.06;
+        oLaid = airLight(at, world);
+        // On the walls themselves it is known to the inch; the air only says how it changes when the surface tilts.
+        if (uLaid == 1) oLaid = (vLaid0.rgb * uMost.x * uSteady + vLaid1 * uMost.y * uGreat) * clamp(oLaid / max(airLight(at, flat_), vec3(1e-5)), 0.45, 1.8);
+    }
+    oNormal = vec4(world, vMaterial == 12 ? 0.9 : vMaterial == 23 || vMaterial == 32 ? 1.0 : vMaterial == 20 || vMaterial == 26 || vMaterial == 28 ? -0.25 : 0.0);
 }

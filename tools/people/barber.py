@@ -4,27 +4,27 @@ import numpy as np
 import figure as F
 import hair as H
 from figure import CLOTH, ENAMEL, LEAD, PAPER, STRAND, lerp_curve, unit
-from skin import step
+from skin import noise, step
 
 # How high the hair starts above the eyes, by the angle around the head (0 in front, pi behind). Meters.
 LINES = {
-    "dot": [(0, 0.074), (0.7, 0.070), (1.0, 0.040), (1.2, 0.000), (1.45, -0.016), (1.7, -0.030), (3.2, -0.058)],
+    "dot": [(0, 0.066), (0.35, 0.068), (0.7, 0.058), (0.95, 0.030), (1.12, 0.000), (1.45, -0.016), (1.7, -0.030), (3.2, -0.058)],
     "earl": [(0, 0.070), (0.40, 0.078), (0.80, 0.062), (1.02, 0.022), (1.18, -0.010), (1.38, -0.022), (1.52, 0.022), (1.85, 0.012), (2.1, -0.026), (3.2, -0.050)],
     "harry": [(0, 0.30), (0.95, 0.30), (1.10, 0.010), (1.30, -0.006), (1.48, 0.026), (1.85, 0.018), (2.1, -0.020), (3.2, -0.046)],
     "howard": [(0, 0.082), (0.35, 0.090), (0.62, 0.080), (0.82, 0.060), (1.02, 0.020), (1.18, -0.010), (1.38, -0.024), (1.52, 0.022), (1.85, 0.012), (2.1, -0.026), (3.2, -0.052)],
 }
 TOPS = {"harry": [(0, 0.0), (1.1, 0.030), (1.6, 0.045), (2.4, 0.052), (3.2, 0.050)]}  # above this his head is bare
 BROWS = {
-    "dot": dict(shape=[(0.0125, 0.0165), (0.021, 0.0205), (0.032, 0.0230), (0.043, 0.0175)], thick=0.0021, uneven=0.0004),
+    "dot": dict(shape=[(0.0110, 0.0140), (0.021, 0.0168), (0.032, 0.0182), (0.045, 0.0125)], thick=0.0031, uneven=0.0004),
     "earl": dict(shape=[(0.0095, 0.0145), (0.020, 0.0175), (0.033, 0.0195), (0.047, 0.0125)], thick=0.0046, uneven=-0.0005),
     "harry": dict(shape=[(0.0110, 0.0150), (0.021, 0.0180), (0.033, 0.0195), (0.046, 0.0120)], thick=0.0048, uneven=0.0006),
     "howard": dict(shape=[(0.0105, 0.0150), (0.021, 0.0180), (0.034, 0.0200), (0.048, 0.0125)], thick=0.0050, uneven=0.0005),
 }
-EYES = {"dot": (0.055, 0.115, 0.165), "earl": (0.115, 0.075, 0.030), "harry": (0.120, 0.170, 0.205), "howard": (0.130, 0.165, 0.160)}
+EYES = {"dot": (0.050, 0.075, 0.085), "earl": (0.055, 0.033, 0.014), "harry": (0.075, 0.095, 0.105), "howard": (0.070, 0.085, 0.080)}
 
 
 def mask(name, scalp):
-    line = H.hairline(scalp, LINES[name])
+    line = H.hairline(scalp, LINES[name], 0.011 if name == "dot" else 0.004)
     if name not in TOPS:
         return line
     return lambda p: line(p) * step(0.008, -0.008, p[..., 1] - scalp.eye_y - lerp_curve(scalp.around(p), TOPS[name]))
@@ -69,71 +69,73 @@ def waves(fig, scalp, m, rng, shades, low=0, fine=1):
         side = np.sign(d[:, 0])
         swept = np.stack([side * (0.30 + 0.5 * (1 - up)), 0.15 * front - 0.9 * (1 - up), -1.0 * np.maximum(front, up) - 0.2], 1)
         return swept
-    roots = scalp.roots(3000 * fine, m, rng)
+    roots = scalp.roots(4600 * fine, m, rng)
     thin = fine ** -0.8
 
     def lift(s):
         return np.full(len(roots), 0.004 + 0.020 * np.sin(min(1.0, s * 1.7) * np.pi / 2) + 0.0030 * np.sin(s * 11))
     paths, normals = H.comb(scalp, roots, way, lambda r: np.full(len(r), 0.085), lift, rng, 7, 0.10)
-    put(fig, "hair", H.strips(paths, normals, 0.0050 * thin * rng.uniform(0.6, 1.3, len(roots))), shades(len(roots)), rng)
+    put(fig, "hair", H.strips(paths, normals, 0.0034 * thin * rng.uniform(0.5, 1.4, len(roots))), shades(len(roots)), rng)
     # Set on Saturday and slept on carefully since.
     centers, axes, outs, radius = [], [], [], []
     for row, (below, count, r, span) in enumerate(ROWS[:4 + low]):
         for k in range(count):
             a = span + (2 * np.pi - 2 * span) * (k + 0.5 * (row % 2) * 0.6 + 0.2) / (count - 0.6)
             d = np.array([np.sin(a), 0, np.cos(a)])
-            p = c + d * 0.09 + np.array([0, below - 0.028 + rng.uniform(-0.004, 0.004), 0])
+            a_ = a + rng.normal(0, 0.055)
+            d = np.array([np.sin(a_), 0, np.cos(a_)])
+            p = c + d * 0.09 + np.array([0, below - 0.028 + rng.normal(0, 0.007), 0])
             at, n = scalp.lie(p[None], np.array([0.011]))
             out = unit(n[0] * [1, 0.4, 1])
-            centers.append(at[0]), outs.append(out), radius.append(r * rng.uniform(0.90, 1.10))
-            axes.append(unit(np.cross(out, [0, 1, 0]) * (0.65 if (k + row) % 3 else 1.0) + np.array([0, rng.uniform(0.2, 0.9), 0])))
+            centers.append(at[0]), outs.append(out), radius.append(r * rng.uniform(0.62, 1.15))
+            axes.append(unit(np.cross(out, [0, 1, 0]) * (0.65 if (k + row) % 3 else 1.0) + np.array([0, rng.uniform(-0.2, 1.1), 0]) + rng.normal(0, 0.22, 3)))
     for k in range(7):  # the front, rolled back off the forehead
         x = -0.057 + 0.019 * k
         p = np.array([x, scalp.eye_y + 0.083 - 5.0 * x * x, c[2] + 0.080 - 6.0 * x * x])
         at, n = scalp.lie(p[None], np.array([0.012]))
-        centers.append(at[0]), outs.append(n[0]), radius.append(0.0185)
+        centers.append(at[0]), outs.append(n[0]), radius.append(0.0185 * rng.uniform(0.7, 1.05))
         axes.append(unit([1, -1.2 * x / 0.06 * 0.5, -1.0 * abs(x) / 0.06 * np.sign(x) * 0.6]))
-    paths, normals = H.rolls(centers, axes, outs, radius, 72 * fine, rng, steps=10)
-    put(fig, "curls", H.strips(paths, normals, 0.0034 * thin * rng.uniform(0.6, 1.4, len(paths)), (0.7, 1, 1, 0.4)), shades(len(paths)), rng)
+    paths, normals = H.rolls(centers, axes, outs, radius, 190 * fine, rng, width=0.028, steps=11)
+    f32 = lambda q: q.reshape(-1, 3).astype(np.float32)
+    frizz = np.stack([0.0048 * noise(f32(paths), 95, 440 + k) + 0.0022 * noise(f32(paths), 260, 443 + k) for k in range(3)], -1).reshape(paths.shape)  # brushed out, and a long day since
+    paths = paths + frizz + rng.normal(0, 0.0007, paths.shape)
+    put(fig, "curls", H.strips(paths, normals, 0.0019 * thin * rng.uniform(0.4, 1.5, len(paths)), (0.6, 1, 1, 0.3)), shades(len(paths)), rng)
     # Wisps that got away.
-    loose = scalp.roots(160, m, rng)
-    paths, normals = H.comb(scalp, loose, way, lambda r: np.full(len(r), 0.07), lambda s: np.full(160, 0.018 + 0.030 * s), rng, 8, 0.7)
-    put(fig, "wisps", H.strips(paths, normals, 0.0010, (1, 1, 0.8, 0.2)), shades(160), rng)
+    loose = scalp.roots(420, m, rng)
+    paths, normals = H.comb(scalp, loose, way, lambda r: np.full(len(r), 0.07), lambda s: np.full(420, 0.016 + 0.028 * s), rng, 8, 0.8)
+    put(fig, "wisps", H.strips(paths, normals, 0.0009, (1, 1, 0.8, 0.2)), shades(420), rng)
 
 
 def dot(fig, scalp, m, rng):
-    brown, gray = np.array([0.090, 0.043, 0.023]), np.array([0.24, 0.20, 0.17])
+    brown, gray = np.array([0.050, 0.034, 0.025]), np.array([0.25, 0.235, 0.21])
 
     def shades(n):
-        g = (rng.random(n) < 0.10)[:, None] * rng.uniform(0.3, 1, (n, 1))
+        g = (rng.random(n) < 0.55)[:, None] * rng.uniform(0.1, 1, (n, 1))
         return brown * (1 - g) + gray * g
     waves(fig, scalp, m, rng, shades)
     c = scalp.middle
 
-    # The cap: a stiff white band, standing up at the front.
-    white = np.array([0.80, 0.78, 0.73])
-    u, v = np.linspace(-1, 1, 61), np.linspace(0, 1, 7)
-    a = u * 1.22
-    crown = np.array([0, scalp.eye_y + 0.095, c[2] + 0.036])
-    points = []
-    for t in v:
-        tall = 0.042 * np.clip(np.cos(a * 1.15), 0, 1) ** 0.7 + 0.004
-        edge = 0.0030 * np.abs(np.sin(a * 11)) * t
-        points.append(np.stack([0.094 * np.sin(a), crown[1] - 0.060 * (1 - np.cos(a)) + (tall + edge) * t, crown[2] + 0.055 * (np.cos(a) - 1) - 0.014 * t], 1))
-    points = np.concatenate(points)
-    faces = F.grid(7, 61)
-    import drape
-    import mesh as M
-    fine, mm, _ = M.smooth(faces, len(points), 1)
-    points, faces = drape.solid(mm @ points, fine, 0.0016)
-    fig.add("cap", points, faces, CLOTH, white, "head")
+    # Short new hair along the edge, and what has come loose since six this evening.
+    edge = lambda p: 4 * m(p) * (1 - m(p)) * step(1.5, 1.2, scalp.around(p))
+
+    def back(p):
+        d = p - c
+        return np.stack([np.sign(d[:, 0]) * 0.5, np.full(len(p), 0.35), np.full(len(p), -0.9)], 1)
+    roots = scalp.roots(900, edge, rng)
+    paths, normals = H.comb(scalp, roots, back, lambda p: 0.022 * rng.uniform(0.4, 1.3, len(p)), lambda s: 0.0010 + 0.0040 * s, rng, steps=6, stray=0.55)
+    put(fig, "edge", H.strips(paths, normals, np.full(len(paths), 0.00075)), shades(len(paths)), rng)
+    roots = scalp.roots(46, edge, rng)
+    paths, normals = H.comb(scalp, roots, lambda p: np.stack([np.sign(p[:, 0]) * 0.9, np.full(len(p), -0.75), np.full(len(p), 0.05)], 1), lambda p: 0.055 * rng.uniform(0.5, 1.3, len(p)),
+                            lambda s: 0.0016 + 0.011 * s ** 1.5, rng, steps=9, stray=0.35)
+    put(fig, "loose", H.strips(paths, normals, np.full(len(paths), 0.0008)), shades(len(paths)), rng)
+
     # A pencil she has forgotten about.
     ear = np.array([-0.0905, scalp.eye_y + 0.006, c[2] - 0.030])
     p, f = F.tube([ear, ear + [-0.004, 0.012, 0.105]], 0.0036, 6)
     fig.add("pencil", p, f, ENAMEL, (0.52, 0.29, 0.03), "head")
     p, f = F.tube([ear + [-0.004, 0.012, 0.105], ear + [-0.0045, 0.0135, 0.118]], [0.0036, 0.0004], 6)
     fig.add("lead", p, f, PAPER, (0.5, 0.36, 0.22), "head")
-    return dict(brow=(0.070, 0.038, 0.024), lash=(0.008, 0.006, 0.006), lashes=(120, 0.85, 0.00030), hairs=230, long=0.0068)
+    return dict(brow=(0.075, 0.055, 0.042), lash=(0.012, 0.009, 0.008), lashes=(110, 0.75, 0.00026), hairs=420, long=0.0066)
 
 
 def earl(fig, scalp, m, rng):

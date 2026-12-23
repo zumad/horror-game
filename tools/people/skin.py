@@ -218,8 +218,12 @@ def paint(p, n, ao, masks, m, who):
 
     # ---- color, linear
     base = np.array(who["skin"], np.float32)
-    c = np.ones(p.shape, np.float32) * base
+    # A photograph says how a face is never one color; what this one is like on the whole is ours.
+    shot = masks["photo"]
+    cheeks = (np.abs(np.abs(x) - 0.045) < 0.02) & (np.abs(y - m.nose[1]) < 0.02) & (n[..., 2] > 0.3)
+    c = base * np.clip(shot / np.median(shot[cheeks], axis=0), 0.05, 1.8) ** 1.15
     c *= (1 + 0.10 * fbm(p, 28, 3, 61) + 0.05 * fbm(p, 240, 3, 62))[..., None]
+    h += 0.00022 * np.clip(masks["detail"], -0.25, 0.25) * (1 - masks["scalp"])
     red = np.zeros(x.shape, np.float32)
     red += 0.55 * blob(p, m.nose + np.array([0, -0.002, -0.004]), (0.017, 0.015, 0.02)) * who["ruddy"]
     red += 0.18 * blob(p, m.chin + np.array([0, 0.008, 0]), (0.018, 0.012, 0.03))
@@ -233,7 +237,7 @@ def paint(p, n, ao, masks, m, who):
         shade = blob(p, m.eye[k] + np.array([s * -0.003, -0.0165, 0]), (0.017, 0.0075, 0.03)) * who["tired"]
         c *= 1 - shade[..., None] * np.array([0.20, 0.26, 0.20])
         c *= 1 - who["shadow"] * step(0.002, 0.006, y - m.eye[k][1])[..., None] * blob(p, m.eye[k] + np.array([0, 0.0095, 0]), (0.018, 0.0085, 0.03))[..., None] * np.array([0.42, 0.24, 0.16])
-    red *= 1 + 0.5 * fbm(p, 75, 3, 63)
+    red *= 0.55 * (1 + 0.5 * fbm(p, 75, 3, 63))
     veins = bump(noise(p + 0.004 * noise(p, 140, 64)[..., None], 330, 65), 0.05) * step(0.15, 0.6, red)
     red += 0.30 * who["ruddy"] * age * veins
     red = np.clip(red, 0, 1.4)[..., None]

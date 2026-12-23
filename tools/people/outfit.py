@@ -202,7 +202,7 @@ def shoes(body, fig, tint, heel=0.012):
 
 
 def dress_dot(body, fig):
-    green, white = np.array([0.115, 0.265, 0.205]), np.array([0.80, 0.79, 0.74])
+    green, white = np.array([0.070, 0.105, 0.088]), np.array([0.56, 0.53, 0.45])
     waist = body.sk.start("spine_01")[1] + 0.035
     top = drape.Piece(body.base, body.pos, suit(body, bottom=waist - 0.03, sleeve=0.50), 1)
     top.points = top.points + top.normals * 0.007
