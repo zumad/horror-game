@@ -95,7 +95,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `assets/voices/`, `tools/voices/` | every spoken line, and how to record a new one ([how](tools/voices/README.md)) |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people, the light and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the light, the voices and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.

@@ -1082,7 +1082,7 @@ struct Audio::Impl {
         speeches.erase(std::remove_if(speeches.begin(), speeches.end(), [](const Speech& s) { return s.pos >= s.buf.size() || s.gain <= 0; }), speeches.end());
         const bool speaking = std::any_of(speeches.begin(), speeches.end(), [](const Speech& s) { return !s.leaving; });
         if (!speaking) open *= 0.5f;
-        mouth = std::min(1.0f, open * 6.5f);
+        mouth = std::min(1.0f, open * 4.6f);
         duck += ((speaking ? 0.62f : 1.0f) - duck) * std::min(1.0f, static_cast<float>(frames) / (0.35f * kRateF));  // the weather steps back while somebody talks
     }
     void mix(float* out, int frames) {
