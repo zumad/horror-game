@@ -339,7 +339,7 @@ void Game::compose(float dt) {
     const vec3 side = glm::normalize(glm::cross(view_.forward, vec3(0, 1, 0))), up = glm::cross(side, view_.forward);
     view_.torchPos = view_.eye + side * (0.17f + 0.008f * amount * std::sin(gait)) - up * (0.17f + 0.01f * amount * std::cos(2 * gait)) + view_.forward * 0.12f;
     const vec3 drift = side * (0.007f * std::sin(clock_ * 0.9f) + 0.010f * amount * std::sin(gait)) + up * (0.006f * std::sin(clock_ * 1.37f) + 0.008f * amount * std::cos(2 * gait));
-    const vec3 aimAt = glm::normalize(view_.eye + view_.forward * glm::mix(5.0f, 1.2f, t) - view_.torchPos + drift * 5.0f);
+    const vec3 aimAt = glm::normalize(view_.eye + view_.forward * glm::mix(5.0f, glm::clamp(glm::distance(mark, view_.eye), 0.3f, 1.2f), t) - view_.torchPos + drift * 5.0f);
     torchDir_ = glm::normalize(glm::mix(aimAt, torchDir_, std::exp(-11.0f * dt)));
     view_.torchDir = torchDir_;
     flicker_ = std::max(0.0f, flicker_ - dt);

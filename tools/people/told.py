@@ -32,6 +32,7 @@ SILT, WEED, SHELL = 8, 9, 10
 MUD = np.array([0.40, 0.37, 0.32])
 LOOSE = {"thumb": ((6, 10, 10), 0), "index": ((14, 20, 12), 2), "middle": ((18, 24, 14), 0), "ring": ((22, 28, 16), -2), "pinky": ((26, 30, 18), -5)}
 STIFF = {"thumb": ((2, 6, 6), 0), "index": ((4, 14, 10), 5), "middle": ((8, 16, 10), 1), "ring": ((10, 20, 12), -3), "pinky": ((6, 18, 12), -9)}
+SPREAD = {"thumb": ((-4, 4, 6), 0), "index": ((-4, 6, 6), 7), "middle": ((-4, 6, 6), 1), "ring": ((-10, 2, 4), -5), "pinky": ((-6, 8, 8), -14)}
 ASLEEP = {"eyeBlinkLeft": 1.0, "eyeBlinkRight": 1.0}
 
 
@@ -75,7 +76,7 @@ WHO = {
                          "r": ((-0.040, 0.545, 0.168), (0.80, -0.26, 0.10), (0, -0.25, -1), (-0.9, -0.5, -0.4), LOOSE)})),
     "wife": dict(shape=human.macro("female", 36, muscle=0.42, weight=0.42, height=0.52), tall=1.655, worn=0.0, wears=("bodice", "skirt"), shells=50, weeds=230, seed=11, keeps="ring",
                  stand=standing(neck=0.34, head=0.30, tilt=0.16, arms=(0, 0.04), hands={
-                     "l": ((0.056, 0.628, 0.122), (-0.86, 0.10, 0.04), (-0.05, 0.10, -1), (0.8, -0.7, -0.3), STIFF)})),
+                     "l": ((0.066, 0.640, 0.118), (-0.86, 0.10, 0.20), (-0.10, 0.10, -1), (0.8, -0.7, -0.3), SPREAD)})),
     "bowler": dict(shape=human.macro("male", 44, muscle=0.62, weight=0.66, height=0.60), tall=1.79, worn=0.05, wears=("shirt", "trousers"), shells=44, weeds=130, seed=13, keeps="shirt",
                    stand=standing(neck=0.24, head=0.14, tilt=0.13, arms=(0.05, 0.10), out=0.13)),
     "tall": dict(shape=human.macro("male", 66, muscle=0.36, weight=0.28, height=0.95), tall=1.93, worn=0.62, wears=("jacket", "frock", "trousers"), shells=60, weeds=170, buttons=True, seed=17,
@@ -187,10 +188,16 @@ def lump(parts, voxel):
     return points[keep], to[tris[keep[tris[:, 0]]]]
 
 
-def lighter(points, tris, share):
+def lighter(points, tris, share, keep=None):
+    """Fewer triangles. keep: 0..1 per point, where they matter most."""
     o = drape.blender("fine", points, tris)
     d = o.modifiers.new("d", "DECIMATE")
     d.ratio = share
+    if keep is not None:
+        group = o.vertex_groups.new(name="keep")
+        for level in (0.25, 0.5, 0.75, 1.0):
+            group.add([int(v) for v in np.nonzero(np.ceil(keep * 4) / 4 == level)[0]], level, "REPLACE")
+        d.vertex_group, d.invert_vertex_group, d.vertex_group_factor = "keep", True, 3.0
     return evaluated(o)
 
 
@@ -270,10 +277,10 @@ class Lump:
         lumps = 0.0110 * fbm(f, (5, 3.5, 5), 2, seed + 80)
         scabs = 0.0045 * step(0.18, 0.42, fbm(f, 13, 3, seed + 120))
         grain = 0.0012 * noise(f, 70, seed + 160)
-        points = points + n * ((runs + lumps + scabs) * calm + grain + 0.0022)[:, None] * size ** 0.5
+        points = points + n * ((runs + lumps + scabs) * calm + grain * (1 - 0.6 * hands) + 0.0022 * (1 - 0.7 * hands))[:, None] * size ** 0.5
         # Where it has run off an edge it hangs in drips.
         under = step(-0.35, -0.8, n[:, 1]) * step(0.05, 0.30, points[:, 1])
-        points[:, 1] -= under * 0.020 * step(0.1, 0.6, noise(f * [1, 0, 1], 42, seed + 200))
+        points[:, 1] -= under * 0.012 * step(0.1, 0.6, noise(f * [1, 0, 1], 42, seed + 200))
         for _ in range(2):
             points = points + 0.35 * (g @ points - points)
         n = M.normals(points, tris)
@@ -282,7 +289,7 @@ class Lump:
             hollow = g @ hollow
         hollow /= np.percentile(np.abs(hollow), 95)
         self.fine = points
-        points, tris = lighter(points, tris, 84000 * size ** 1.5 / len(tris))
+        points, tris = lighter(points, tris, 84000 * size ** 1.5 / len(tris), np.maximum(hands, 0.8 * face))
         k = cKDTree(self.fine).query(points)[1]
         self.points, self.tris, self.normals, self.hollow = points, tris, n[k], hollow[k]
         self.face, self.hands, self.near_points = face[k], hands[k], points
@@ -367,18 +374,18 @@ class Lump:
         sk = self.body.sk
         a, b = sk.at["ring_01_l"], sk.at["ring_02_l"]
         axis = unit(b - a)
-        at = a + 0.45 * (b - a)
+        at = a + 0.62 * (b - a)
         side = unit(np.cross(axis, [0, 1, 0]))
         up = np.cross(side, axis)
         t = np.linspace(0, 2 * np.pi, 48, endpoint=False)
-        way = np.cos(t)[:, None] * side + np.sin(t)[:, None] * up
-        reach = []
-        for d in way:  # as wide as the finger has become
-            hit = self.tree.ray_cast(Vector(at), Vector(d), 0.03)[0]
-            reach.append(np.linalg.norm(np.array(hit) - at) if hit else 0.012)
-        r = np.clip(np.median(reach), 0.0085, 0.0135) + 0.0006
+        way = np.cos(t)[:, None] * side - np.sin(t)[:, None] * up  # this way round its outside is out
+        for _ in range(6):  # around the finger as it has become
+            hits = [self.tree.ray_cast(Vector(at), Vector(d), 0.03)[0] for d in way]
+            reach = np.array([np.linalg.norm(np.array(h) - at) if h else 0.012 for h in hits])
+            at = at + 1.2 * (way * reach[:, None]).mean(0)
+        r = np.clip(np.percentile(reach, 90), 0.0070, 0.0150) + 0.0012
         s = np.linspace(0, 2 * np.pi, 12, endpoint=False)
-        points = at + way[:, None] * (r + 0.0013 * np.cos(s))[None, :, None] + axis * (0.0028 * np.sin(s))[None, :, None]
+        points = at + way[:, None] * (r + 0.0014 * np.cos(s))[None, :, None] + axis * (0.0032 * np.sin(s))[None, :, None]
         fig.add("ring", points.reshape(-1, 3), F.grid(48, 12, True) + [[47 * 12 + j, 47 * 12 + (j + 1) % 12, (j + 1) % 12, j] for j in range(12)], F.LEAD, (1.0, 0.72, 0.24), wet=0.3)
         fig.spots["ring"], fig.spots["ringaxis"] = at + unit(np.array([0, 0.3, 1.0])) * r, axis
 

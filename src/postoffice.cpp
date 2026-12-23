@@ -281,7 +281,7 @@ void PostOffice::targets(const Game&, std::vector<Thing>& out) const {
         if (f.who == P::Wife) {
             const mat4 at = ::place(f.at, f.yaw);
             const vec3 ring(at * vec4(place_.ring, 1));
-            out.push_back({id, ring, 0.35f, 2.3f, ring + vec3(at * vec4(0.10f, 0.16f, 0.36f, 0)), true, false});
+            out.push_back({id, ring, 0.35f, 2.3f, ring + vec3(at * vec4(0.05f, 0.11f, 0.27f, 0)), true, false});
         } else {
             out.push_back({id, f.at + vec3(0, small ? 0.8f : 1.2f, 0), small ? 0.45f : 0.6f, 2.4f, {}, false, false});
         }
