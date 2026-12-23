@@ -284,7 +284,7 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         const float w = 1060, h = 760, x = cx - w / 2, y = 70 + lift;
         ui.panel(Panel::Flat, x - 26, y - 26, w + 52, h + 52, {0.035f, 0.025f, 0.018f, t});
         ui.panel(Panel::Paper, x, y, w, h, {0.66f, 0.61f, 0.50f, t});
-        ui.panel(Panel::Group, x + 40, y + 40, w - 80, 600, {1, 1, 1, t});
+        ui.print("assets/people/lastday.jpg", x + 40, y + 40, w - 80, 600, {1, 1, 1, t});
         ui.centered(Face::Italic, 42, cx, y + 710, "Last Day, Harken, 1928", ink, Ink::Paper);
     } else if (name == "log") {
         const float w = 1240, h = 800, x = cx - w / 2, y = 60 + lift;

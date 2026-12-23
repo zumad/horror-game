@@ -147,9 +147,12 @@ void main() {
         c = mix(vec3(0.15, 0.155, 0.165), vec3(0.33, 0.335, 0.35), dent) + 0.15 * scratch;
         r = 0.48 + 0.25 * tfbm(uv, 32.0, 3, 123.0);
     } else if (uLayer == 13) {  // paint on steel, chipped. White: the mesh tints it.
-        float chip = smoothstep(0.60, 0.66, tfbm(uv, 12.0, 6, 131.0)), dirt = tfbm(uv, 6.0, 5, 132.0);
-        h = 0.6 - 0.35 * chip + 0.06 * tfbm(uv, 64.0, 2, 133.0);
-        c = mix(vec3(0.75) * (0.6 + 0.6 * dirt), vec3(0.30, 0.13, 0.06), chip);
+        float dirt = tfbm(uv, 6.0, 5, 132.0), where = smoothstep(0.42, 0.68, tfbm(uv, 4.0, 4, 134.0)), fleck = tfbm(uv, 34.0, 5, 131.0);
+        float chip = smoothstep(0.66, 0.69, fleck + 0.10 * where), rim = smoothstep(0.60, 0.66, fleck + 0.10 * where);
+        float run = tnoise(vec2(uv.x * 48.0, uv.y * 3.0), vec2(48.0, 3.0), 135.0) * where;
+        h = 0.6 - 0.35 * chip + 0.05 * rim + 0.06 * tfbm(uv, 64.0, 2, 133.0);
+        c = mix(vec3(0.75) * (0.6 + 0.6 * dirt), vec3(0.42, 0.24, 0.12), 0.28 * smoothstep(0.55, 0.9, run) + 0.22 * rim);
+        c = mix(c, vec3(0.20, 0.10, 0.05) * (0.7 + 0.8 * tfbm(uv, 80.0, 2, 136.0)), chip);
         r = 0.42 + 0.4 * chip + 0.15 * dirt;
     } else if (uLayer == 14) {  // dirty glass
         float dirt = tfbm(uv, 6.0, 5, 141.0);
@@ -215,6 +218,56 @@ void main() {
         c = mix(mix(vec3(0.44, 0.42, 0.35), vec3(0.58, 0.56, 0.48), marble), mix(vec3(0.018, 0.022, 0.020), vec3(0.055, 0.062, 0.058), marble), dark);
         c = mix(c, vec3(0.20, 0.17, 0.13), 0.30 * smoothstep(0.45, 0.75, dirt) + 0.15 * scuff) * (1.0 - 0.6 * gap);
         r = 0.20 + 0.25 * smoothstep(0.4, 0.75, dirt) + 0.25 * scuff;
+    } else if (uLayer == 25) {  // glazed tile, four inches square, sixteen to a repeat. White: the mesh tints it.
+        vec2 g = uv * 4.0, i = floor(g), f = fract(g), edge = min(f, 1.0 - f);
+        vec2 off = (hash22(i + 3.7) - 0.5) * 0.010;  // nobody ever laid them quite straight
+        float d = min(edge.x + off.x, edge.y + off.y), grout = smoothstep(0.026, 0.012, d + 0.006 * (tfbm(uv, 48.0, 3, 251.0) - 0.5)), tone = hash12(i + 9.1);
+        vec2 craze = cells(uv + 0.004 * tfbm(uv, 32.0, 2, 252.0), 38.0, 253.0);
+        float hair = smoothstep(0.030, 0.0, craze.y - craze.x) * smoothstep(0.35, 0.6, tfbm(uv, 4.0, 3, 254.0) + 0.25 * (tone - 0.5));
+        float corner = smoothstep(0.075, 0.03, min(edge.x + edge.y, 1.0)) * step(0.80, hash12(i * 1.7 + 21.0)), glaze = tfbm(uv, 9.0, 4, 255.0);
+        h = 0.72 + 0.10 * smoothstep(0.02, 0.09, d) + 0.05 * glaze - 0.45 * grout - 0.25 * corner - 0.02 * hair;
+        c = vec3(0.70, 0.71, 0.69) * (0.80 + 0.26 * tone) * (0.93 + 0.12 * glaze) * (1.0 - 0.30 * hair);
+        c = mix(c, vec3(0.62, 0.52, 0.42), 0.8 * corner);
+        c = mix(c, vec3(0.20, 0.18, 0.145) * (0.7 + 0.5 * tfbm(uv, 24.0, 3, 256.0)), grout);
+        r = mix(0.13 + 0.10 * smoothstep(0.45, 0.75, glaze) + 0.12 * hair, 0.92, max(grout, 0.8 * corner));
+    } else if (uLayer == 26) {  // vinyl that thirty thousand people have sat on. Pale: the mesh tints it.
+        vec2 grain = cells(uv, 90.0, 261.0), warp = vec2(tfbm(uv, 6.0, 3, 262.0), tfbm(uv, 6.0, 3, 263.0)) - 0.5;
+        vec2 net = cells(uv + 0.05 * warp, 11.0, 264.0), fine = cells(uv + 0.03 * warp, 27.0, 265.0);
+        float worn = smoothstep(0.46, 0.66, tfbm(uv, 3.0, 4, 266.0));
+        float crease = 1.0 - smoothstep(0.0, 0.10, abs(tfbm(uv + 0.04 * warp, 5.0, 4, 267.0) - 0.5));
+        float split = smoothstep(0.045, 0.012, net.y - net.x) * worn * smoothstep(0.4, 0.6, tfbm(uv, 9.0, 3, 268.0)) + 0.55 * smoothstep(0.05, 0.0, fine.y - fine.x) * worn;
+        h = 0.60 + 0.12 * smoothstep(0.0, 0.3, grain.y - grain.x) - 0.12 * crease - 0.42 * split;
+        c = vec3(0.42) * (0.78 + 0.30 * tfbm(uv, 7.0, 4, 269.0)) * (1.0 - 0.25 * crease);
+        c = mix(c, vec3(0.30, 0.31, 0.32), 0.35 * worn);
+        c = mix(c, vec3(0.95, 0.86, 0.70) * (0.6 + 0.5 * tfbm(uv, 64.0, 2, 260.0)), clamp(split, 0.0, 1.0) * 0.8);
+        r = 0.30 + 0.16 * worn + 0.12 * tfbm(uv, 12.0, 3, 259.0) + 0.45 * clamp(split, 0.0, 1.0);
+    } else if (uLayer == 27) {  // a counter top: knife marks, and a ring for every cup that was too full
+        float mottle = tfbm(uv, 20.0, 5, 271.0), broad = tfbm(uv, 4.0, 5, 272.0);
+        float nick = 0.0, ring = 0.0;
+        for (int k = 0; k < 26; ++k) {
+            vec2 at = hash22(vec2(float(k), 5.3)), q = fract(uv - at + 0.5) - 0.5;
+            float way = hash12(vec2(float(k), 8.1)) * PI, len = mix(0.02, 0.10, hash12(vec2(float(k), 2.9)));
+            vec2 a = vec2(cos(way), sin(way));
+            nick = max(nick, smoothstep(0.0011, 0.0003, abs(dot(q, vec2(-a.y, a.x)) + 0.6 * dot(q, a) * dot(q, a))) * smoothstep(len, len * 0.7, abs(dot(q, a))));
+        }
+        for (int k = 0; k < 9; ++k) {
+            vec2 q = fract(uv - hash22(vec2(float(k), 31.7)) + 0.5) - 0.5;
+            float l = length(q), part = smoothstep(0.35, 0.6, tnoise(fract(vec2(atan(q.y, q.x) / (2.0 * PI) + 0.5, float(k) * 0.11)) * 8.0, vec2(8.0), 273.0));
+            ring = max(ring, smoothstep(0.0035, 0.0008, abs(l - 0.034 - 0.004 * hash12(vec2(float(k), 1.0)))) * part * (0.4 + 0.6 * hash12(vec2(float(k), 4.0))));
+        }
+        h = 0.5 + 0.03 * mottle - 0.30 * nick;
+        c = vec3(0.70, 0.685, 0.62) * (0.86 + 0.22 * mottle) * (0.88 + 0.18 * broad);
+        c = mix(c, vec3(0.33, 0.24, 0.14), 0.55 * ring + 0.45 * nick);
+        c = mix(c, vec3(0.42, 0.36, 0.26), 0.30 * smoothstep(0.5, 0.75, broad));
+        r = 0.19 + 0.22 * smoothstep(0.40, 0.72, tfbm(uv, 7.0, 5, 274.0)) + 0.3 * nick + 0.15 * ring;
+    } else if (uLayer == 28) {  // sheet steel, brushed along x, wiped with a greasy rag
+        float brush = 0.5 * tnoise(vec2(uv.x * 6.0, uv.y * 256.0), vec2(6.0, 256.0), 281.0) + 0.3 * tnoise(vec2(uv.x * 12.0, uv.y * 420.0), vec2(12.0, 420.0), 282.0) + 0.2 * tnoise(vec2(uv.x * 3.0, uv.y * 96.0), vec2(3.0, 96.0), 283.0);
+        float smear = tfbm(uv + vec2(0.0, 0.12 * tfbm(uv, 3.0, 3, 284.0)), 4.0, 5, 285.0), dent = tfbm(uv, 5.0, 3, 286.0);
+        float mark = smoothstep(0.84, 0.97, tnoise(vec2(uv.x * 24.0 + uv.y * 70.0, uv.y * 40.0), vec2(24.0, 40.0), 287.0));
+        h = 0.5 + 0.05 * brush + 0.22 * dent - 0.04 * mark;
+        c = vec3(0.50, 0.505, 0.50) * (0.80 + 0.30 * brush) * (0.80 + 0.30 * smear);
+        c = mix(c, vec3(0.30, 0.25, 0.17), 0.35 * smoothstep(0.55, 0.8, smear));
+        r = 0.27 + 0.14 * brush + 0.20 * smoothstep(0.42, 0.75, smear) + 0.10 * mark;
     } else {
         c = vec3(0.0);
         r = 1.0;

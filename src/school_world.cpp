@@ -8,6 +8,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "clutter.h"
 #include "furniture.h"
 #include "ruins.h"
 #include "util.h"
@@ -185,6 +186,29 @@ void SchoolPlace::build() {
     buildPegs();
     buildOutside();
     buildLoose();
+    if (!high_) return;  // no roof, no lamps: the night lights the ruin well enough
+
+    light.name = "school";
+    light.finest = 0.1931f;
+    light.lo = {-kX - 0.0637f, -0.0637f, kBack - 0.0637f};
+    light.hi = {kX + 0.0637f, kHigh + 0.0637f, kFront + 0.0637f};
+    light.bulbs = {{{2.70f, 0.60f, -0.42f}, 0.07f, vec3(1.0f, 0.42f, 0.12f) * 0.34f}};
+    light.sky = vec3(0.055f, 0.200f, 0.145f);  // the whole lake, through three windows
+    grime = 0.75f;
+    light.lay(*this, [](Vertex& v) {  // kept, but not kept clean
+        const int m = static_cast<int>(v.material);
+        const float a = noise3(v.p * 0.9f + 31.0f), b = noise3(v.p * 3.1f + 5.0f), c = noise3(v.p * 9.0f + 3.0f);
+        if (m == M_PAPER && (std::abs(v.p.x) > kX - 0.06f || v.p.z < kBack + 0.06f || v.p.z > kFront - 0.06f)) {
+            const float run = noise3(vec3(v.p.x * 7, 0.4f * v.p.y, v.p.z * 7)), corner = std::min(kX - std::abs(v.p.x), std::min(v.p.z - kBack, kFront - v.p.z));
+            const float smoke = ss(1.5f, 0.3f, glm::length((v.p - vec3(kX, 2.0f, -0.42f)) * vec3(1, 0.45f, 1)) + 0.25f * b);
+            const float dark = 0.12f + 0.30f * a + 0.18f * b + 0.10f * c + 0.40f * ss(2.3f, 3.3f, v.p.y + 0.5f * run) + 0.45f * smoke;
+            const float moss = ss(0.15f, 0.70f, 0.75f * ss(0.75f, 0.0f, v.p.y + 0.45f * run) + 0.45f * ss(0.5f, 0.0f, corner + 0.3f * b) + 0.35f * b + 0.20f * c);
+            v.tint = vec4(vec3(v.tint) * glm::mix(vec3(0.90f), vec3(0.32f, 0.26f, 0.17f), glm::clamp(dark, 0.0f, 0.9f)) * glm::mix(vec3(1), vec3(0.20f, 0.25f, 0.13f), 0.85f * moss), -0.6f);
+        } else if (v.p.y > 0.5f && v.n.y > 0.6f && m != M_GLOW && m != M_VOID) {  // it snows down here, very slowly
+            const float silt = ss(-0.25f, 0.45f, a + 0.6f * b + 0.3f * c);
+            v.tint = vec4(glm::mix(vec3(v.tint), vec3(m == M_VARNISH ? 0.60f : 0.40f, m == M_VARNISH ? 0.66f : 0.40f, m == M_VARNISH ? 0.62f : 0.32f), 0.55f * silt), glm::mix(v.tint.a, -0.6f, silt));
+        }
+    });
 }
 
 // ---------------------------------------------------------------- the ground

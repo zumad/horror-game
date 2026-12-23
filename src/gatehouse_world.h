@@ -28,6 +28,7 @@ private:
     void buildHouse();
     void buildRoom();
     void buildDesk();
+    void buildClutter();
     void buildYard();
     void buildCar();
 };

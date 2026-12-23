@@ -11,6 +11,7 @@
 #include "chapter.h"
 #include "diner.h"
 #include "gatehouse.h"
+#include "meetinghouse.h"
 #include "office.h"
 #include "postoffice.h"
 #include "school.h"
@@ -43,6 +44,7 @@ struct Scenes {  // in the order they are played
     WellHouse& wellhouse;
     PostOffice& postoffice;
     School& school;
+    Meetinghouse& meetinghouse;
 };
 
 class Game {
@@ -67,6 +69,7 @@ public:
     WellHouse& wellhouse() const { return scenes_.wellhouse; }
     PostOffice& postoffice() const { return scenes_.postoffice; }
     School& school() const { return scenes_.school; }
+    Meetinghouse& meetinghouse() const { return scenes_.meetinghouse; }
     Screen screen() const { return screen_; }
     Story& story() { return story_; }
     const Story& story() const { return story_; }
@@ -95,6 +98,9 @@ public:
     void ask(std::vector<Choice> choices) { choices_ = std::move(choices), choice_ = 0, hot_.clear(); }
     bool choosing() const { return !choices_.empty(); }
     void letGo() { leaning_ = false; }
+    void leanOn(const Thing& t) { leaning_ = true, leanedOn_ = t; }  // without a word
+    void face(float yaw, float pitch) { yaw_ = yaw, pitch_ = pitch; }
+    void stand(glm::vec2 at) { at_ = at; }  // somewhere else, while he can't see
     void show(const std::string& id);  // as if he had just used it
     void aside(const std::string& id) { say(story_.script().asides.at(id), false); }
     void notYet();  // he will not go, and says what he still has to do here

@@ -14,6 +14,7 @@ import sys
 import bpy
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 
 import barber
 import cast
@@ -25,6 +26,7 @@ import human
 import mesh as M
 import outfit
 import pose
+import skin as skin_mod
 import stance
 
 OUT = os.environ.get("PEOPLE_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/people"))
@@ -200,10 +202,10 @@ def face(body, fig, quick):
         fit = np.linalg.lstsq(np.c_[2 * p, np.ones(len(p))], (p ** 2).sum(1), rcond=None)[0]
         balls.append((fit[:3], float(np.sqrt(fit[3] + fit[:3] @ fit[:3]))))
     eyes = [c for c, _ in balls]
-    cache = f"{CACHE}/{name}-bake-{hashlib.sha1(body.pos.tobytes()).hexdigest()[:12]}.npz"  # another shape, another skin
+    cache = f"{CACHE}/{name}-bake3-{hashlib.sha1(body.pos.tobytes()).hexdigest()[:12]}.npz"  # another shape, another skin
     if not os.path.exists(cache):
         quick = False
-        for old in glob.glob(f"{CACHE}/{name}-bake-*.npz"):
+        for old in glob.glob(f"{CACHE}/{name}-bake*.npz"):
             os.remove(old)
     made = head.make(name, body.pos, None, None if os.path.exists(cache) else cache)
     points, faces, rows, used = made["points"], made["faces"], made["matrix"], made["used"]
@@ -263,6 +265,9 @@ def face(body, fig, quick):
         at = body.rigid(c[None])[0]
         fig.bone(f"eye_{s}", "head", at, sk.by["head"])
         p, f, tint = hair.eyeball(np.zeros(3), r * 0.995, barber.EYES[name], head.LOOKS[name]["age"], rng)
+        # The lids shade it, and so do the lashes: an eye is only bright in the middle.
+        skin_ = cKDTree(points[np.linalg.norm(points - c, axis=1) < 0.03])
+        tint = tint * (0.34 + 0.66 * skin_mod.step(0.0, 0.0046, skin_.query(p + c)[0]))[:, None]
         fig.add("eye", p @ sk.by["head"].T + at, f, F.EYE, tint, f"eye_{s}")
     for part, tint, material in (("upper-teeth", (0.50, 0.44, 0.33), F.ENAMEL), ("lower-teeth", (0.46, 0.40, 0.30), F.ENAMEL), ("tongue", (0.32, 0.10, 0.09), F.SKIN)):
         quads, u = M.pick([body.base.faces[f] for f in body.base.group_faces(f"helper-{part}")], len(body.pos))

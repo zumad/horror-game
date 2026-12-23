@@ -49,7 +49,7 @@ void main() {
         float td = length(q);
         float cone = torchCone(q);
         if (cone > 0.002 && dot(uTorchColor, vec3(1.0)) > 0.0)
-            light += uTorchColor * cone * torchFalloff(td) * shadowTap(p) * (uRoom == 2 ? torchTaken(td, 1.0) : vec3(exp(-td * 0.06))) * (0.020 + 0.17 * phase(dot(ray, q / td), 0.30)) * smoothstep(0.25, 2.2, td) * (uRoom == 2 ? 0.9 : mix(1.0, 0.55, house));
+            light += uTorchColor * cone * torchFalloff(td) * shadowTap(p) * (uRoom == 2 ? torchTaken(td, 1.0) : vec3(exp(-td * 0.06))) * (0.020 + 0.17 * phase(dot(ray, q / td), 0.30)) * (uTorchWide > 1.9 ? 0.6 : smoothstep(0.25, 2.2, td)) * (uRoom == 2 ? 0.9 : mix(1.0, 0.55, house));
         float seen = exp(-dens * stepLen);
         sum += through * light * (1.0 - seen);
         through *= seen;

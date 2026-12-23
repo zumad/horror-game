@@ -26,8 +26,8 @@ private:
     std::unordered_map<std::string, GLint> where_;
 };
 
-struct Target {  // a framebuffer with one or two color textures, and perhaps a depth texture
-    GLuint fbo = 0, color[2] = {0, 0}, depth = 0;
+struct Target {  // a framebuffer with up to three color textures, and perhaps a depth texture
+    GLuint fbo = 0, color[3] = {0, 0, 0}, depth = 0;
     int w = 0, h = 0;
     void make(int w, int h, std::vector<GLenum> formats, bool withDepth);
     void use() const;

@@ -142,13 +142,13 @@ void Renderer::drawModel(const Model& m, const mat4& viewProj, bool cull) {
 
 void Renderer::makeMaterials(int size) {
     Shader paint("fullscreen.vert", "matgen.frag"), bend("fullscreen.vert", "matnormal.frag");
-    const float strength[M_COUNT] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f, 2, 2, 1, 0.3f, 1.6f, 2.5f, 2, 0.4f, 1.5f};
+    const float strength[kLayers] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f, 2, 2, 1, 0.3f, 1.6f, 2.5f, 2, 0.4f, 1.5f, 4, 4, 1, 1.2f};
     const int levels = static_cast<int>(std::log2(size)) + 1;
     for (GLuint* tex : {&colors_, &normals_}) {
         glGenTextures(1, tex);
         glBindTexture(GL_TEXTURE_2D_ARRAY, *tex);
         for (int l = 0; l < levels; ++l)
-            glTexImage3D(GL_TEXTURE_2D_ARRAY, l, GL_RGBA8, std::max(1, size >> l), std::max(1, size >> l), M_COUNT, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, l, GL_RGBA8, std::max(1, size >> l), std::max(1, size >> l), kLayers, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         float most = 1;
@@ -162,7 +162,7 @@ void Renderer::makeMaterials(int size) {
     glViewport(0, 0, size, size);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
-    for (int k = 0; k < M_COUNT; ++k) {
+    for (int k = 0; k < kLayers; ++k) {
         glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, colors_, 0, k);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, height, 0);
         const GLenum both[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
@@ -193,6 +193,17 @@ static GLuint heightTexture(const Heightmap& h, vec4& rect) {
     return t;
 }
 
+static GLuint texture3D(glm::ivec3 size, const float* data) {
+    GLuint t;
+    glGenTextures(1, &t);
+    glBindTexture(GL_TEXTURE_3D, t);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA16F, size.x, size.y, size.z, 0, GL_RGBA, GL_FLOAT, data);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    for (GLenum way : {GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T, GL_TEXTURE_WRAP_R}) glTexParameteri(GL_TEXTURE_3D, way, GL_CLAMP_TO_EDGE);
+    return t;
+}
+
 void Renderer::init(int materialSize) {
     gbuffer_ = Shader("gbuffer.vert", "gbuffer.frag");
     depth_ = Shader("depth.vert", "depth.frag");
@@ -209,6 +220,8 @@ void Renderer::init(int materialSize) {
     gbuffer_.use();  // two kinds of sampler may never share a unit, even one that is not looked at
     gbuffer_.set("uSkin", 3);
     gbuffer_.set("uRelief", 4);
+    const float nothing[4] = {0, 0, 0, 0};
+    noAir_ = texture3D({1, 1, 1}, nothing);
     makeMaterials(materialSize);
 
     const float plane[] = {-1, -1, 0, 0, 1, -1, 1, 0, 1, 1, 1, 1, -1, -1, 0, 0, 1, 1, 1, 1, -1, 1, 0, 1};
@@ -227,6 +240,18 @@ void Renderer::init(int materialSize) {
 void Renderer::load(const Place& w, Ui& ui) {
     Loaded& l = places_[&w];
     l.solid = upload(w.solid, 4.0f);
+    if (w.light.any()) {
+        GLuint laid;
+        glGenBuffers(1, &laid);
+        glBindVertexArray(l.solid.vao);
+        glBindBuffer(GL_ARRAY_BUFFER, laid);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(w.light.laid.size()), w.light.laid.data(), GL_STATIC_DRAW);
+        for (GLuint a : {0u, 1u}) {
+            glEnableVertexAttribArray(11 + a);
+            glVertexAttribPointer(11 + a, 4, GL_UNSIGNED_BYTE, GL_TRUE, 8, reinterpret_cast<void*>(static_cast<size_t>(a) * 4));
+        }
+        for (size_t k = 0; k < 2; ++k) l.air[k] = texture3D(w.light.cells * glm::ivec3(1, 1, 3), &w.light.air[k][0].x);
+    }
     l.terrain = upload(w.terrain, 8.0f);
     l.horizon = upload(w.horizon, 40.0f);
     l.floor = upload(w.floor, 100.0f);
@@ -282,7 +307,7 @@ void Renderer::resize(int width, int height, float renderScale) {
     outW_ = std::max(width, 16);
     outH_ = std::max(height, 16);
     const int w = std::max(16, static_cast<int>(outW_ * renderScale)), h = std::max(16, static_cast<int>(outH_ * renderScale));
-    g_.make(w, h, {GL_RGBA8, GL_RGBA16F}, true);
+    g_.make(w, h, {GL_RGBA8, GL_RGBA16F, GL_R11F_G11F_B10F}, true);
     scene_.make(w, h, {GL_RGBA16F}, false);
     fogged_.make(w, h, {GL_RGBA16F}, false);
     film_.make(outW_, outH_, {GL_RGBA8}, false);
@@ -304,7 +329,28 @@ void Renderer::groundChanged(const Place& w, bool indoors, glm::ivec4 b) {
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
 
+void Renderer::roomUniforms(Shader& s, const View& v) {
+    const Place& w = *v.place;
+    const Loaded& l = places_.at(&w);
+    s.set("uRoomLit", w.light.any() ? 1 : 0);
+    s.set("uAirLo", w.light.lo);
+    s.set("uAirHi", w.light.hi);
+    s.set("uAirCells", vec3(w.light.cells));
+    s.set("uSteady", v.steady);
+    s.set("uGreat", v.key);
+    for (size_t k = 0; k < 8; ++k) {
+        Bulb b{vec3(0), 0, vec3(0)};
+        if (k < 7 && k < w.light.bulbs.size()) b = w.light.bulbs[k], b.color *= v.steady;
+        if (k == 7 && w.key.w > 1.5f) b = {vec3(w.key), 0.11f, v.key};
+        s.set(("uBulbAt[" + std::to_string(k) + "]").c_str(), w.light.any() ? vec4(b.at, b.r) : vec4(0));
+        s.set(("uBulbColor[" + std::to_string(k) + "]").c_str(), b.color);
+    }
+    s.bind("uAir0", 9, w.light.any() ? l.air[0] : noAir_, GL_TEXTURE_3D);
+    s.bind("uAir1", 10, w.light.any() ? l.air[1] : noAir_, GL_TEXTURE_3D);
+}
+
 void Renderer::frameUniforms(Shader& s, const View& v) {
+    roomUniforms(s, v);
     const Place& w = *v.place;
     const vec3 torch = v.torchTint * 9.5f * v.torch;
     s.set("uViewProj", viewProj_);
@@ -373,7 +419,7 @@ void Renderer::draw(const View& v, GLuint output) {
     // What the flashlight sees.
     if (v.torch > 0) {
         const vec3 su = std::abs(v.torchDir.y) > 0.95f ? vec3(0, 0, 1) : vec3(0, 1, 0);
-        shadowMat_ = glm::perspective(std::min(1.14f * v.torchWide, 2.5f), 1.0f, 0.10f, 45.0f) * glm::lookAt(v.torchPos, v.torchPos + v.torchDir, su);
+        shadowMat_ = glm::perspective(std::min(1.14f * v.torchWide, 2.5f), 1.0f, v.torchWide > 1.9f ? 0.035f : 0.10f, 45.0f) * glm::lookAt(v.torchPos, v.torchPos + v.torchDir, su);
         shadow_.use();
         glClear(GL_DEPTH_BUFFER_BIT);
         glEnable(GL_POLYGON_OFFSET_FILL);
@@ -423,7 +469,13 @@ void Renderer::draw(const View& v, GLuint output) {
     gbuffer_.bind("uColors", 0, colors_, GL_TEXTURE_2D_ARRAY);
     gbuffer_.bind("uNormals", 1, normals_, GL_TEXTURE_2D_ARRAY);
     gbuffer_.bind("uHeightmap", 2, l.groundMap);
+    const bool lit = v.place->light.any();
+    roomUniforms(gbuffer_, v);
+    gbuffer_.set("uMost", vec2(v.place->light.most[0], v.place->light.most[1]));
+    gbuffer_.set("uGrime", v.place->grime);
+    gbuffer_.set("uLaid", lit ? 1 : 0);
     drawModel(l.solid, viewProj_, true);
+    gbuffer_.set("uLaid", lit ? 2 : 0);
     gbuffer_.set("uModel", figure);
     drawModel(l.figure, viewProj_, false);
     for (const View::Prop& p : v.props) {
@@ -432,6 +484,7 @@ void Renderer::draw(const View& v, GLuint output) {
         drawModel(l.props[p.which], viewProj_ * p.at, true);
     }
     gbuffer_.set("uJaw", vec4(0));
+    gbuffer_.set("uGrime", 0.0f);
     drawPeople(gbuffer_, v, l, viewProj_);
     gbuffer_.set("uModel", mat4(1));
     gbuffer_.set("uGround", 1);
@@ -443,6 +496,7 @@ void Renderer::draw(const View& v, GLuint output) {
     drawModel(l.floor, viewProj_, true);
     decal_.use();
     decal_.set("uViewProj", viewProj_);
+    glColorMaski(2, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);  // what is written on a thing gets the light the thing gets
     for (const DecalMesh& d : l.decals) {
         decal_.set("uModel", d.transform);
         decal_.set("uColor", d.color);
@@ -450,6 +504,7 @@ void Renderer::draw(const View& v, GLuint output) {
         glBindVertexArray(d.vao);
         glDrawArrays(GL_TRIANGLES, 0, d.count);
     }
+    glColorMaski(2, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDisable(GL_DEPTH_TEST);
 
     const auto smooth = [&](Target& a, Target& b) {
@@ -487,6 +542,7 @@ void Renderer::draw(const View& v, GLuint output) {
     lighting_.bind("uAlbedo", 1, g_.color[0]);
     lighting_.bind("uNormal", 2, g_.color[1]);
     lighting_.bind("uAo", 3, ao_.color[0]);
+    lighting_.bind("uLaid", 4, g_.color[2]);
     drawFullscreen();
     if (v.water > -5) {
         // Drawn over the finished ground; the shader itself keeps it behind what is nearer.

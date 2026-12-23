@@ -86,7 +86,7 @@ def rolls(centers, axes, outs, radius, per, rng, width=0.022, steps=11, turns=0.
             t = start + np.linspace(0, 2 * np.pi * turns * rng.uniform(0.6, 1.1), steps + 1)
             ring = np.cos(t)[:, None] * o + np.sin(t)[:, None] * side
             shrink = np.linspace(1, 0.86, steps + 1)[:, None]
-            wander = rng.normal(0, 0.0022) * np.linspace(0, 1, steps + 1)[:, None]
+            wander = rng.normal(0, 0.0060) * np.linspace(0, 1, steps + 1)[:, None]
             paths.append(c + a * (along + wander) + ring * size * shrink)
             normals.append(ring)
     return np.array(paths), np.array(normals)
@@ -245,7 +245,7 @@ def eyeball(center, radius, iris, old, rng):
     q = np.stack([np.cos(ang), np.sin(ang), np.zeros_like(ang)], 1).astype(np.float32)
     ray = noise(q * 1.0 + np.array([0, 0, 1], np.float32) * (deg * 0.012)[:, None].astype(np.float32), 14, 501) * 0.5 + 0.5
     vein = noise(q + np.array([0, 0, 1], np.float32) * (deg * 0.004)[:, None].astype(np.float32), 9, 502)
-    white = np.array([0.74, 0.69, 0.63]) * (1 - 0.14 * old)
+    white = np.array([0.60, 0.545, 0.48]) * (1 - 0.14 * old)
     c = np.broadcast_to(white, (len(deg), 3)).copy()
     red = np.clip(0.55 * step(38, 72, deg) + (0.10 + 0.35 * old) * np.clip(vein, 0, 1), 0, 1)[:, None]
     c = c * (1 - red) + red * np.array([0.50, 0.25, 0.20])

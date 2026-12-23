@@ -10,6 +10,7 @@ import numpy as np
 
 DATA = os.environ.get("MPFB_DATA", "/opt/blend/mh/anny/data")
 CORE = f"{DATA}/mpfb2"
+PHOTO = os.environ.get("SKIN_PHOTOS", "/tmp/npm/ara3d-data/package/assets/textures")  # MakeHuman's photographed skins, CC0
 
 
 class Base:

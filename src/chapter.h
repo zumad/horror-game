@@ -46,5 +46,8 @@ public:
     virtual std::string hint() const { return ""; }    // the line at the bottom, empty for none
     virtual glm::vec3 mouthOf(Voice) const { return glm::vec3(0); }  // where somebody in the place speaks from
     virtual void card(Ui&, const std::string& /*name*/, float /*shown*/) {}
+    virtual bool morePages() const { return false; }   // of the card he is holding
+    virtual void turnPage(Game&) {}
+    virtual std::string missing(const Game&) const { return ""; }  // the aside that says what to do next, empty to go by what the finding needs
     virtual void ending(Ui&, float /*age*/) {}
 };

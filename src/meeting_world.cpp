@@ -86,6 +86,36 @@ void MeetingPlace::build() {
     buildYard();
     buildHill();
     buildLoose();
+    if (!high_) return;  // no roof, no lamps: the night lights what is left
+
+    light.name = "meetinghouse";
+    light.finest = 0.3931f;
+    light.closer = 0.45f;
+    light.lo = {-kX - 0.0637f, -0.0637f, kBack - 0.0637f};
+    light.hi = {kX + 0.0637f, kHigh + kPeak + 0.0637f, kFront + 0.0637f};
+    light.cell = 0.30f;
+    for (float s : {-1.0f, 1.0f})
+        for (float z : {-2.85f, 0.65f}) light.bulbs.push_back({{s * (kX - 0.21f), 2.14f, z}, 0.05f, vec3(1.0f, 0.46f, 0.15f) * 0.42f});
+    light.sky = vec3(0.055f, 0.200f, 0.145f);  // the lake, through six tall windows
+    grime = 0.75f;
+    light.lay(*this, [](Vertex& v) {  // thirty years of lamp smoke, and then the lake
+        const int m = static_cast<int>(v.material);
+        const float a = noise3(v.p * 0.9f + 17.0f), b = noise3(v.p * 3.1f + 8.0f), c = noise3(v.p * 9.0f + 6.0f);
+        const bool wall = std::abs(v.p.x) > kX - 0.06f || v.p.z < kBack + 0.06f || v.p.z > kFront - 0.06f;
+        if (m == M_PAPER && wall) {
+            const float run = noise3(vec3(v.p.x * 7, 0.4f * v.p.y, v.p.z * 7)), corner = std::min(kX - std::abs(v.p.x), std::min(v.p.z - kBack, kFront - v.p.z));
+            float smoke = 0;
+            for (float z : {-2.85f, 0.65f}) smoke = std::max(smoke, ss(1.3f, 0.2f, glm::length((v.p - vec3(v.p.x > 0 ? kX : -kX, 3.0f, z)) * vec3(1, 0.45f, 1)) + 0.25f * b));
+            const float dark = 0.12f + 0.30f * a + 0.18f * b + 0.10f * c + 0.35f * ss(3.6f, 5.2f, v.p.y + 0.5f * run) + 0.50f * smoke;
+            const float moss = ss(0.15f, 0.70f, 0.75f * ss(0.95f, 0.0f, v.p.y + 0.45f * run) + 0.45f * ss(0.5f, 0.0f, corner + 0.3f * b) + 0.35f * b + 0.20f * c);
+            v.tint = vec4(vec3(v.tint) * glm::mix(vec3(0.90f), vec3(0.32f, 0.26f, 0.17f), glm::clamp(dark, 0.0f, 0.9f)) * glm::mix(vec3(1), vec3(0.20f, 0.25f, 0.13f), 0.85f * moss), -0.6f);
+        } else if (v.p.y > 0.3f && v.n.y > 0.6f && m != M_GLOW && m != M_VOID) {  // it has settled on the pews too
+            const float silt = ss(-0.25f, 0.45f, a + 0.6f * b + 0.3f * c);
+            v.tint = vec4(glm::mix(vec3(v.tint), vec3(m == M_VARNISH ? 0.60f : 0.40f, m == M_VARNISH ? 0.66f : 0.40f, m == M_VARNISH ? 0.62f : 0.32f), 0.55f * silt), glm::mix(v.tint.a, -0.6f, silt));
+        } else if (m == M_PAPER) {  // painted wood, where hands and backs have been
+            v.tint = vec4(vec3(v.tint) * glm::mix(vec3(0.92f), vec3(0.45f, 0.38f, 0.27f), glm::clamp(0.15f + 0.45f * a + 0.35f * b + 0.2f * c, 0.0f, 0.8f)), -0.6f);
+        }
+    });
 }
 
 // ---------------------------------------------------------------- the ground
@@ -347,9 +377,9 @@ void MeetingPlace::buildPorch() {
     {
         const mat4 at = place({0, 2.90f, wall + 0.055f});
         solid.add(stoneBlock({2.30f, 0.56f, 0.13f}, 0.05f, 0.006f, 1741, 12).paint(M_STONE, vec3(0.92f, 0.92f, 0.88f), 0.45f), at);
-        const vec3 cut = vec3(0.045f);
-        decals.push_back({"HARKEN, 1741", at * place({-0.62f, 0.035f, 0.068f}), 0.165f, cut});
-        decals.push_back({"HE THAT HATH EARS TO HEAR", at * place({-0.88f, -0.175f, 0.068f}), 0.105f, cut});
+        const vec3 cut = vec3(0.012f);
+        decals.push_back({"HARKEN, 1741", at * place({-0.79f, 0.035f, 0.068f}), 0.165f, cut});
+        decals.push_back({"HE THAT HATH EARS TO HEAR", at * place({-1.05f, -0.175f, 0.068f}), 0.105f, cut});
         things.push_back({"stone", {0, 2.90f, wall + 0.12f}, 0.60f, 4.4f, {0.05f, 2.35f, wall + 2.35f}, true, false});
     }
     // Two doors, folded back against the wall.
@@ -445,7 +475,7 @@ void MeetingPlace::buildPews() {
             const Material body = high_ ? M_PAPER : M_WOOD;
             slab(solid, {x0 + 0.03f, kSeat - 0.018f, z - 0.21f}, {x1 - x0 - 0.06f, 0, 0}, {0, -0.012f, 0.43f}, 0.034f, timber, high_ ? kPine * 0.62f : wood, wet);
             for (int k = 0; k < 4; ++k)
-                if (high_ || rng.f() > 0.10f) slab(solid, {x0 + 0.03f, 0.05f + (k ? 0.36f + 0.142f * k : 0.0f), z + 0.215f + (k ? 0.022f * k : 0.0f)}, {x1 - x0 - 0.06f, 0, 0}, {0, k ? 0.138f : 0.36f, k ? 0.020f : 0.0f}, 0.018f, body, wood * rng.range(0.92f, 1.05f), wet);
+                if (high_ || rng.f() > 0.10f) slab(solid, {x0 + 0.03f, 0.05f + (k ? 0.36f + 0.142f * k : 0.0f), z + 0.215f + (k ? 0.022f * k : 0.0f)}, {x1 - x0 - 0.06f, 0, 0}, {0, k ? (high_ ? 0.143f : 0.138f) : 0.36f, k ? 0.020f : 0.0f}, 0.018f, body, wood * rng.range(0.92f, 1.05f), wet);
             block(solid, {x0, 0.968f, z + 0.262f}, {x1, 1.000f, z + 0.350f}, timber, cap, wet, 0.008f);
             for (float x : {x0, x1}) {
                 block(solid, {x - 0.018f, 0, z - 0.25f}, {x + 0.018f, 0.62f, z + 0.29f}, body, wood, wet, 0.004f);
@@ -537,18 +567,18 @@ void MeetingPlace::buildPulpit() {
     }
     lean("keepers", {-2.97f, 1.96f, kBack + 0.04f}, 0.85f, 2.6f, {-2.93f, 1.80f, kBack + 1.72f});
     // Where the hymn numbers go: slats, and cards dropped in behind them. The marks beside them are chalk.
-    panel(2.20f, 3.74f, 1.14f, 2.80f, high_ ? vec3(0.16f, 0.11f, 0.07f) : vec3(0.16f, 0.15f, 0.13f));
+    panel(2.20f, 3.74f, 1.14f, 2.80f, high_ ? vec3(0.055f, 0.045f, 0.035f) : vec3(0.080f, 0.076f, 0.068f));
     const struct { const char* day; int heads; } days[] = {{"3  2  19", 4}, {"9  28  19", 9}, {"9  9  28", 27}, {"9  16  28", 31}, {"9  30  28", 38}, {"10  7  28", 43}};
     for (int r = 0; r < 6; ++r) {
         const float y = 2.545f - 0.262f * static_cast<float>(r);
         block(solid, {2.24f, y - 0.052f, kBack + 0.03f}, {3.70f, y - 0.026f, kBack + 0.058f}, timber, wood * 0.9f, wet, 0.003f);
-        block(solid, {2.27f, y - 0.03f, kBack + 0.03f}, {2.86f, y + 0.135f, kBack + 0.042f}, high_ ? M_PAPER : M_WOOD, high_ ? vec3(0.80f, 0.75f, 0.60f) : vec3(0.75f, 0.72f, 0.62f), 0.3f);
-        decals.push_back({days[r].day, place({2.30f, y + 0.012f, kBack + 0.0445f}), 0.115f, vec3(0.03f)});
+        block(solid, {2.27f, y - 0.03f, kBack + 0.03f}, {2.86f, y + 0.135f, kBack + 0.042f}, M_PAPER, high_ ? vec3(0.80f, 0.75f, 0.60f) : vec3(0.52f, 0.48f, 0.36f), -0.5f);
+        decals.push_back({days[r].day, place({2.305f, y + 0.022f, kBack + 0.0445f}), 0.074f, vec3(0.010f)});
         for (int k = 0; k < days[r].heads; ++k) {
             const int five = k / 5, one = k % 5;
             const float w = 0.0150f, x = 2.905f + 0.0885f * static_cast<float>(five), j = 0.004f * noise3(vec3(k * 1.7f, r * 3.1f, 2)), z = kBack + 0.037f;
             const vec3 a = one < 4 ? vec3(x + w * static_cast<float>(one) + j, y - 0.018f, z) : vec3(x - 0.012f, y + 0.012f + j, z), b = one < 4 ? vec3(x + w * static_cast<float>(one) - j, y + 0.112f + j, z) : vec3(x + 0.058f, y + 0.085f, z);
-            rod(solid, {a, b}, 0.0028f, M_CONCRETE, vec3(1.3f) * (high_ ? 1.0f : 0.85f), 0, 5);
+            rod(solid, {a, b}, 0.0036f, M_PAPER, vec3(0.95f, 0.93f, 0.86f) * (high_ ? 1.0f : 0.8f), -0.5f, 5);
         }
     }
     lean("hymns", {2.97f, 1.95f, kBack + 0.04f}, 0.80f, 2.6f, {2.95f, 1.86f, kBack + 1.52f});
@@ -724,7 +754,7 @@ void MeetingPlace::buildLoose() {
         s.add(ball(0.030f, 12).paint(M_CANVAS, kHemp * 0.8f, 0.2f), place(way.back(), 0, {1.25f, 1, 1}));
     }
     // The chest: six boards and some iron, made by somebody who made boats.
-    const vec3 oak = high_ ? kPine * 0.45f : kGrayWood * 0.48f;
+    const vec3 oak = high_ ? kPine * 0.24f : kGrayWood * 0.48f;
     const float hx = kChestW / 2, hz = kChestD / 2, t = 0.022f;
     {
         Mesh& m = props[Chest];
@@ -831,12 +861,11 @@ void MeetingPlace::buildLoose() {
     for (float s : {-1.0f, 1.0f})
         for (float z : {-2.85f, 0.65f}) {
             const vec3 wall(s * (kX - 0.01f), 2.05f, z), lamp = wall - vec3(s * 0.20f, 0, 0);
-            solid.add(lathe({{0.0f, 0.0f}, {0.13f, 0.02f}, {0.15f, 0.035f}, {0.0f, 0.012f}}, 28).paint(M_CHROME, vec3(0.9f, 0.85f, 0.7f), 0.2f), place(wall + vec3(0, 0.14f, 0), 0, vec3(1), 0, s * PI / 2));
+            solid.add(lathe({{0.0f, 0.0f}, {0.13f, 0.02f}, {0.15f, 0.035f}, {0.0f, 0.012f}}, 28).paint(M_CHROME, vec3(0.22f, 0.20f, 0.16f), 0.2f), place(wall + vec3(0, 0.14f, 0), 0, vec3(1), 0, s * PI / 2));
             rod(solid, {wall + vec3(0, -0.10f, 0), lamp + vec3(0, -0.12f, 0), lamp + vec3(0, -0.05f, 0)}, 0.008f, M_IRON, vec3(0.25f), 0.4f);
             solid.add(lathe({{0.0f, 0.045f}, {0.018f, 0.045f}, {0.026f, 0.030f}, {0.062f, 0.015f}, {0.070f, -0.015f}, {0.040f, -0.050f}, {0.0f, -0.055f}}, 20).paint(M_LEAD, kPine * vec3(1.6f, 1.6f, 1.1f), 0.3f), place(lamp));
             solid.add(lathe({{0.0f, 0.11f}, {0.008f, 0.075f}, {0.0135f, 0.035f}, {0.008f, 0.005f}, {0.0f, 0.0f}}, 12).paint(M_GLOW, vec3(1.0f, 0.55f, 0.18f), 0.42f), place(lamp + vec3(0, 0.055f, 0)));
         }
-    for (float s : {-1.0f, 1.0f}) glows.push_back({{s * (kX - 0.55f), 2.25f, -1.10f}, vec3(1.05f, 0.52f, 0.17f), false, 1});
 }
 
 // ---------------------------------------------------------------- where he can go

@@ -29,6 +29,11 @@ std::string voiceName(const Line& line) {
     return name + tail;
 }
 
+const std::vector<const SceneScript*>& allScripts() {
+    static const std::vector<const SceneScript*> all = {&officeScript(), &dinerScript(), &gatehouseScript(), &wellhouseScript(), &postScript(), &schoolScript(), &meetingScript()};
+    return all;
+}
+
 std::vector<Line> spokenLines(const SceneScript& s) {
     std::vector<Line> all;
     std::set<std::string> had;
@@ -53,7 +58,7 @@ std::vector<Line> spokenLines(const SceneScript& s) {
 }
 
 Story::Story(const SceneScript& script)
-    : script_(&script), selected_(script.finding.gaps.size(), -1) {}
+    : script_(&script), finding_(script.finding.carried ? FindingState::Solved : FindingState::Hidden), selected_(script.finding.gaps.size(), -1) {}
 
 const ExamineDef* Story::find(const std::string& id) const {
     for (const ExamineDef& e : script_->examines)
@@ -69,8 +74,8 @@ std::vector<Line> Story::examine(const std::string& id) {
     if (stage_ == Stage::Searching) {
         const auto& needs = script_->finding.needs;
         if (!needs.empty() && std::all_of(needs.begin(), needs.end(), [&](const std::string& n) { return examined(n); })) {
-            stage_ = Stage::Reasoning;
-            finding_ = FindingState::Open;
+            stage_ = script_->finding.carried ? Stage::Solved : Stage::Reasoning;
+            if (!script_->finding.carried) finding_ = FindingState::Open;
         }
     }
     return def->lines;

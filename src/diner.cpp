@@ -360,7 +360,7 @@ void Diner::light(Game& g, View& v, float dt) {
     }
     const bool inside = place_.inside(v.eye);
     v.torch = 0;
-    v.key = vec3(1.0f, 0.89f, 0.72f) * 2.4f;
+    v.key = vec3(1.0f, 0.80f, 0.52f) * 2.4f;
     v.spill = vec3(1.0f, 0.80f, 0.55f) * 82.0f;
     v.water = -400;
     v.figureY = -100;

@@ -23,6 +23,7 @@ struct View {
     float torchWide = 1;  // 1: a flashlight. A desk lamp opens wider
     glm::vec3 torchTint{1.0f, 0.84f, 0.63f};
     glm::vec3 key{0.185f, 0.228f, 0.285f};  // color of the place's great light
+    glm::vec3 steady{1};                    // the lamps of a room that has its light worked out: 1 as they were then
     glm::vec3 spill{0};                     // and of the one that shines out of the windows
     Hit torchHit{};
     glm::vec3 figure{0};  // x, z, yaw
@@ -63,6 +64,7 @@ private:
         GLuint groundMap = 0, siltMap = 0;
         glm::vec4 groundRect{0}, siltRect{0};
         Target keyShadow, keyLive, spillShadow;
+        GLuint air[2] = {0, 0};
     };
 
     static Model upload(const Mesh& m, float cell);
@@ -72,10 +74,11 @@ private:
     void makeMaterials(int size);
     void shadeKey(const Loaded& l, Target& shadow, const glm::mat4& view, int size);
     void frameUniforms(Shader& s, const View& v);
+    void roomUniforms(Shader& s, const View& v);
 
     Shader gbuffer_, depth_, decal_, ssao_, volumetric_, lighting_, blur_, water_, fogApply_, bloom_, composite_, fxaa_;
     std::map<const Place*, Loaded> places_;
-    GLuint colors_ = 0, normals_ = 0, planeVao_ = 0;
+    GLuint colors_ = 0, normals_ = 0, planeVao_ = 0, noAir_ = 0;
     Target g_, ao_, aoBlur_, fog_, fogBlur_, scene_, fogged_, film_, shadow_, mips_[5];
     int outW_ = 0, outH_ = 0, triangles_ = 0;
     float frame_ = 0, renderScale_ = 1;

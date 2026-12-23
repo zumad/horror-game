@@ -51,13 +51,14 @@ NAMES = {"carl": "Carl", "team-earl": "Earl", "frank": "Frank", "lou": "Lou", "s
 MAROON, CREAM = np.array([0.075, 0.012, 0.014]), np.array([0.56, 0.50, 0.38])
 
 SKINS = {
-    "carl": dict(head.LOOKS["harry"], age=0.70, skin=(0.60, 0.37, 0.28), ruddy=1.0, spots=0.35, forehead=0.7, under=0.8, laugh=0.9, neck=0.9, beard=0.5, stubble_tint=(0.22, 0.20, 0.19), root=(0.16, 0.13, 0.11), brow=(0.12, 0.09, 0.07)),
+    "carl": dict(head.LOOKS["harry"], photo={"old_caucasian_male": 0.7, "middleage_caucasian_male": 0.3}, age=0.70, skin=(0.50, 0.31, 0.235), ruddy=1.0, spots=0.35, forehead=0.7, under=0.8, laugh=0.9, neck=0.9, beard=0.5, stubble_tint=(0.22, 0.20, 0.19), root=(0.16, 0.13, 0.11), brow=(0.12, 0.09, 0.07)),
     "team-earl": dict(head.LOOKS["earl"], tired=0.7),
-    "frank": dict(head.LOOKS["earl"], age=0.45, skin=(0.56, 0.36, 0.27), beard=0.55, stubble_tint=(0.10, 0.08, 0.07), root=(0.07, 0.045, 0.03), brow=(0.08, 0.05, 0.035), forehead=0.8, frown=0.4, laugh=0.9),
-    "lou": dict(head.LOOKS["earl"], age=0.32, skin=(0.50, 0.30, 0.21), beard=1.0, stubble_tint=(0.03, 0.028, 0.03), root=(0.02, 0.016, 0.015), brow=(0.015, 0.012, 0.012), oily=1.6),
-    "sonny": dict(head.LOOKS["earl"], age=0.05, skin=(0.62, 0.40, 0.31), ruddy=0.6, freckles=1.1, tired=0.3, forehead=0.15, frown=0.1, crow=0.25, under=0.2, laugh=0.35, neck=0.2, beard=0.15,
+    "frank": dict(head.LOOKS["earl"], photo={"middleage_caucasian_male": 1.0}, age=0.45, skin=(0.46, 0.295, 0.22), beard=0.55, stubble_tint=(0.10, 0.08, 0.07), root=(0.07, 0.045, 0.03), brow=(0.08, 0.05, 0.035), forehead=0.8, frown=0.4, laugh=0.9),
+    "lou": dict(head.LOOKS["earl"], photo={"middleage_caucasian_male": 0.6, "young_caucasian_male": 0.4}, age=0.32, skin=(0.40, 0.24, 0.165), beard=1.0, stubble_tint=(0.03, 0.028, 0.03), root=(0.02, 0.016, 0.015), brow=(0.015, 0.012, 0.012), oily=1.6),
+    "sonny": dict(head.LOOKS["earl"], photo={"young_caucasian_male": 1.0}, age=0.05, skin=(0.50, 0.325, 0.25), ruddy=0.6, freckles=1.1, tired=0.3, forehead=0.15, frown=0.1, crow=0.25, under=0.2, laugh=0.35, neck=0.2, beard=0.15,
                   stubble_tint=(0.25, 0.17, 0.10), root=(0.20, 0.12, 0.06), brow=(0.18, 0.11, 0.06)),
 }
+SKINS = {name: dict(look_, brows=0.36) for name, look_ in SKINS.items()}
 EYES = {"carl": (0.13, 0.17, 0.19), "team-earl": barber.EYES["earl"], "frank": (0.10, 0.13, 0.12), "lou": (0.05, 0.028, 0.015), "sonny": (0.10, 0.16, 0.22)}
 LINES = {
     "carl": [(0, 0.30), (0.75, 0.30), (0.95, 0.030), (1.18, -0.006), (1.38, -0.018), (1.50, 0.026), (1.85, 0.018), (2.1, -0.024), (3.2, -0.048)],
@@ -87,8 +88,8 @@ def dress(body, fig):
     """A clean undershirt, the team's shirt, and trousers."""
     white = np.array([0.80, 0.79, 0.76])
     neck = body.sk.start("neck_01")[1]
-    tee = drape.Piece(body.base, body.pos, outfit.suit(body, bottom=neck - 0.20, top=neck + 0.012, sleeve=0.05), 2)
-    tee.points = tee.points + tee.normals * 0.004
+    tee = drape.Piece(body.base, body.pos, outfit.suit(body, bottom=neck - 0.20, top=neck - 0.012, sleeve=0.05), 2)
+    tee.points = tee.points + tee.normals * 0.0015
     fig.add("undershirt", body.carry(tee)(1.0), tee.faces, CLOTH, white)
     body.tall = MEN[body.name]["tall"]
     points, faces, piece, raw = told.wear(body, "shirt")
@@ -192,7 +193,7 @@ def wall():
     box((-3, 1.55, -0.62), (3, 1.60, -0.57), (0.10, 0.055, 0.03), LEATHER)
     box((-3, 1.60, -0.63), (3, 3.0, -0.605), (0.30, 0.34, 0.30))
     surface = outfit.Surface(np.array([[-3, 1, -0.602], [3, 1, -0.602], [3, 3, -0.602], [-3, 3, -0.602]]), [[0, 1, 2, 3]])
-    points, faces = outfit.stitch(surface, "New Harken Lanes", -0.93, 1.81, 0.225, slant=0)
+    points, faces = outfit.stitch(surface, "New Harken Lanes", -0.95, 1.875, 0.215, slant=0)
     fig.add("sign", points + [0, 0, 0.012], faces, CLOTH, (0.50, 0.05, 0.04))
     return fig.parts
 
@@ -221,7 +222,7 @@ def picture():
         look.show(name, parts)
     look.show(None, wall())
     lens = np.array([0.04, 1.42, 4.10])
-    look.lamp(lens + [-0.24, 0.26, -0.1], [0, 1.35, 0], 150, 0.07, (1, 1, 1))
+    look.lamp(lens + [-0.24, 0.26, -0.1], [0, 1.35, 0], 118, 0.07, (1, 1, 1))
     look.lamp([0.5, 2.7, 1.6], [0, 1.2, 0], 26, 1.2, (1, 0.9, 0.75))
     cam = bpy.data.cameras.new("c")
     eye = bpy.data.objects.new("c", cam)
@@ -245,13 +246,18 @@ def develop(raw):
     a = np.asarray(im, np.float32) / 255
     light = a @ np.array([0.24, 0.62, 0.14], np.float32)
     soft = np.asarray(Image.fromarray((light * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), np.float32) / 255
-    light = light * 1.12
-    light = 1 - (1 - light) * (1 - 0.14 * soft ** 2)  # the lens glows a little round anything white
+    blur = lambda g, r: np.asarray(Image.fromarray(np.uint8(np.clip(g, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(r)), np.float32) / 255
+    light = blur(light, 1.15) * 1.42  # a box camera, a flash too near, and somebody who printed it in a hurry
+    light = 1 - (1 - light) * (1 - 0.26 * soft ** 2)  # the lens glows a little round anything white
+    light = np.where(light > 0.72, 0.72 + 0.25 * np.tanh((light - 0.72) / 0.25), light)
     rng = np.random.default_rng(1955)
-    grain = Image.fromarray(np.uint8(np.clip(rng.normal(128, 40, light.shape), 0, 255))).filter(ImageFilter.GaussianBlur(0.8))
-    light = light + (np.asarray(grain, np.float32) / 255 - 0.5) * 0.10
+    grain = Image.fromarray(np.uint8(np.clip(rng.normal(128, 46, light.shape), 0, 255))).filter(ImageFilter.GaussianBlur(1.0))
+    light = light + (np.asarray(grain, np.float32) / 255 - 0.5) * 0.42 * (0.35 + light * (1 - light) * 2.6)
     y, x = np.mgrid[-1:1:light.shape[0] * 1j, -1:1:light.shape[1] * 1j]
-    light = light * (1 - 0.22 * (x ** 2 + 0.6 * y ** 2))
+    light = light * (1 - 0.34 * (x ** 2 + 0.7 * y ** 2))
+    row, column = np.mgrid[0:light.shape[0], 0:light.shape[1]] / (light.shape[1] / 980)
+    crease = np.clip(1.4 - np.abs(column - 926 - 0.06 * row - 1.2 * np.sin(row * 0.11) - 0.8 * np.sin(row * 0.31)), 0, 1) * np.clip((row - 470) / 50, 0, 1)  # a corner that was folded once
+    light = light + (0.86 - light) * 0.8 * crease
     light = np.clip(light, 0, 1)
     light = 0.03 + 0.92 * light * light * (3 - 2 * light)
     Image.fromarray(np.uint8(np.clip(light, 0, 1) * 255)).save(f"{make.OUT}/team.jpg", quality=86)

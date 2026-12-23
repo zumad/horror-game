@@ -7,6 +7,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "clutter.h"
 #include "furniture.h"
 #include "util.h"
 
@@ -18,10 +19,11 @@ using glm::vec4;
 
 namespace {
 constexpr float PI = 3.14159265f;
-const vec3 kOne(1), kBlack(0.012f), kCream(0.62f, 0.57f, 0.44f), kGreen(0.20f, 0.34f, 0.27f), kRed(0.30f, 0.020f, 0.018f), kChina(0.80f, 0.77f, 0.68f);
-const vec3 kVinyl(2.5f, 0.30f, 0.36f);  // over leather
+const vec3 kOne(1), kBlack(0.012f), kCream(0.50f, 0.43f, 0.29f), kGreen(0.10f, 0.165f, 0.125f), kRed(0.30f, 0.020f, 0.018f), kChina(0.66f, 0.62f, 0.52f), kTop(0.62f, 0.60f, 0.50f);
+const vec3 kVinyl(0.44f, 0.046f, 0.042f);
 const float kStools[] = {-3.6f, -2.9f, -2.2f, -1.5f, -0.8f, -0.1f, 0.6f, 1.3f, 2.0f};
 const float kBooths[] = {-4.3f, -2.75f, -1.2f, 0.35f, 1.9f};
+constexpr float kLamp0 = -4.75f, kLampStep = 1.6f, kLampY = 2.42f, kLampZ = -0.22f;  // six globes; three of them still burn
 constexpr float kStoolZ = 0.18f, kCounter0 = -0.75f, kCounter1 = -0.15f, kCounterEnd = 2.45f;
 
 vec3 at(const mat4& m, vec3 p) { return vec3(m * vec4(p, 1)); }
@@ -54,15 +56,7 @@ Mesh fork(Material m, vec3 tint) {  // lies along z, tines toward -z
 Mesh knife(Material m, vec3 tint) {
     return sheet(14, 2, [](float u, float v) { return vec3((v - 0.5f) * (u < 0.5f ? 0.012f : 0.020f * std::sqrt(std::max(0.02f, 1 - std::pow(2 * u - 1, 6.0f)))), 0.0035f, 0.10f - 0.21f * u); }).paint(m, tint);
 }
-// A slice of rounded box, for anything upholstered.
-Mesh cushion(vec3 size, float round, float puff) {
-    Mesh m = sheet(1, 1, [](float, float) { return vec3(0); });
-    m = sculpt([=](vec3 p) {
-        const vec3 q(p.x, p.y, p.z);
-        return sdRoundBox(q, size * 0.5f, round) - puff * std::max(0.0f, 1 - 4 * p.x * p.x / (size.x * size.x)) * std::max(0.0f, 1 - 4 * p.y * p.y / (size.y * size.y));
-    }, -size * 0.5f - vec3(0.02f + puff), size * 0.5f + vec3(0.02f + puff), 0.012f);
-    return m;
-}
+Mesh onion() { return lathe({{0.0f, 0.034f}, {0.016f, 0.031f}, {0.030f, 0.018f}, {0.033f, 0.004f}, {0.030f, 0.0f}}, 20).paint(M_ENAMEL, vec3(0.62f, 0.50f, 0.30f)); }  // half an onion
 }  // namespace
 
 void DinerPlace::build() {
@@ -76,9 +70,9 @@ void DinerPlace::build() {
     movers = true;
     keySoft = 0.055f;
     // One lamp rules the room, over the end of the counter where people talk. The other shines out of the windows.
-    const vec3 over(0.05f, 2.50f, 0.16f);
+    const vec3 over(kLamp0 + 3 * kLampStep, 2.40f, kLampZ);
     key = vec4(over, 2);
-    keyView = glm::perspective(2.72f, 1.0f, 0.05f, 12.0f) * glm::lookAt(over, over + vec3(0, -1, -0.02f), vec3(0, 0, 1));
+    keyView = glm::perspective(2.72f, 1.0f, 0.05f, 12.0f) * glm::lookAt(over, over + vec3(0, -1, -0.10f), vec3(0, 0, 1));
     const vec3 out(-0.8f, 4.5f, -6.0f);  // standing for all of them, so it starts well behind the wall
     spill = vec4(out, 2);
     spillView = glm::perspective(1.75f, 1.0f, 6.9f, 60.0f) * glm::lookAt(out, out + glm::normalize(vec3(0, -0.30f, 1)), vec3(0, 1, 0));
@@ -100,6 +94,39 @@ void DinerPlace::build() {
     buildRight();
     buildOutside();
     three.get();
+
+    light.name = "diner";
+    light.lo = {-kX - 0.0137f, -0.0137f, kBack - 0.0137f};
+    light.hi = {kX + 0.0137f, 2.7337f, kFront + 0.1137f};
+    light.sky = vec3(0.010f, 0.009f, 0.011f);
+    const vec3 yellow(1.0f, 0.70f, 0.40f), cold_(0.70f, 0.95f, 0.86f);
+    light.bulbs = {{{kLamp0, kLampY, kLampZ}, 0.115f, yellow * 0.34f}, {{kLamp0 + 5 * kLampStep, kLampY, kLampZ}, 0.115f, yellow * 0.75f},
+                   {{-1.08f, 1.650f, -1.803f}, 0.02f, cold_ * 0.16f}, {{-0.52f, 1.650f, -1.803f}, 0.02f, cold_ * 0.16f},
+                   {{-3.35f, 1.855f, -1.72f}, 0.032f, vec3(1.0f, 0.62f, 0.28f) * 0.26f}, {{kBooths[0], 2.12f, kFront - 0.09f}, 0.026f, vec3(1.0f, 0.58f, 0.26f) * 0.13f},
+                   {{kBooths[2], 2.12f, kFront - 0.09f}, 0.026f, vec3(1.0f, 0.58f, 0.26f) * 0.13f},
+                   {{4.35f, 0.95f, -1.28f}, 0.20f, vec3(1.0f, 0.36f, 0.07f) * 0.13f}};
+    grime = 1;
+    light.lay(*this, [](Vertex& v) {
+        const int m = static_cast<int>(v.material);
+        const float a = noise3(v.p * 0.9f + 3.0f), b = noise3(v.p * 3.1f + 9.0f), grill_ = std::exp(-0.55f * glm::dot(v.p - vec3(-3.35f, 1.8f, -1.8f), v.p - vec3(-3.35f, 1.8f, -1.8f)));
+        float dark = 0;
+        if (m == M_PLASTER) {  // forty cigarettes a day for each of them, and a grill
+            dark = 0.42f * ss(1.0f, 2.6f, v.p.y) + 0.30f * a + 0.16f * b + 0.75f * grill_;
+            if (v.n.y < -0.5f)  // the roof has let some in
+                for (vec3 leak : {vec3(2.55f, 0, 1.1f), vec3(-1.9f, 0, -0.9f), vec3(-4.4f, 0, 1.5f)}) {
+                    const float d = glm::length(vec2(v.p.x - leak.x, (v.p.z - leak.z) * 1.3f)) + 0.16f * b + 0.10f * a;
+                    dark += 0.55f * ss(0.52f, 0.46f, d) * ss(0.30f, 0.48f, d) + 0.16f * ss(0.5f, 0.3f, d);
+                }
+            v.tint *= vec4(glm::mix(vec3(1), vec3(0.34f, 0.225f, 0.105f), glm::clamp(dark, 0.0f, 0.9f)), 1);
+        } else if (m == M_STEEL) {
+            v.tint *= vec4(glm::mix(vec3(1), vec3(0.30f, 0.20f, 0.10f), glm::clamp(0.8f * grill_ + 0.14f * b, 0.0f, 0.85f)), 1);
+        } else if (m == M_CHECK) {  // walked grey where people walk, black where nobody does
+            const float path = ss(0.52f, 0.15f, std::abs(v.p.z - 0.72f - 0.10f * a)) + ss(0.7f, 0.2f, glm::length(vec2(v.p.x - 3.95f, (v.p.z - 1.6f) * 0.7f)));
+            v.tint *= vec4(vec3(0.72f + 0.30f * glm::min(path, 1.0f) + 0.16f * b), 1);
+            const float wet = ss(1.5f, 0.3f, glm::length(vec2(v.p.x - 3.9f, (v.p.z - 1.9f) * 0.8f)) + 0.5f * b) + ss(0.42f, 0.15f, glm::length(vec2(v.p.x - 2.6f, v.p.z - 1.02f)) + 0.12f * b);
+            v.tint.a = 0.85f * std::min(1.0f, wet);
+        }
+    });
     start = {beside.x, std::atan2(beside.x - 1.5f, beside.z - 2.0f), beside.z};
 }
 
@@ -112,36 +139,47 @@ float DinerPlace::groundAt(vec2 p) const {
 
 void DinerPlace::buildShell() {
     // Floor, ceiling, ends, back.
-    block(solid, {-kX, -0.12f, kBack}, {kX, 0, kFront}, M_CHECK);
+    block(solid, {-kX, -0.12f, kBack}, {kX, 0, kFront}, M_CHECK, vec3(0.66f, 0.60f, 0.47f));
     block(solid, {-kX - 0.35f, -0.62f, kBack - kWall}, {kX + 0.35f, -0.02f, kFront + kWall}, M_CONCRETE, vec3(0.6f), 0.4f);
     solid.add(sheet(60, 24, [](float u, float v) {
         const float z = kBack + (kFront - kBack) * v;
         return vec3(-kX + 2 * kX * u, arch(z), z);
-    }).paint(M_ENAMEL, kCream, -1.0f));
+    }).paint(M_PLASTER, vec3(1.02f, 0.90f, 0.62f), -1.0f));
     for (float x = -kX + 0.8f; x < kX; x += 1.6f) {
         std::vector<vec3> rib;
         for (int k = 0; k <= 20; ++k) {
             const float z = kBack + (kFront - kBack) * k / 20;
             rib.push_back({x, arch(z) - 0.004f, z});
         }
-        rod(solid, rib, 0.014f, M_CHROME, kOne, 0, 6);
+        rod(solid, rib, 0.012f, M_STEEL, vec3(0.8f), 0, 6);
     }
     for (float s : {-1.0f, 1.0f}) {
         const float x0 = s > 0 ? kX : -kX - 0.35f, x1 = s > 0 ? kX + 0.35f : -kX;
-        block(solid, {x0, 0, kBack}, {x1, 0.98f, kFront}, M_ENAMEL, kGreen);
-        block(solid, {x0, 0.98f, kBack}, {x1, 2.9f, kFront}, M_ENAMEL, kCream * 0.95f, -1.0f);
-        block(solid, {s * kX - 0.012f, 0.965f, kBack}, {s * kX + 0.012f, 0.995f, kFront}, M_CHROME);
+        block(solid, {x0, 0, kBack}, {x1, 0.98f, kFront}, M_TILE, kGreen);
+        block(solid, {x0, 0.98f, kBack}, {x1, 2.9f, kFront}, M_PLASTER, vec3(1.00f, 0.86f, 0.58f), -1.0f);
+        block(solid, {s * kX - 0.012f, 0.965f, kBack}, {s * kX + 0.012f, 0.995f, kFront}, M_STEEL);
         block(solid, {s * kX - 0.012f, 0.0f, kBack}, {s * kX + 0.012f, 0.10f, kFront}, M_ENAMEL, kBlack);
     }
-    block(solid, {-kX, 0, kBack - kWall}, {kX, 1.55f, kBack}, M_ENAMEL, kGreen);
-    block(solid, {-kX, 1.55f, kBack - kWall}, {kX, 2.9f, kBack}, M_ENAMEL, kCream, -1.0f);
-    // Six opal globes in a row.
+    block(solid, {-kX, 0, kBack - kWall}, {kX, 1.55f, kBack}, M_TILE, kGreen);
+    block(solid, {-kX, 1.55f, kBack - kWall}, {kX, 2.9f, kBack}, M_PLASTER, vec3(1.00f, 0.86f, 0.58f), -1.0f);
+    // Six opal globes in a row. Nobody has been up the ladder in a while.
     for (int k = 0; k < 6; ++k) {
-        const vec3 c(-4.0f + 1.6f * k, 2.42f, 0.35f);
-        rod(solid, {{c.x, arch(c.z), c.z}, {c.x, c.y + 0.10f, c.z}}, 0.012f, M_CHROME);
-        solid.add(lathe({{0.0f, 0.13f}, {0.060f, 0.125f}, {0.075f, 0.105f}, {0.062f, 0.085f}}, 24).paint(M_CHROME), place(c));
-        horizon.add(ball(0.115f, 22).paint(M_GLOW, vec3(1.0f, 0.83f, 0.60f), 0.42f), place(c));
+        const vec3 c(kLamp0 + kLampStep * k, kLampY, kLampZ);
+        rod(solid, {{c.x, arch(c.z), c.z}, {c.x, c.y + 0.10f, c.z}}, 0.012f, M_STEEL);
+        solid.add(lathe({{0.0f, 0.13f}, {0.060f, 0.125f}, {0.075f, 0.105f}, {0.062f, 0.085f}}, 24).paint(M_STEEL), place(c));
+        const Mesh globe = ball(0.115f, 22);
+        if (k == 3) horizon.add(Mesh(globe).paint(M_GLOW, vec3(1.0f, 0.80f, 0.56f), 0.52f), place(c));
+        else if (k == 0 || k == 5) horizon.add(Mesh(globe).paint(M_GLOW, vec3(1.0f, 0.68f, 0.36f), k ? 0.40f : 0.20f), place(c));
+        else {
+            Mesh dead = Mesh(globe).paint(M_ENAMEL, vec3(0.34f, 0.32f, 0.26f), -1.0f);
+            for (Vertex& v : dead.v) v.tint *= vec4(vec3(1 - 0.75f * ss(-0.05f, -0.115f, v.p.y + 0.02f * noise3(v.p * 30.0f + static_cast<float>(k)))), 1);  // what flew in and stayed
+            solid.add(dead, place(c));
+        }
     }
+    for (vec3 p : {vec3(-2.62f, 0, 0.78f), vec3(1.05f, 0, -0.98f), vec3(3.05f, 0, -0.85f)}) solid.add(flyPaper(static_cast<uint32_t>(p.x * 10 + 50)), place({p.x, arch(p.z), p.z}, p.x));
+    // Wires that were put in later, by somebody in a hurry.
+    rod(solid, {{-3.6f, arch(-1.90f) - 0.03f, -1.93f}, {2.6f, arch(-1.90f) - 0.03f, -1.93f}, {2.62f, 2.30f, -1.985f}, {2.62f, 1.40f, -1.985f}}, 0.0095f, M_STEEL, vec3(0.7f), 0, 8);
+    for (vec3 p : {vec3(-0.8f, arch(-1.90f) - 0.03f, -1.93f), vec3(2.62f, 1.36f, -1.975f)}) solid.add(box({0.075f, 0.105f, 0.050f}, 0.006f).paint(M_STEEL, vec3(0.65f)), place(p));
 }
 
 void DinerPlace::buildFront() {
@@ -150,28 +188,29 @@ void DinerPlace::buildFront() {
     const float end = kX + 0.35f, pane = 2.92f;  // the band of windows ends here
     // Under the windows: green inside, red outside, with chrome between the panels.
     for (Span s : {Span{-end, kDoor0}, Span{kDoor1, end}}) {
-        block(solid, {std::max(s.a, -kX), 0, z0}, {std::min(s.b, kX), kSill - 0.015f, mid}, M_ENAMEL, kGreen);
-        block(solid, {s.a, kLot, mid}, {s.b, kSill - 0.015f, z1}, M_ENAMEL, kRed, 0.25f);
+        block(solid, {std::max(s.a, -kX), 0, z0}, {std::min(s.b, kX), kSill - 0.015f, mid}, M_TILE, kGreen);
+        block(solid, {s.a, kLot, mid}, {s.b, kSill - 0.015f, z1}, M_PAINT, kRed * 1.15f, 0.25f);
         for (float y : {-0.12f, 0.12f, 0.36f, 0.60f}) block(solid, {s.a, y, z1 - 0.004f}, {s.b, y + 0.030f, z1 + 0.012f}, M_CHROME, kOne, 0, 0.004f);
-        block(solid, {s.a, kSill - 0.03f, z0 - 0.05f}, {s.b, kSill, z1 + 0.05f}, M_CHROME, kOne, 0, 0.01f);
+        block(solid, {s.a, kSill - 0.03f, z0 - 0.05f}, {s.b, kSill, z1 + 0.05f}, M_STEEL, kOne, 0, 0.01f);
     }
     // Over them.
-    block(solid, {-end, kHead, z0}, {end, 2.60f, mid}, M_ENAMEL, kCream, -1.0f);
-    block(solid, {-end, kHead, mid}, {end, 2.78f, z1}, M_ENAMEL, vec3(0.66f, 0.62f, 0.50f), 0.25f);
-    block(solid, {-end, kHead - 0.03f, z0 - 0.03f}, {end, kHead + 0.02f, z1 + 0.04f}, M_CHROME, kOne, 0, 0.01f);
+    block(solid, {-end, kHead, z0}, {end, 2.60f, mid}, M_PLASTER, vec3(1.00f, 0.86f, 0.58f), -1.0f);
+    block(solid, {-end, kHead, mid}, {end, 2.78f, z1}, M_PAINT, vec3(0.62f, 0.57f, 0.44f), 0.25f);
+    block(solid, {-end, kHead - 0.03f, z0 - 0.03f}, {end, kHead + 0.02f, z1 + 0.04f}, M_STEEL, kOne, 0, 0.01f);
     // Solid wall to the right of the windows, round the door.
     for (Span s : {Span{pane, kDoor0}, Span{kDoor1, end}, Span{-end, -kX}}) {
-        block(solid, {s.a, kSill, z0}, {s.b, kHead, mid}, M_ENAMEL, kCream);
-        block(solid, {s.a, kSill, mid}, {s.b, kHead, z1}, M_ENAMEL, vec3(0.66f, 0.62f, 0.50f), 0.25f);
+        block(solid, {s.a, kSill, z0}, {s.b, kHead, mid}, M_PLASTER, vec3(1.00f, 0.86f, 0.58f), -1.0f);
+        block(solid, {s.a, kSill, mid}, {s.b, kHead, z1}, M_PAINT, vec3(0.62f, 0.57f, 0.44f), 0.25f);
     }
-    for (float x : {-5.18f, -4.4f, -3.525f, -2.75f, -1.975f, -1.2f, -0.425f, 0.35f, 1.125f, 1.9f, 2.90f}) block(solid, {x - 0.024f, kSill, z0 + 0.035f}, {x + 0.024f, kHead, z0 + 0.105f}, M_CHROME, kOne, 0, 0.006f);
+    for (float x : {-5.18f, -4.4f, -3.525f, -2.75f, -1.975f, -1.2f, -0.425f, 0.35f, 1.125f, 1.9f, 2.90f}) block(solid, {x - 0.024f, kSill, z0 + 0.035f}, {x + 0.024f, kHead, z0 + 0.105f}, M_STEEL, vec3(0.9f), 0, 0.006f);
     // The door, and its frame.
-    for (float x : {kDoor0, kDoor1 - 0.05f}) block(solid, {x, 0, z0 - 0.02f}, {x + 0.05f, kDoorTop, z1 + 0.02f}, M_CHROME, kOne, 0, 0.006f);
-    block(solid, {kDoor0, kDoorTop, z0 - 0.02f}, {kDoor1, kHead + 0.15f, z1 + 0.02f}, M_CHROME, kOne, 0, 0.006f);
+    for (float x : {kDoor0, kDoor1 - 0.05f}) block(solid, {x, 0, z0 - 0.02f}, {x + 0.05f, kDoorTop, z1 + 0.02f}, M_STEEL, vec3(0.9f), 0, 0.006f);
+    block(solid, {kDoor0, kDoorTop, z0 - 0.02f}, {kDoor1, kHead + 0.15f, z1 + 0.02f}, M_STEEL, vec3(0.9f), 0, 0.006f);
+    solid.add(extinguisher(), place({3.20f, 0.72f, z0}, PI));
     Mesh& d = props[FrontDoor];  // hinged at the origin, the leaf along +x
     const float w = kDoor1 - kDoor0 - 0.11f, h = kDoorTop - 0.02f;
-    for (vec4 e : {vec4(0, 0, 0.09f, h), vec4(w - 0.09f, 0, w, h), vec4(0, 0, w, 0.30f), vec4(0, h - 0.10f, w, h), vec4(0, 0.96f, w, 1.06f)}) block(d, {e.x, e.y + 0.012f, -0.020f}, {e.z, e.w, 0.020f}, M_CHROME, kOne, 0, 0.004f);
-    block(d, {0.09f, 0.30f, -0.008f}, {w - 0.09f, 0.96f, 0.008f}, M_ENAMEL, kRed);
+    for (vec4 e : {vec4(0, 0, 0.09f, h), vec4(w - 0.09f, 0, w, h), vec4(0, 0, w, 0.30f), vec4(0, h - 0.10f, w, h), vec4(0, 0.96f, w, 1.06f)}) block(d, {e.x, e.y + 0.012f, -0.020f}, {e.z, e.w, 0.020f}, M_STEEL, kOne, 0, 0.004f);
+    block(d, {0.09f, 0.30f, -0.008f}, {w - 0.09f, 0.96f, 0.008f}, M_PAINT, kRed * 1.15f);
     for (float s : {-1.0f, 1.0f}) rod(d, {{w - 0.045f, 0.86f, s * 0.022f}, {w - 0.045f, 0.88f, s * 0.062f}, {w - 0.045f, 1.16f, s * 0.062f}, {w - 0.045f, 1.18f, s * 0.022f}}, 0.011f, M_CHROME);
     // A bell on a spring, over it.
     rod(solid, {{4.0f, kDoorTop + 0.02f, z0 - 0.02f}, {4.0f, kDoorTop + 0.055f, z0 - 0.06f}, {4.0f, kDoorTop + 0.02f, z0 - 0.10f}}, 0.003f, M_LEAD, vec3(1.5f, 1.12f, 0.5f), 0, 5);
@@ -180,12 +219,12 @@ void DinerPlace::buildFront() {
 
 void DinerPlace::buildCounter() {
     // The front of it: green tile between chrome ribs, a rail for the feet.
-    block(solid, {-4.6f, 0, -0.62f}, {kCounterEnd - 0.05f, 0.92f, -0.38f}, M_ENAMEL, kGreen);
-    for (float x = -4.6f; x < kCounterEnd; x += 0.35f) block(solid, {x - 0.010f, 0.10f, -0.39f}, {x + 0.010f, 0.92f, -0.366f}, M_CHROME);
+    block(solid, {-4.6f, 0, -0.62f}, {kCounterEnd - 0.05f, 0.92f, -0.38f}, M_TILE, kGreen);
+    for (float x = -4.6f; x < kCounterEnd; x += 1.05f) block(solid, {x - 0.010f, 0.10f, -0.39f}, {x + 0.010f, 0.92f, -0.366f}, M_STEEL);
     block(solid, {-4.6f, 0, -0.39f}, {kCounterEnd - 0.05f, 0.10f, -0.370f}, M_ENAMEL, kBlack);
     rod(solid, {{-4.6f, 0.155f, -0.30f}, {kCounterEnd - 0.05f, 0.155f, -0.30f}}, 0.019f, M_CHROME, kOne, 0, 12);
     for (float x = -4.3f; x < kCounterEnd; x += 1.3f) rod(solid, {{x, 0.155f, -0.30f}, {x, 0.155f, -0.39f}}, 0.011f, M_CHROME);
-    solid.add(box({kCounterEnd + 4.6f, 0.038f, 0.58f}, 0.004f).paint(M_ENAMEL, vec3(0.50f, 0.49f, 0.42f)), place({(kCounterEnd - 4.6f) / 2, kCounter - 0.020f, (kCounter0 + kCounter1) / 2}));
+    solid.add(box({kCounterEnd + 4.6f, 0.038f, 0.58f}, 0.004f).paint(M_LAMINATE, kTop), place({(kCounterEnd - 4.6f) / 2, kCounter - 0.020f, (kCounter0 + kCounter1) / 2}));
     for (float z : {kCounter0, kCounter1}) block(solid, {-4.6f, kCounter - 0.050f, z - 0.008f}, {kCounterEnd, kCounter - 0.001f, z + 0.008f}, M_CHROME, kOne, 0, 0.004f);
     block(solid, {kCounterEnd - 0.008f, kCounter - 0.050f, kCounter0}, {kCounterEnd + 0.008f, kCounter - 0.001f, kCounter1}, M_CHROME, kOne, 0, 0.004f);
     for (float x : kStools) {
@@ -193,7 +232,9 @@ void DinerPlace::buildCounter() {
         solid.add(lathe({{0.0f, 0.045f}, {0.030f, 0.045f}, {0.050f, 0.035f}, {0.150f, 0.016f}, {0.160f, 0.0f}}, 28).paint(M_CHROME), place(c));
         rod(solid, {c + vec3(0, 0.03f, 0), c + vec3(0, 0.50f, 0)}, 0.031f, M_CHROME, kOne, 0, 18);
         solid.add(lathe({{0.032f, 0.44f}, {0.075f, 0.480f}, {0.185f, 0.505f}, {0.192f, 0.515f}, {0.192f, 0.565f}, {0.186f, 0.572f}}, 34).paint(M_CHROME), place(c));
-        solid.add(lathe({{0.0f, 0.606f}, {0.08f, 0.605f}, {0.150f, 0.598f}, {0.178f, 0.586f}, {0.187f, 0.568f}}, 34).paint(M_LEATHER, kVinyl, 0.5f), place(c));
+        solid.add(lathe({{0.0f, 0.606f}, {0.08f, 0.605f}, {0.150f, 0.598f}, {0.178f, 0.586f}, {0.187f, 0.568f}}, 34).paint(M_VINYL, kVinyl * (x == kStools[2] ? 0.7f : 1.0f)), place(c));
+        if (x == kStools[1] || x == kStools[7])  // it split, and somebody had tape
+            solid.add(sheet(16, 3, [=](float u, float v) { const float t = (u - 0.5f) * 0.31f; return vec3(t, 0.6065f - 0.55f * t * t, 0.028f * (0.5f - v) * 2 - 0.02f); }).paint(M_STEEL, vec3(0.55f)), place(c, x * 3));
         pillars.push_back({x, kStoolZ, 0.17f});
     }
     // What stands on it, every few feet.
@@ -237,40 +278,64 @@ void DinerPlace::buildCounter() {
     solid.add(saucer(), place(his)).add(mug(), place(his + vec3(0, 0.006f, 0), 2.6f)).add(coffee(), place(his + vec3(0, 0.050f, 0)));
     solid.add(saucer(), place(cold));
     // An ashtray, a spoon, a folded cap.
-    solid.add(lathe({{0.0f, 0.004f}, {0.035f, 0.004f}, {0.040f, 0.020f}, {0.048f, 0.022f}, {0.050f, 0.0f}}, 24).paint(M_ENAMEL, vec3(0.03f, 0.05f, 0.035f)), place({-0.98f, kCounter, -0.56f}));
+    solid.add(ashtray(3, 7), place({-0.94f, kCounter, -0.60f}, 0.3f)).add(smokes(4), place({-0.74f, kCounter, -0.31f}, 0.5f));
+    // Whoever sat here has gone home. A paper, a plate, and what he thought it was worth.
+    solid.add(newspaper(5), place({-1.86f, kCounter, -0.40f}, 0.22f));
+    const vec3 plate(-2.27f, kCounter, -0.43f);
+    solid.add(lathe({{0.0f, 0.006f}, {0.072f, 0.006f}, {0.118f, 0.020f}, {0.121f, 0.016f}, {0.068f, 0.0f}, {0.0f, 0.0f}}, 34).paint(M_ENAMEL, kChina), place(plate));
+    solid.add(sheet(14, 30, [](float u, float v) { const float a = 2 * PI * v, r = u * (0.045f + 0.018f * noise3(vec3(std::cos(a) * 1.7f, std::sin(a) * 1.7f, 4))); return vec3(r * std::cos(a) + 0.012f, 0.0068f + 0.0008f * noise3(vec3(u * 6, a * 3, 1)), r * std::sin(a)); }).paint(M_ENAMEL, vec3(0.085f, 0.030f, 0.012f)), place(plate));
+    solid.add(fork(M_STEEL, kOne), place(plate + vec3(0.028f, 0.020f, 0.01f), 0.7f, kOne, -0.10f)).add(knife(M_STEEL, kOne), place(plate + vec3(0.055f, 0.021f, 0.0f), 0.55f, kOne, -0.08f));
+    solid.add(crumbs(0.24f, 0.18f, 90, 6), place(plate + vec3(0.02f, 0, 0.05f))).add(crumpled(2), place(plate + vec3(-0.13f, 0, 0.10f), 1.0f, vec3(0.9f)));
+    solid.add(mug(), place({-2.06f, kCounter, -0.60f}, 1.9f)).add(coffee(), place({-2.06f, kCounter + 0.022f, -0.60f}));
+    for (vec3 c : {vec3(-2.04f, 0, -0.27f), vec3(-2.01f, 0, -0.29f), vec3(-2.025f, 0.0018f, -0.275f)}) solid.add(lathe({{0.0f, 0.0018f}, {0.0115f, 0.0018f}, {0.012f, 0.0f}}, 18).paint(M_STEEL, vec3(1.1f)), place(vec3(c.x, kCounter + c.y, c.z)));
+    // Behind the pie: her cloth, her pad, the checks on their spike, and a tin for the crippled children.
+    solid.add(rag(vec3(0.30f, 0.32f, 0.33f), 3, 0.24f), place({0.80f, kCounter + 0.001f, -0.32f}, 0.6f));
+    solid.add(box({0.085f, 0.010f, 0.140f}, 0.001f).paint(M_PAPER, vec3(0.42f, 0.52f, 0.40f)), place({1.80f, kCounter + 0.006f, -0.30f}, 0.35f));
+    rod(solid, {{1.76f, kCounter + 0.0145f, -0.33f}, {1.86f, kCounter + 0.0145f, -0.27f}}, 0.0035f, M_PAINT, vec3(0.55f, 0.36f, 0.06f), 0, 6);
+    rod(solid, {{1.84f, kCounter, -0.66f}, {1.84f, kCounter + 0.15f, -0.66f}}, 0.0016f, M_IRON, vec3(2.0f), 0, 5);
+    for (int k = 0; k < 9; ++k) solid.add(sheet(6, 3, [k](float u, float v) { return vec3((u - 0.5f) * 0.075f, 0.012f * std::abs(noise3(vec3(u * 2, k, v * 2))), (0.5f - v) * 0.12f); }).paint(M_PAPER, vec3(0.62f, 0.66f, 0.52f) * (0.8f + 0.03f * k)), place({1.84f, kCounter + 0.012f + 0.0075f * k, -0.66f}, k * 1.9f));
+    solid.add(can(0.036f, 0.105f, vec3(0.10f, 0.16f, 0.24f)), place({1.72f, kCounter, -0.64f}, 0.5f));
+    // Straws, toothpicks, the bill of fare.
+    solid.add(lathe({{0.0f, 0.004f}, {0.040f, 0.004f}, {0.042f, 0.0f}, {0.044f, 0.17f}, {0.046f, 0.175f}, {0.042f, 0.17f}, {0.040f, 0.01f}}, 24).paint(M_STEEL, vec3(0.8f)), place({-3.30f, kCounter, -0.60f}));
+    for (int k = 0; k < 26; ++k) rod(solid, {{-3.30f + 0.020f * std::cos(k * 2.4f) * std::sqrt(k / 26.0f), kCounter + 0.01f, -0.60f + 0.020f * std::sin(k * 2.4f) * std::sqrt(k / 26.0f)}, {-3.30f + 0.036f * std::cos(k * 2.4f) * std::sqrt(k / 26.0f), kCounter + 0.21f + 0.012f * std::sin(k * 5.0f), -0.60f + 0.036f * std::sin(k * 2.4f) * std::sqrt(k / 26.0f)}}, 0.0028f, M_PAPER, vec3(0.86f, 0.82f, 0.72f), 0, 5);
+    for (float x : {-3.95f, -2.55f, -1.32f, 1.62f}) solid.add(box({0.115f, 0.190f, 0.002f}, 0.0005f).paint(M_PAPER, vec3(0.52f, 0.42f, 0.24f)), place({x + 0.005f, kCounter + 0.094f, -0.542f}, 0.06f * std::sin(x * 9), kOne, -0.16f));
     solid.add(sculpt([](vec3 p) {
         const float crown = sdEllipsoid(p - vec3(0, 0.028f, 0), {0.118f, 0.052f, 0.108f}) + 0.006f * noise3(p * 32.0f), peak = sdEllipsoid(p - vec3(0, 0.012f, 0.115f), {0.085f, 0.007f, 0.062f});
         return smax(smin(crown, peak, 0.012f), -p.y, 0.004f);
-    }, {-0.14f, -0.01f, -0.13f}, {0.14f, 0.10f, 0.20f}, 0.005f).paint(M_CLOTH, vec3(0.055f, 0.070f, 0.085f)), place({-1.18f, kCounter, -0.36f}, 2.5f));
+    }, {-0.14f, -0.01f, -0.13f}, {0.14f, 0.10f, 0.20f}, 0.005f).paint(M_CLOTH, vec3(0.055f, 0.060f, 0.065f)), place({-1.20f, kCounter, -0.34f}, 2.5f));
 }
 
 void DinerPlace::buildBack() {
     // Steel behind her: a bench with doors, and quilted sheet above it to throw the light back.
-    block(solid, {-4.6f, 0.06f, kBack}, {2.70f, 0.90f, -1.45f}, M_CHROME, vec3(0.72f));
-    block(solid, {-4.6f, 0.90f, kBack}, {2.72f, 0.93f, -1.42f}, M_CHROME, kOne, 0, 0.004f);
+    block(solid, {-4.6f, 0.06f, kBack}, {2.70f, 0.90f, -1.45f}, M_STEEL, vec3(0.62f));
+    block(solid, {-4.6f, 0.90f, kBack}, {2.72f, 0.93f, -1.42f}, M_STEEL, kOne, 0, 0.004f);
     for (float x = -4.45f; x < 2.5f; x += 0.60f) {
-        block(solid, {x, 0.14f, -1.452f}, {x + 0.56f, 0.84f, -1.438f}, M_CHROME, vec3(0.85f), 0, 0.004f);
+        block(solid, {x, 0.14f, -1.452f}, {x + 0.56f, 0.84f, -1.438f}, M_STEEL, vec3(0.70f + 0.10f * std::sin(x * 7)), 0, 0.004f);
         rod(solid, {{x + 0.50f, 0.66f, -1.438f}, {x + 0.50f, 0.66f, -1.415f}, {x + 0.50f, 0.78f, -1.415f}, {x + 0.50f, 0.78f, -1.438f}}, 0.006f, M_CHROME, kOne, 0, 6);
     }
     solid.add(sheet(440, 48, [](float u, float v) {
         const float x = -4.6f + 7.3f * u, y = 0.93f + 0.66f * v, k = 0.105f;
         const float a = std::abs(std::fmod((x + y) / k + 200.0f, 1.0f) - 0.5f), b = std::abs(std::fmod((x - y) / k + 200.0f, 1.0f) - 0.5f);
         return vec3(x, y, kBack + 0.004f + 0.010f * std::min(1.0f, 4 * std::min(0.5f - a, 0.5f - b)));
-    }).paint(M_CHROME));
-    block(solid, {-4.6f, 1.585f, kBack}, {2.72f, 1.605f, kBack + 0.030f}, M_CHROME);
+    }).paint(M_STEEL, vec3(0.80f)));
+    block(solid, {-4.6f, 1.585f, kBack}, {2.72f, 1.605f, kBack + 0.030f}, M_STEEL);
 
     // Two urns, a gas ring, the pot's place.
     for (float x : {-0.95f, -0.58f}) {
         const vec3 c(x, 0.93f, -1.70f);
-        solid.add(lathe({{0.0f, 0.70f}, {0.018f, 0.695f}, {0.022f, 0.672f}, {0.10f, 0.655f}, {0.148f, 0.620f}, {0.155f, 0.600f}, {0.155f, 0.10f}, {0.165f, 0.08f}, {0.165f, 0.05f}, {0.13f, 0.03f}, {0.13f, 0.0f}}, 36).paint(M_CHROME), place(c));
+        solid.add(lathe({{0.0f, 0.70f}, {0.018f, 0.695f}, {0.022f, 0.672f}, {0.10f, 0.655f}, {0.148f, 0.620f}, {0.155f, 0.600f}, {0.155f, 0.10f}, {0.165f, 0.08f}, {0.165f, 0.05f}, {0.13f, 0.03f}, {0.13f, 0.0f}}, 36).paint(M_CHROME, vec3(0.62f, 0.60f, 0.55f)), place(c));
         rod(solid, {c + vec3(0, 0.115f, 0.15f), c + vec3(0, 0.115f, 0.20f), c + vec3(0, 0.075f, 0.21f)}, 0.010f, M_CHROME);
         rod(solid, {c + vec3(0, 0.115f, 0.185f), c + vec3(0, 0.165f, 0.195f)}, 0.006f, M_ENAMEL, kBlack);
         rod(solid, {c + vec3(0.03f, 0.18f, 0.157f), c + vec3(0.03f, 0.56f, 0.157f)}, 0.007f, M_GLASS, vec3(1.2f, 0.6f, 0.3f));
     }
     solid.add(lathe({{0.0f, 0.03f}, {0.085f, 0.03f}, {0.095f, 0.02f}, {0.095f, 0.0f}}, 26).paint(M_ENAMEL, kBlack), place({0.72f, 0.93f, -1.66f}));
     // Plates and glasses on a shelf.
-    block(solid, {-2.45f, 1.70f, kBack}, {-0.30f, 1.715f, kBack + 0.24f}, M_CHROME);
-    for (int k = 0; k < 13; ++k) solid.add(lathe({{0.026f, 0.0f}, {0.030f, 0.11f}, {0.028f, 0.11f}, {0.024f, 0.006f}, {0.0f, 0.006f}}, 16).paint(M_GLASS, vec3(3.5f)), place({-1.42f + 0.082f * k, 1.715f, kBack + 0.12f}));
+    block(solid, {-2.45f, 1.70f, kBack}, {-0.10f, 1.715f, kBack + 0.24f}, M_STEEL);
+    // A cold tube under it, for whoever has to see what they are doing.
+    block(solid, {-1.42f, 1.672f, -1.845f}, {-0.18f, 1.700f, -1.762f}, M_PAINT, vec3(0.62f, 0.62f, 0.56f));
+    horizon.add(tube({{-1.38f, 1.652f, -1.803f}, {-0.22f, 1.652f, -1.803f}}, {0.014f}, 12).paint(M_GLOW, vec3(0.80f, 1.0f, 0.93f), 0.46f));
+    for (float x : {-1.40f, -0.20f}) block(solid, {x - 0.012f, 1.635f, -1.820f}, {x + 0.012f, 1.675f, -1.786f}, M_ENAMEL, vec3(0.5f));
+    for (int k = 0; k < 13; ++k) solid.add(lathe({{0.026f, 0.0f}, {0.030f, 0.11f}, {0.028f, 0.11f}, {0.024f, 0.006f}, {0.0f, 0.006f}}, 16).paint(M_STEEL, vec3(0.62f, 0.60f, 0.56f) * (0.8f + 0.05f * (k * 7 % 5))), place({-1.42f + 0.082f * k, 1.715f, kBack + 0.12f}));
     for (int s = 0; s < 3; ++s)
         for (int k = 0; k < 9 - 2 * s; ++k) solid.add(lathe({{0.0f, 0.006f}, {0.065f, 0.006f}, {0.112f, 0.018f}, {0.114f, 0.014f}, {0.062f, 0.0f}, {0.0f, 0.0f}}, 26).paint(M_ENAMEL, kChina), place({-2.28f + 0.26f * s, 1.715f + 0.011f * k, kBack + 0.12f}));
 
@@ -281,14 +346,38 @@ void DinerPlace::buildBack() {
     solid.add(sheet(2, 12, [](float u, float v) {
         const float a = v * PI / 2;
         return vec3(-4.0f + 1.30f * u, 1.62f + 0.52f * std::sin(a), kBack + 0.10f + 0.46f * std::cos(a));
-    }).paint(M_CHROME));
-    for (float x : {-4.0f, -2.70f}) solid.add(sheet(1, 12, [=](float u, float v) { const float a = v * PI / 2; return vec3(x, 1.62f + 0.52f * std::sin(a), kBack + u * (0.10f + 0.46f * std::cos(a))); }).paint(M_CHROME));
-    rod(solid, {{-4.0f, 1.62f, kBack + 0.56f}, {-2.70f, 1.62f, kBack + 0.56f}}, 0.012f, M_CHROME);
+    }).paint(M_STEEL, vec3(0.72f)));
+    for (float x : {-4.0f, -2.70f}) solid.add(sheet(1, 12, [=](float u, float v) { const float a = v * PI / 2; return vec3(x, 1.62f + 0.52f * std::sin(a), kBack + u * (0.10f + 0.46f * std::cos(a))); }).paint(M_STEEL, vec3(0.72f)));
+    rod(solid, {{-4.0f, 1.62f, kBack + 0.56f}, {-2.70f, 1.62f, kBack + 0.56f}}, 0.012f, M_STEEL);
+    solid.add(tube({{-3.35f, 2.10f, -1.78f}, {-3.35f, 2.80f, -1.78f}}, {0.13f}, 22).paint(M_STEEL, vec3(0.60f)));  // up and out
+    for (float y : {2.24f, 2.46f}) solid.add(tube({{-3.35f, y, -1.78f}, {-3.35f, y + 0.02f, -1.78f}}, {0.136f}, 22).paint(M_STEEL, vec3(0.55f)));
+    horizon.add(ball(0.030f, 12).paint(M_GLOW, vec3(1.0f, 0.70f, 0.36f), 0.44f), place({-3.35f, 1.86f, -1.72f}));
+    solid.add(lathe({{0.014f, 0.09f}, {0.018f, 0.030f}, {0.030f, 0.020f}}, 12).paint(M_STEEL, vec3(0.5f)), place({-3.35f, 1.86f, -1.72f}));
+    // What hangs over it, and what stands beside it.
+    for (int k = 0; k < 4; ++k) solid.add(k == 1 ? ladle() : pan(0.085f + 0.012f * k), place({-3.86f + 0.33f * k, 1.60f, kBack + 0.012f}, 0, kOne, 0, 0.05f * std::sin(k * 2.0f)));
+    block(solid, {-5.16f, 0.05f, kBack}, {-4.64f, 1.88f, -1.42f}, M_PAINT, vec3(0.62f, 0.60f, 0.52f), 0, 0.03f);  // the ice box
+    block(solid, {-5.13f, 0.12f, -1.425f}, {-4.67f, 0.60f, -1.400f}, M_PAINT, vec3(0.60f, 0.58f, 0.50f), 0, 0.01f);
+    block(solid, {-5.13f, 0.64f, -1.425f}, {-4.67f, 1.82f, -1.400f}, M_PAINT, vec3(0.60f, 0.58f, 0.50f), 0, 0.01f);
+    for (float y : {0.36f, 1.18f}) rod(solid, {{-4.72f, y, -1.40f}, {-4.72f, y, -1.365f}, {-4.72f, y + 0.12f, -1.365f}, {-4.72f, y + 0.12f, -1.40f}}, 0.009f, M_CHROME, vec3(0.7f));
+    solid.add(carton({0.36f, 0.26f, 0.34f}, 3), place({-4.93f, 1.88f, -1.72f}, 0.12f));
+    block(solid, {-4.52f, 0.93f, -1.86f}, {-4.16f, 0.955f, -1.52f}, M_WOOD, vec3(3.4f, 2.6f, 1.6f), 0, 0.004f);  // a board, a knife, half an onion
+    solid.add(knife(M_STEEL, vec3(0.8f)), place({-4.30f, 0.956f, -1.66f}, 0.8f, vec3(1.7f, 1, 1.5f)));
+    solid.add(onion(), place({-4.40f, 0.955f, -1.74f}));
+    solid.add(crumbs(0.30f, 0.26f, 60, 8), place({-4.34f, 0.955f, -1.68f}));
+    for (int k = 0; k < 5; ++k) solid.add(can(0.052f, 0.13f + 0.03f * static_cast<float>(k % 2), k % 2 ? vec3(0.32f, 0.05f, 0.04f) : vec3(0.36f, 0.28f, 0.12f)), place({-2.58f + 0.125f * k, 0.93f, -1.88f + 0.02f * std::sin(k * 3.0f)}, k * 0.7f));
+    solid.add(lathe({{0.0f, 0.02f}, {0.15f, 0.02f}, {0.17f, 0.15f}, {0.185f, 0.155f}, {0.180f, 0.145f}, {0.155f, 0.0f}, {0.0f, 0.0f}}, 4).paint(M_STEEL, vec3(0.7f)), place({-1.62f, 0.93f, -1.70f}, PI / 4, vec3(1.25f, 1, 0.95f)));  // a tub of what came back
+    for (int k = 0; k < 5; ++k) solid.add(lathe({{0.0f, 0.006f}, {0.065f, 0.006f}, {0.112f, 0.018f}, {0.114f, 0.014f}, {0.062f, 0.0f}, {0.0f, 0.0f}}, 26).paint(M_ENAMEL, kChina * 0.9f), place({-1.64f + 0.03f * std::sin(k * 2.0f), 0.98f + 0.020f * k, -1.70f + 0.02f * std::cos(k * 3.0f)}, k, kOne, 0.10f * std::sin(k * 1.7f), 0.12f * std::cos(k * 2.3f)));
+    solid.add(mug(), place({-1.54f, 1.075f, -1.64f}, 0.4f, kOne, 1.3f, 0.3f)).add(fork(M_STEEL, kOne), place({-1.70f, 1.085f, -1.62f}, 0.9f, kOne, 0.35f)).add(rag(vec3(0.46f, 0.44f, 0.38f), 8, 0.22f), place({-1.30f, 0.93f, -1.62f}, 1.2f));
+    for (int k = 0; k < 6; ++k) solid.add(mug(), place({-0.16f + 0.10f * (k % 3) + 0.02f * (k / 3), 0.93f + 0.093f * (k / 3), -1.80f + 0.03f * std::sin(k * 2.0f)}, k * 1.3f + 0.4f));
+    solid.add(radio(), place({1.30f, 0.93f, -1.78f}, -0.12f));
+    rod(solid, {{1.32f, 0.96f, -1.86f}, {1.55f, 0.94f, -1.90f}, {2.0f, 0.945f, -1.93f}, {2.45f, 0.95f, -1.95f}, {2.60f, 1.10f, -1.975f}, {2.62f, 1.32f, -1.975f}}, 0.0035f, M_CLOTH, vec3(0.10f, 0.08f, 0.05f), 0, 5);
+    solid.add(papers(9, 12), place({1.86f, 0.93f, -1.68f}, 0.3f)).add(can(0.042f, 0.11f, vec3(0.36f, 0.30f, 0.16f)), place({2.12f, 0.93f, -1.80f}, 0.8f)).add(carton({0.30f, 0.20f, 0.26f}, 5), place({2.46f, 0.93f, -1.76f}, -0.1f));
+    solid.add(drips(1.1f, 0.42f, 4, vec3(0.070f, 0.045f, 0.018f)), place({-3.35f, 1.58f, kBack + 0.0155f})).add(drips(0.5f, 0.35f, 9, vec3(0.055f, 0.032f, 0.014f)), place({-0.76f, 0.88f, -1.4365f}));
 
     // The board.
     const vec3 b0(-2.42f, 1.86f, kBack);
-    block(solid, b0 + vec3(-0.02f, -0.02f, 0), b0 + vec3(1.54f, 0.50f, 0.016f), M_CHROME);
-    block(solid, b0, b0 + vec3(1.52f, 0.48f, 0.022f), M_ENAMEL, vec3(0.020f, 0.030f, 0.024f));
+    block(solid, b0 + vec3(-0.02f, -0.02f, 0), b0 + vec3(1.54f, 0.50f, 0.016f), M_VARNISH);
+    block(solid, b0, b0 + vec3(1.52f, 0.48f, 0.022f), M_PAPER, vec3(0.028f, 0.036f, 0.030f));
     const char* menu[][2] = {{"MEAT LOAF", ".85"}, {"FRANKS & BEANS", ".65"}, {"HAM & EGGS", ".70"}, {"PIE", ".20"}, {"COFFEE", ".10"}};
     for (int k = 0; k < 5; ++k)
         for (int c = 0; c < 2; ++c) write(menu[k][c], place(b0 + vec3(c ? 1.26f : 0.08f, 0.385f - 0.082f * k, 0.024f)), 0.046f, vec3(0.72f, 0.69f, 0.58f));
@@ -323,20 +412,23 @@ void DinerPlace::buildBack() {
     }
     things.push_back({"mugs", (mugs[4] + mugs[5]) * 0.5f, 0.55f, 3.4f, {1.50f, 1.66f, -0.62f}, true, true});
     // The way through to the kitchen.
-    block(solid, {2.95f, 0, kBack}, {3.70f, 2.05f, kBack + 0.02f}, M_CHROME, vec3(0.8f), 0, 0.004f);
-    block(solid, {3.00f, 0.02f, kBack + 0.01f}, {3.65f, 2.0f, kBack + 0.035f}, M_ENAMEL, kGreen * 0.9f, 0, 0.006f);
+    block(solid, {2.95f, 0, kBack}, {3.70f, 2.05f, kBack + 0.02f}, M_STEEL, vec3(0.8f), 0, 0.004f);
+    block(solid, {3.00f, 0.02f, kBack + 0.01f}, {3.65f, 2.0f, kBack + 0.035f}, M_ENAMEL, vec3(0.085f, 0.140f, 0.105f), 0, 0.006f);
+    block(solid, {3.03f, 0.04f, kBack + 0.034f}, {3.62f, 0.34f, kBack + 0.039f}, M_STEEL, vec3(0.7f));
     solid.add(lathe({{0.0f, 0.006f}, {0.105f, 0.006f}, {0.112f, 0.014f}, {0.130f, 0.012f}, {0.134f, 0.0f}}, 32).paint(M_CHROME), place({3.325f, 1.52f, kBack + 0.035f}, 0, kOne, PI / 2));
     solid.add(lathe({{0.0f, 0.009f}, {0.104f, 0.009f}}, 32).paint(M_GLASS, vec3(0.2f)), place({3.325f, 1.52f, kBack + 0.035f}, 0, kOne, PI / 2));
-    block(solid, {3.02f, 0.9f, kBack + 0.034f}, {3.12f, 1.2f, kBack + 0.040f}, M_CHROME);
+    block(solid, {3.02f, 0.9f, kBack + 0.034f}, {3.12f, 1.2f, kBack + 0.040f}, M_STEEL);
+    solid.add(mop(), place({2.80f, 0, -1.02f}, 0.2f));
+    blocks.push_back({2.62f, -1.45f, 2.98f, -0.84f});
 }
 
 void DinerPlace::buildBooths() {
-    const Mesh roll = cushion({0.115f, 0.50f, 0.10f}, 0.045f, 0.012f).paint(M_LEATHER, kVinyl, 0.5f), seat = cushion({0.46f, 0.12f, 1.02f}, 0.045f, 0.0f).paint(M_LEATHER, kVinyl, 0.5f);
+    const Mesh roll = cushion({0.115f, 0.50f, 0.10f}, 0.045f, 0.012f).paint(M_VINYL, kVinyl), seat = cushion({0.46f, 0.12f, 1.02f}, 0.045f, 0.0f).paint(M_VINYL, kVinyl);
     const auto bench = [&](float x, float s) {  // s: which way it faces
         solid.add(seat, place({x, 0.395f, 1.66f}));
         block(solid, {x - 0.20f, 0, 1.18f}, {x + 0.20f, 0.35f, 2.18f}, M_ENAMEL, kBlack);
         for (int k = 0; k < 9; ++k) solid.add(roll, place({x - s * 0.225f, 0.70f, 1.205f + 0.114f * k}, PI / 2 * s, kOne, -0.10f));
-        block(solid, {x - s * 0.30f - 0.028f, 0, 1.14f}, {x - s * 0.30f + 0.028f, 0.975f, 2.19f}, M_ENAMEL, kGreen, 0, 0.008f);
+        block(solid, {x - s * 0.30f - 0.028f, 0, 1.14f}, {x - s * 0.30f + 0.028f, 0.975f, 2.19f}, M_ENAMEL, vec3(0.085f, 0.140f, 0.105f), 0, 0.008f);
         rod(solid, {{x - s * 0.30f, 0.0f, 1.14f}, {x - s * 0.30f, 0.955f, 1.14f}, {x - s * 0.30f, 0.985f, 1.17f}, {x - s * 0.30f, 0.985f, 2.19f}}, 0.020f, M_CHROME, kOne, 0, 10);
     };
     Rng rng(88);
@@ -344,7 +436,7 @@ void DinerPlace::buildBooths() {
         const float x = kBooths[b];
         bench(x - 0.62f, 1);
         bench(x + 0.62f, -1);
-        solid.add(box({0.66f, 0.034f, 1.04f}, 0.004f).paint(M_ENAMEL, vec3(0.50f, 0.49f, 0.42f)), place({x, kTable - 0.018f, 1.665f}));
+        solid.add(box({0.66f, 0.034f, 1.04f}, 0.004f).paint(M_LAMINATE, kTop), place({x, kTable - 0.018f, 1.665f}));
         for (vec4 e : {vec4(x - 0.338f, 1.14f, x - 0.324f, 2.19f), vec4(x + 0.324f, 1.14f, x + 0.338f, 2.19f), vec4(x - 0.338f, 1.138f, x + 0.338f, 1.152f)}) block(solid, {e.x, kTable - 0.042f, e.y}, {e.z, kTable - 0.001f, e.w}, M_CHROME, kOne, 0, 0.004f);
         rod(solid, {{x, 0, 1.45f}, {x, kTable - 0.03f, 1.45f}}, 0.035f, M_CHROME, kOne, 0, 14);
         solid.add(lathe({{0.036f, 0.030f}, {0.15f, 0.012f}, {0.155f, 0.0f}}, 24).paint(M_CHROME), place({x, 0, 1.45f}));
@@ -354,6 +446,9 @@ void DinerPlace::buildBooths() {
         solid.add(box({0.075f, 0.13f, 0.075f}, 0.010f).paint(M_CHROME), place(c + vec3(-0.08f, 0.065f, 0)));
         solid.add(lathe({{0.036f, 0.0f}, {0.037f, 0.085f}, {0.030f, 0.105f}}, 18).paint(M_ENAMEL, vec3(0.70f, 0.71f, 0.70f)), place(c + vec3(0.03f, 0, 0)));
         solid.add(lathe({{0.0f, 0.140f}, {0.012f, 0.125f}, {0.030f, 0.115f}, {0.032f, 0.100f}}, 18).paint(M_CHROME), place(c + vec3(0.03f, 0, 0)));
+        solid.add(box({0.105f, 0.180f, 0.002f}, 0.0005f).paint(M_PAPER, vec3(0.52f, 0.42f, 0.24f)), place(c + vec3(-0.08f, 0.088f, -0.046f), 0.05f * std::sin(b * 5.0f), kOne, -0.14f));
+        if (b != 3) solid.add(ashtray(20 + static_cast<uint32_t>(b), b == 0 ? 11 : b == 2 ? 6 : 2), place(c + vec3(0.17f, 0, -0.02f), b * 0.7f));
+        if (b == 2) solid.add(newspaper(31), place({x + 0.12f, 0.458f, 0}, 0) * place({-0.72f, 0, 1.62f}, 1.35f));
         if (b == 0) continue;
         // Laid for four. At one table nobody has sat down for a long time.
         const bool forgotten = b == 3;
@@ -391,12 +486,13 @@ void DinerPlace::buildBooths() {
     // The old man's: a mug, and nothing in it.
     const vec3 his(-4.53f, kTable, 1.60f);
     solid.add(mug(), place(his + vec3(0, 0.001f, 0), PI));
-    // Small lamps on the wall over each table.
+    // Small lamps on the wall over each table, or what is left of them.
     for (float x : kBooths) {
         const vec3 c(x, 2.12f, kFront - 0.09f);
         rod(solid, {{x, 2.16f, kFront}, {x, 2.20f, kFront - 0.05f}, {x, 2.18f, c.z}}, 0.008f, M_CHROME);
-        solid.add(lathe({{0.018f, 0.055f}, {0.030f, 0.050f}, {0.072f, 0.0f}, {0.070f, 0.0f}, {0.026f, 0.044f}}, 24).paint(M_ENAMEL, kRed), place(c));
-        horizon.add(ball(0.024f, 12).paint(M_GLOW, vec3(1.0f, 0.80f, 0.52f), 0.40f), place(c + vec3(0, 0.014f, 0)));
+        solid.add(lathe({{0.018f, 0.055f}, {0.030f, 0.050f}, {0.072f, 0.0f}, {0.070f, 0.0f}, {0.026f, 0.044f}}, 24).paint(M_PAINT, kRed * 1.3f), place(c));
+        if (x == kBooths[0] || x == kBooths[2]) horizon.add(ball(0.024f, 12).paint(M_GLOW, vec3(1.0f, 0.66f, 0.34f), 0.42f), place(c + vec3(0, 0.014f, 0)));
+        else solid.add(ball(0.024f, 12).paint(M_ENAMEL, vec3(0.30f, 0.29f, 0.26f)), place(c + vec3(0, 0.014f, 0)));
     }
 }
 
@@ -423,7 +519,7 @@ void DinerPlace::buildRight() {
         const vec3 color = k == 0 ? vec3(1.0f, 0.42f, 0.06f) : k == 1 ? vec3(0.10f, 0.60f, 0.25f) : vec3(1.0f, 0.30f, 0.04f);
         std::vector<vec3> way;
         for (int j = 0; j <= 60; ++j) way.push_back(c + vec3(outline(j / 60.0f, half, tall - 0.12f) + vec2(0, 0.12f), 0.290f));
-        horizon.add(tube(way, {k == 1 ? 0.010f : 0.018f}, 10).paint(M_GLOW, color, 0.26f));
+        horizon.add(tube(way, {k == 1 ? 0.010f : 0.018f}, 10).paint(M_GLOW, color, 0.13f));
     }
     // Behind the glass: a stack of records and an arm.
     block(solid, c + vec3(-0.25f, 0.86f, 0.284f), c + vec3(0.25f, 1.20f, 0.290f), M_ENAMEL, vec3(0.10f, 0.05f, 0.03f));
@@ -444,12 +540,7 @@ void DinerPlace::buildRight() {
     // Friday night, some year.
     const vec3 pic(kX - 0.004f, 1.52f, 0.42f);
     block(solid, pic - vec3(0.004f, 0.155f, 0.215f), pic + vec3(0.004f, 0.155f, 0.215f), M_PAPER, vec3(0.55f, 0.50f, 0.40f));
-    block(solid, pic - vec3(0.0052f, 0.115f, 0.175f), pic + vec3(0.0052f, 0.115f, 0.175f), M_PAPER, vec3(0.13f, 0.11f, 0.085f));
-    for (int k = 0; k < 5; ++k) {
-        const vec3 p = pic + vec3(-0.0055f, 0, -0.118f + 0.059f * k);
-        solid.add(ball(0.0145f, 12).paint(M_PAPER, vec3(0.46f, 0.38f, 0.28f)), place(p + vec3(0, 0.038f, 0), 0, {0.08f, 1.2f, 0.95f}));
-        block(solid, p + vec3(-0.0008f, -0.085f, -0.030f), p + vec3(0.0008f, 0.020f, 0.030f), M_PAPER, vec3(0.50f, 0.45f, 0.36f) * (k % 2 ? 0.92f : 1.0f));
-    }
+    solid.add(picture("assets/people/team.jpg", 0.35f, 0.23f), place(pic - vec3(0.0050f, 0, 0), -PI / 2));
     for (float e : {-1.0f, 1.0f}) {
         block(solid, pic + vec3(-0.012f, e * 0.160f - 0.010f, -0.225f), pic + vec3(0.004f, e * 0.160f + 0.010f, 0.225f), M_VARNISH, vec3(0.35f));
         block(solid, pic + vec3(-0.012f, -0.160f, e * 0.220f - 0.010f), pic + vec3(0.004f, 0.160f, e * 0.220f + 0.010f), M_VARNISH, vec3(0.35f));
@@ -469,6 +560,16 @@ void DinerPlace::buildRight() {
     for (int k = 0; k < 4; ++k) rod(solid, {{kX - 0.02f, 1.73f, -0.67f + 0.147f * k}, {kX - 0.08f, 1.72f, -0.67f + 0.147f * k}, {kX - 0.10f, 1.76f, -0.67f + 0.147f * k}}, 0.006f, M_LEAD, vec3(1.5f, 1.12f, 0.5f));
     things.push_back({"calendar", cal, 0.20f, 1.9f, {}, false, true});
     things.push_back({"jukebox", c + vec3(0, 0.95f, 0.30f), 0.42f, 1.9f, {}, false, true});
+    // Empties for the truck, a board of things for sale, a pail for whatever the roof lets in.
+    for (int k = 0; k < 3; ++k) solid.add(crate(static_cast<uint32_t>(k) + 2), place({5.00f + 0.012f * std::sin(k * 4.0f), 0.215f * k, -0.98f}, PI / 2 + 0.05f * std::sin(k * 2.0f)));
+    blocks.push_back({4.82f, -1.25f, kX, -0.72f});
+    solid.add(carton({0.42f, 0.34f, 0.36f}, 7), place({-4.93f, 0, -0.52f}, 0.14f)).add(carton({0.32f, 0.24f, 0.30f}, 9), place({-4.95f, 0.36f, -0.52f}, -0.22f));
+    blocks.push_back({-kX, -0.76f, -4.66f, -0.28f});
+    block(solid, {4.52f, 1.20f, kFront - 0.022f}, {5.06f, 1.62f, kFront}, M_VARNISH, vec3(1.6f, 1.2f, 0.8f), 0, 0.004f);
+    for (int k = 0; k < 6; ++k) solid.add(sheet(5, 5, [k](float u, float v) { return vec3((u - 0.5f) * (0.10f + 0.02f * (k % 3)), (v - 0.5f) * (0.13f - 0.02f * (k % 2)), 0.016f * std::pow(std::abs(v - 0.9f), 3.0f)); }).paint(M_PAPER, (k % 3 == 1 ? vec3(0.60f, 0.54f, 0.30f) : vec3(0.70f, 0.66f, 0.55f)) * (0.75f + 0.05f * k)), place({4.63f + 0.155f * (k % 3), 1.32f + 0.175f * (k / 3), kFront - 0.024f}, PI, kOne, 0, 0.09f * std::sin(k * 2.7f)));
+    solid.add(lathe({{0.105f, 0.0f}, {0.128f, 0.22f}, {0.132f, 0.222f}, {0.128f, 0.214f}, {0.106f, 0.012f}, {0.0f, 0.010f}}, 26).paint(M_STEEL, vec3(0.75f)), place({2.62f, 0, 0.98f}));
+    solid.add(lathe({{0.0f, 0.045f}, {0.108f, 0.045f}}, 26).paint(M_ENAMEL, vec3(0.05f, 0.045f, 0.035f)), place({2.62f, 0, 0.98f}));
+    pillars.push_back({2.62f, 0.98f, 0.14f});
     // A mat, and a stand with one umbrella.
     block(solid, {3.52f, 0.0f, 1.45f}, {4.38f, 0.012f, 2.10f}, M_CLOTH, vec3(0.040f, 0.036f, 0.032f), 0.5f, 0.004f);
     solid.add(lathe({{0.105f, 0.0f}, {0.110f, 0.46f}, {0.104f, 0.46f}, {0.100f, 0.01f}}, 20).paint(M_LEAD, vec3(0.5f)), place({4.92f, 0, 1.92f}));
@@ -549,7 +650,7 @@ void DinerPlace::buildOutside() {
         const vec2 p = behind ? vec2(rng.range(-40, 40), rng.range(-38, -7)) : vec2(rng.range(-60, 60), rng.range(24, 60));
         if (!behind && std::abs(p.x) < 13) continue;
         const float t = (p.y - 17) / 78, foot = behind ? kLot + 0.32f * std::max(0.0f, -4.5f - p.y) - 0.5f : kLot - 46 * std::max(0.0f, t) - 1.0f, tall = rng.range(6, 13);
-        solid.add(conifer(tall, tall * rng.range(0.16f, 0.23f), rng), place({p.x, foot, p.y}, rng.range(0, 6), kOne, rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
+        solid.add(conifer(tall, tall * rng.range(0.16f, 0.23f), rng, behind && p.y > -22), place({p.x, foot, p.y}, rng.range(0, 6), kOne, rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
     }
     for (int k = 0; k < 60; ++k) {  // stones and dead grass at the edges
         const vec2 p(rng.range(-15, 15), rng.f() < 0.5f ? rng.range(17.0f, 17.9f) : rng.range(2.5f, 2.9f));

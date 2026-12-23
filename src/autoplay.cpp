@@ -45,7 +45,8 @@ struct Player {
     void shot(const std::string& name) {
         char number[16];
         std::snprintf(number, sizeof number, "%02d-", ++count);
-        if (!options.shots.empty()) picture(options.shots + "/" + number + name + ".jpg");
+        const bool wanted = options.only.empty() || ("," + options.only + ",").find("," + name + ",") != std::string::npos;
+        if (!options.shots.empty() && wanted) picture(options.shots + "/" + number + name + ".jpg");
     }
     [[noreturn]] void stuck(const std::string& what) {
         char where[96];
@@ -1030,6 +1031,243 @@ void playSchool(Player& p) {
     }
     if (g.story().stage() != Stage::Left) p.stuck("cannot get up the hill");
     p.shot("leaving");
+    for (int k = 0; k < 900 && &g.chapter() == &h; ++k) p.tick();
+    if (&g.chapter() != &g.meetinghouse()) p.stuck("the meetinghouse never came");
+}
+
+void playMeetinghouse(Player& p) {
+    Game& g = p.game;
+    Meetinghouse& m = g.meetinghouse();
+    using Lake = Meetinghouse::Lake;
+    const auto until = [&](const char* what, float seconds, auto&& done) {
+        for (float t = 0; t < seconds; t += kDt) {
+            if (done()) return;
+            p.tick();
+        }
+        p.stuck(what);
+    };
+    const auto stand = [&](const std::string& id, vec2 at) { p.go(at, 0.12f), p.examine(id, true); };
+    const auto toRope = [&] { p.go({0.0f, 4.2f}, 0.2f); };
+    const auto pull = [&](int times, const char* shot = nullptr) {
+        toRope();
+        p.look(p.find("rope").at);
+        p.tick();
+        if (g.aimedAt() != "rope") p.stuck("cannot reach the bell rope");
+        p.press(&Input::use);
+        if (!m.handling()) p.stuck("he would not take hold of the rope");
+        p.wait(1.2f);
+        for (int k = 0; k < times; ++k) {
+            p.press(&Input::use);
+            if (shot && k == 0) p.wait(0.2f), p.shot(shot);
+            p.wait(1.0f);
+        }
+        until("he never let go of the rope", 8, [&] { return !m.handling(); });
+    };
+    p.wait(7);
+    p.shot("hill");
+    p.hush();
+    stand("downhill", {1.6f, 19.6f});
+    p.go({2.2f, 14.5f}, 0.3f);
+    p.examine("steeple", true);
+    p.go({0.6f, 9.6f}, 0.3f);
+    p.shot("porch");
+    p.go({-3.4f, 9.2f}, 0.4f);
+    p.go({-6.2f, 6.6f}, 0.5f);
+    p.go({-5.6f, 1.6f}, 0.5f);
+    p.examine("graves", true);
+    p.go({-6.2f, 6.6f}, 0.5f);
+    p.go({0.0f, 9.4f}, 0.3f);
+    stand("stone", {0.0f, 7.2f});
+    stand("set", {0.55f, 6.9f});
+
+    // In.
+    p.go({0.0f, 5.2f}, 0.2f);
+    p.look({0, 1.0f, -3.0f});
+    p.shot("inside");
+    stand("sit", {-0.1f, 2.9f});
+    p.go({0.0f, 1.2f}, 0.15f);
+    p.examine("figures", true);
+    p.go({0.0f, -2.8f}, 0.15f);
+    stand("pool", {0.9f, -3.05f});
+    p.go({-2.6f, -3.0f}, 0.2f);
+    p.go({-2.9f, -5.3f}, 0.15f);
+    p.examine("keepers", true);
+    stand("ring", {-1.75f, -5.45f});
+    stand("bible", {-0.35f, -5.42f});
+    p.go({-1.75f, -5.45f}, 0.15f);
+    p.go({-2.6f, -3.0f}, 0.2f);
+    const auto down = [&] { p.go({2.9f, -3.0f}, 0.2f), p.go({2.9f, -4.35f}, 0.12f), p.go({0.0f, -4.15f}, 0.12f); };
+    const auto up = [&] { p.go({2.9f, -4.35f}, 0.12f), p.go({2.9f, -3.0f}, 0.2f), p.go({0.0f, -2.8f}, 0.15f); };
+    const auto aisle = [&] { p.go({0.0f, -2.8f}, 0.15f), p.go({0.0f, 3.6f}, 0.2f); };
+    p.go({0.0f, -2.8f}, 0.15f);
+    stand("coil", {0.35f, -1.10f});
+    p.go({0.0f, -2.8f}, 0.15f);
+    p.go({2.9f, -3.0f}, 0.2f);
+    p.go({2.9f, -5.3f}, 0.15f);
+    p.examine("hymns", true);
+
+    // The chest, first the way somebody does it who does not think of the rope.
+    down();
+    p.examine("chest", true);
+    p.examine("bar", true);
+    p.wait(1);
+    p.shot("bar-out");
+    if (!g.story().examined("bar")) p.stuck("the bar is still in");
+    p.examine("hook-chest", true);
+    p.examine("pulp", true);
+    up();
+    aisle();
+    pull(1, "pulled");
+    until("the water never came", 3, [&] { return m.lake() == Lake::Coming; });
+    p.go({0.0f, 2.6f}, 0.15f);
+    p.look({0, 3.5f, -4});
+    p.wait(1.5f);
+    p.shot("coming-1");
+    p.wait(2.5f);
+    p.shot("coming-2");
+    until("the water never closed over him", 10, [&] { return m.lake() == Lake::Here; });
+    p.wait(3);
+    p.shot("here");
+    p.go({0.0f, -2.4f}, 0.15f);
+    p.look({-0.7f, 0.6f, -4.5f});
+    p.shot("rising-1");
+    p.wait(1.2f);
+    p.look({-0.6f, 3.6f, -2.6f});
+    p.shot("rising-2");
+    p.wait(4);
+    p.go({0.0f, 1.0f}, 0.15f);
+    p.look(p.find("loose").at);
+    p.shot("loose");
+    p.hush();
+    p.examine("loose");
+    p.examine("pews", true);
+    p.go({0.0f, -2.8f}, 0.15f);
+    stand("silt", {0.4f, -3.05f});
+    p.go({0.0f, -3.0f}, 0.15f);
+    p.go({2.9f, -3.0f}, 0.2f);
+    p.go({2.9f, -5.3f}, 0.15f);
+    p.examine("hymns", true);
+    p.go({2.9f, -3.0f}, 0.2f);
+    p.go({0.0f, -2.8f}, 0.15f);
+    aisle();
+    p.look({0, 1.6f, -6});
+    p.shot("from-the-door");
+    pull(1);  // it is up already, and it says so
+    p.wait(0.5f);
+    if (m.lake() != Lake::Here || !g.speaking()) p.stuck("one pull did something with the water up");
+    p.hush();
+    pull(2);
+    until("the water never went", 6, [&] { return m.lake() == Lake::Going; });
+    p.look({0, 2.6f, -5});
+    p.wait(1.5f);
+    p.shot("going-1");
+    p.wait(3);
+    p.shot("going-2");
+    until("the water never went", 10, [&] { return m.lake() == Lake::Away; });
+    p.hush();
+
+    // Never three.
+    pull(3);
+    p.shot("looked-round");
+    if (!m.turnedRound()) p.stuck("nobody looked round");
+    p.wait(2);
+    p.go({0.0f, 1.0f}, 0.15f);
+    p.shot("among-them");
+    p.examine("figures", true);
+    p.go({0.0f, -2.6f}, 0.15f);
+    p.look({0.5f, 1.0f, 3});
+    p.shot("among-them-2");
+    p.look(p.find("taken").at);
+    p.go({-0.2f, 1.9f}, 0.15f);
+    p.examine("taken", true);
+    if (m.lake() != Lake::Away) p.stuck("three pulls moved the water");
+    p.go({0.0f, -2.8f}, 0.15f);
+
+    // The other end of the rope.
+    p.go({-2.6f, -3.0f}, 0.2f);
+    p.go({-1.75f, -5.45f}, 0.15f);
+    p.look(p.find("ring").at);
+    p.tick();
+    if (g.aimedAt() != "ring") p.stuck("cannot reach the ring");
+    p.shot("ring-prompt");
+    p.press(&Input::use);
+    if (!g.story().examined("hook-ring")) p.stuck("the rope is not on the ring");
+    p.wait(1);
+    p.shot("moored");
+    p.hush();
+    p.go({-2.6f, -3.0f}, 0.2f);
+    aisle();
+    p.wait(12);
+    pull(1);
+    until("the water never came", 3, [&] { return m.lake() == Lake::Coming; });
+    p.go({0.0f, -2.4f}, 0.15f);
+    p.go({-0.6f, -3.0f}, 0.12f);
+    until("the water never closed over him", 12, [&] { return m.lake() == Lake::Here; });
+    p.look({-0.7f, 0.9f, -4.3f});
+    p.wait(4.5f);
+    p.shot("up-it-comes");
+    p.wait(4);
+    p.hush();
+    p.look(p.find("book").at);
+    p.tick();
+    if (g.aimedAt() != "book") p.stuck("cannot reach the chest");
+    p.shot("chest-prompt");
+    p.press(&Input::use);
+    p.wait(1.4f);
+    p.shot("chest-open");
+    until("he never read it", 20, [&] { return !g.speaking() && g.card() == "keeper"; });
+    p.wait(0.5f);
+    for (const char* page : {"page-1", "page-2", "page-3"}) p.shot(page), p.press(&Input::use), p.wait(0.4f);
+    if (!g.card().empty()) p.stuck("the book has more pages than three");
+    p.wait(2);
+    p.hush();
+    if (g.story().stage() < Stage::Solved) p.stuck("the book did not count");
+    p.press(&Input::book);
+    p.wait(0.6f);
+    p.shot("notebook");
+    p.press(&Input::book);
+
+    // The porch.
+    until("the telephone never rang", 20, [&] { return m.ringing(); });
+    p.go({0.0f, -2.8f}, 0.15f);
+    aisle();
+    p.go({0.0f, 6.9f}, 0.15f);
+    p.go({0.55f, 7.0f}, 0.15f);
+    p.look(p.find("phone").at);
+    p.tick();
+    if (g.aimedAt() != "phone") p.stuck("cannot reach the telephone");
+    p.shot("phone");
+    p.press(&Input::use);
+    until("she never asked", 40, [&] { return g.choosing(); });
+    p.wait(0.3f);
+    p.shot("call");
+    if (p.options.holdBack) p.press(&Input::down);
+    p.press(&Input::use);
+    until("the call did not end", 60, [&] { return g.story().stage() == Stage::Called && !m.held(); });
+    p.hush();
+    p.press(&Input::book);
+    p.wait(3);
+    p.shot("ink");
+    if (g.bookOpen()) p.press(&Input::book);
+
+    // Up the road, to the lamp.
+    p.go({0.0f, 9.0f}, 0.3f);
+    p.go({4.6f, 9.0f}, 0.4f);
+    p.go({6.2f, 4.0f}, 0.5f);
+    p.go({6.0f, -8.0f}, 0.5f);
+    p.go({4.8f, -12.0f}, 0.5f);
+    p.look(p.find("lamp").at);
+    p.shot("lamp");
+    p.examine("lamp");
+    p.go({3.4f, -22.0f}, 0.5f);
+    for (int k = 0; k < 1200 && g.story().stage() != Stage::Left; ++k) {
+        Input in;
+        p.turn(p.find("lamp").at, in);
+        in.move.y = 1;
+        p.tick(in);
+    }
+    if (g.story().stage() != Stage::Left) p.stuck("cannot get to the Hale place");
+    p.shot("leaving");
     for (int k = 0; k < 900 && g.screen() != Game::Screen::Ended; ++k) p.tick();
     if (g.screen() != Game::Screen::Ended) p.stuck("the scene never ended");
     p.wait(5);
@@ -1042,7 +1280,7 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
              const std::function<void(const std::string&)>& picture) {
     Player p{game, audio, options, picture, {}, {}, 0, 0};
     int result = 0, silent = 0;
-    for (const SceneScript* s : {&officeScript(), &dinerScript(), &gatehouseScript(), &wellhouseScript(), &postScript(), &schoolScript()})
+    for (const SceneScript* s : allScripts())
         for (const Line& l : spokenLines(*s))
             if (assetOr("assets/voices/" + voiceName(l) + ".mp3", "").empty() && ++silent <= 20) std::printf("not recorded: %s  %s\n", voiceName(l).c_str(), l.text.c_str());
     if (silent) std::printf("%d lines have no voice\n", silent);
@@ -1059,6 +1297,7 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
         if (!options.scene || options.scene == 4) playWellHouse(p);
         if (!options.scene || options.scene == 5) playPostOffice(p);
         if (!options.scene || options.scene == 6) playSchool(p);
+        if (!options.scene || options.scene == 7) playMeetinghouse(p);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");

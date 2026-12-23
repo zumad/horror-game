@@ -88,7 +88,8 @@ def unwrap(obj, seams):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake(obj, kind, samples=1, margin=24, size=SIZE):
+def bake(obj, kind, samples=1, margin=24):
+    size = SIZE
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -161,7 +162,7 @@ def paint(p, n, ao, masks, m, who):
     h = np.zeros(x.shape, np.float32)
     rough_skin = np.clip(0.55 + 0.6 * blob(p, m.nose, (0.026, 0.026, 0.05)) + 0.35 * fbm(p, 60, 2, 9), 0.2, 1.2)
     cells = cKDTree(who["pores"])
-    d1, _ = cells.query(p.reshape(-1, 3), k=1, workers=-1)
+    d1, _ = cells.query(p.reshape(-1, 3), k=1, workers=2)
     pores = bump(d1.reshape(x.shape), 0.00030)
     h -= 0.000060 * pores * rough_skin * (1 - 0.9 * lips)
     h += 0.000022 * noise(p, 1500, 5) + 0.000030 * noise(p, 800, 6)
@@ -218,8 +219,12 @@ def paint(p, n, ao, masks, m, who):
 
     # ---- color, linear
     base = np.array(who["skin"], np.float32)
-    c = np.ones(p.shape, np.float32) * base
+    # A photograph says how a face is never one color; what this one is like on the whole is ours.
+    shot = masks["photo"]
+    cheeks = (np.abs(np.abs(x) - 0.045) < 0.02) & (np.abs(y - m.nose[1]) < 0.02) & (n[..., 2] > 0.3)
+    c = base * np.clip(shot / np.median(shot[cheeks], axis=0), 0.05, 1.8) ** 1.15
     c *= (1 + 0.10 * fbm(p, 28, 3, 61) + 0.05 * fbm(p, 240, 3, 62))[..., None]
+    h += 0.00022 * np.clip(masks["detail"], -0.25, 0.25) * (1 - masks["scalp"])
     red = np.zeros(x.shape, np.float32)
     red += 0.55 * blob(p, m.nose + np.array([0, -0.002, -0.004]), (0.017, 0.015, 0.02)) * who["ruddy"]
     red += 0.18 * blob(p, m.chin + np.array([0, 0.008, 0]), (0.018, 0.012, 0.03))
@@ -233,7 +238,7 @@ def paint(p, n, ao, masks, m, who):
         shade = blob(p, m.eye[k] + np.array([s * -0.003, -0.0165, 0]), (0.017, 0.0075, 0.03)) * who["tired"]
         c *= 1 - shade[..., None] * np.array([0.20, 0.26, 0.20])
         c *= 1 - who["shadow"] * step(0.002, 0.006, y - m.eye[k][1])[..., None] * blob(p, m.eye[k] + np.array([0, 0.0095, 0]), (0.018, 0.0085, 0.03))[..., None] * np.array([0.42, 0.24, 0.16])
-    red *= 1 + 0.5 * fbm(p, 75, 3, 63)
+    red *= 0.55 * (1 + 0.5 * fbm(p, 75, 3, 63))
     veins = bump(noise(p + 0.004 * noise(p, 140, 64)[..., None], 330, 65), 0.05) * step(0.15, 0.6, red)
     red += 0.30 * who["ruddy"] * age * veins
     red = np.clip(red, 0, 1.4)[..., None]
@@ -260,7 +265,7 @@ def paint(p, n, ao, masks, m, who):
     # The scalp under the hair.
     scalp = masks["scalp"][..., None]
     c = c * (1 - scalp * who["scalp"]) + scalp * who["scalp"] * np.array(who["root"], np.float32)
-    brow = (0.62 * masks["brow"] * (0.8 + 0.35 * noise(p, 520, 88)))[..., None]
+    brow = (who.get("brows", 0.62) * masks["brow"] * (0.8 + 0.35 * noise(p, 520, 88)))[..., None]
     c = c * (1 - brow) + brow * np.array(who["brow"], np.float32)
     # Lips.
     lip = np.array(who["lip"], np.float32) * (1 + 0.16 * fbm(p, (700, 120, 200), 2, 91) - 0.25 * bump(y - down + 0.0005, 0.0022))[..., None]

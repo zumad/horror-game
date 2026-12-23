@@ -14,8 +14,12 @@ enum Material : int {
     M_SKIN, M_HAIR, M_CLOTH, M_CHROME, M_CHECK,
     M_COUNT,
     M_GLOW = M_COUNT,  // gives light; tint.a over 0.5 follows the place's great light
-    M_FACE, M_STRAND, M_EYE  // on figures only (tools/people): painted skin, strips of hair, and eyes
+    M_FACE, M_STRAND, M_EYE,  // on figures only (tools/people): painted skin, strips of hair, and eyes
+    M_TILE, M_VINYL, M_LAMINATE, M_STEEL,  // four more layers
+    M_END
 };
+constexpr int kLayers = M_COUNT + M_END - M_TILE;
+constexpr int layerOf(int material) { return material < M_TILE ? material : material - M_TILE + M_COUNT; }
 
 struct Vertex {
     glm::vec3 p;

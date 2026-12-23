@@ -817,6 +817,52 @@ Buffer deepBell() {
         return dull.low;
     }), 0.62f);
 }
+// A bronze bell, right overhead. The tongue first, then the metal, and at the end only the hum of it.
+Buffer church() {
+    Noise n(154);
+    Filter tongue, shell;
+    const float partial[10] = {0.5f, 1.0f, 1.19f, 1.5f, 2.0f, 2.51f, 2.66f, 3.01f, 4.17f, 5.43f}, amount[10] = {0.62f, 0.50f, 0.62f, 0.20f, 0.75f, 0.24f, 0.22f, 0.30f, 0.20f, 0.13f},
+                decay[10] = {0.28f, 0.52f, 0.60f, 1.1f, 0.95f, 1.9f, 2.2f, 2.6f, 4.2f, 6.5f};
+    return level(make(12, [&](float t) {
+        float x = 0;
+        for (int p = 0; p < 10; ++p) {  // no bell is quite round, so every note in it is two
+            const float f = 2 * kPi * 372.0f * partial[p] * t, apart = 0.0011f + 0.0006f * static_cast<float>(p % 3);
+            x += amount[p] * (0.62f * std::sin(f * (1 - apart)) + 0.38f * std::sin(f * (1 + apart) + 0.7f)) * std::exp(-t * decay[p]);
+        }
+        const float hit = n.next() * std::exp(-t * 85);
+        tongue.run(hit, 1850, 1.6f);
+        shell.run(hit, 520, 2.5f);
+        return (x * std::min(1.0f, t * 700) + 1.3f * tongue.band + 0.9f * shell.band) * std::min(1.0f, (12 - t) / 3.0f);
+    }), 0.72f);
+}
+// Wood or hemp with weight on it, letting go a little at a time.
+Buffer strain(uint32_t seed, float length, float from, float to, float body, float fuzz) {
+    Noise n(seed);
+    Filter a, b, c;
+    float ph = 0, held = 0;
+    return level(make(length, [&, length, from, to, body, fuzz](float t) {
+        const float u = t / length, e = std::pow(std::sin(kPi * std::min(1.0f, u * 1.02f)), 0.8f) * (0.55f + 0.45f * std::sin(u * 13 + static_cast<float>(seed)));
+        ph += (from + (to - from) * u) * (1 + 0.25f * std::sin(u * 21 + 2)) / kRateF;
+        if (ph >= 1) ph -= 1, held = 0.5f + 0.5f * std::abs(n.next());
+        const float slip = held * std::exp(-ph * 26) + fuzz * 0.25f * n.next();
+        a.run(slip, body, 7);
+        b.run(slip, body * 1.9f, 9);
+        c.run(slip, body * 3.3f, 8);
+        return std::max(0.0f, e) * (a.band + 0.7f * b.band + 0.35f * c.band);
+    }), 0.34f);
+}
+Buffer knock(uint32_t seed) {  // an empty box against a beam, and once more as it settles
+    Noise n(seed);
+    Filter box, beam, edge;
+    const float again = n.range(0.26f, 0.36f);
+    return level(soften(make(0.9f, [&, again](float t) {
+        const float x = n.next() * (std::exp(-t * 55) + (t > again ? 0.35f * std::exp(-(t - again) * 60) : 0.0f));
+        box.run(x, 148, 6);
+        beam.run(x, 265, 5);
+        edge.run(x, 820, 2);
+        return 1.2f * box.band + 0.8f * beam.band + 0.18f * edge.band;
+    }), 2200), 0.6f);
+}
 Buffer gasp() {  // in, all of it, and then a very careful nothing
     Noise n(153);
     Filter throat, air, chest;
@@ -1136,6 +1182,10 @@ void Audio::start(bool device) {
     m.bank(Sound::Lid) = {lid()};
     m.bank(Sound::DeepBell) = {deepBell()};
     m.bank(Sound::Gasp) = {gasp()};
+    m.bank(Sound::Church) = {church()};
+    m.bank(Sound::Rope) = {strain(155, 0.9f, 60, 34, 620, 0.8f), strain(156, 1.1f, 44, 66, 560, 0.8f)};
+    m.bank(Sound::Knock) = {knock(157), knock(158)};
+    m.bank(Sound::Creak) = {strain(159, 1.3f, 26, 48, 310, 0.15f), strain(160, 0.9f, 58, 31, 370, 0.15f), strain(166, 1.7f, 20, 38, 260, 0.15f)};
     if (!device) return;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32;

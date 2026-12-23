@@ -111,7 +111,7 @@ void Target::use() const {
 void Target::free() {
     if (!fbo) return;
     glDeleteFramebuffers(1, &fbo);
-    glDeleteTextures(2, color);
+    glDeleteTextures(3, color);
     if (depth) glDeleteTextures(1, &depth);
     *this = {};
 }

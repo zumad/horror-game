@@ -252,7 +252,7 @@ void School::update(Game& g, float dt) {
         if (!floodSeen_ && since_ > 4 && !ruin_.inside({at.x, 0, at.y}) && at.y > P::kFront + 0.8f && !g.speaking()) floodSeen_ = true, g.aside("flooded");
         if (at.y < P::kNorth + 3.0f && g.story().leave()) g.say(script().leaving);
         if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) {
-            g.end();
+            g.begin(g.meetinghouse());
             return;
         }
     } else if (lake_ == Lake::Away && at.y < -9.0f && notYetIn_ <= 0) {
@@ -447,6 +447,7 @@ void School::light(Game& g, View& v, float dt) {
     v.key = p.high() ? vec3(0.21f, 0.82f, 0.58f) : vec3(0.28f, 0.34f, 0.43f);
     // Nothing down here is as dark as the valley was, or as bright as his flashlight makes it.
     if (p.high()) v.exposure = glm::mix(v.exposure, 1.9f, 0.45f);
+    v.steady = vec3(p.high() ? 2.3f + 0.10f * std::sin(t * 0.9f) + 0.06f * std::sin(t * 2.3f + 1) : 1.0f);
 
     // The flashlight lands on Howard before it lands on the wall.
     const vec3 head(p.seat * vec4(p.eyes - vec3(0, 0.05f, 0.06f), 1)), to = head - v.torchPos;
@@ -553,7 +554,7 @@ void School::card(Ui& ui, const std::string& name, float t) {
     };
     if (name == "watch") {
         const float w = 1240, h = w * 900 / 1470, x = cx - w / 2, y = 60 + lift;
-        ui.print("assets/people/watch.jpg", x, y, w, h, {1, 1, 1, t}, false);
+        ui.print("assets/people/watch.jpg", x, y, w, h, {1, 1, 1, t}, Print::Thing);
     } else if (name == "daybook") {
         const float w = 940, h = 790, x = cx - w / 2, y = 80 + lift;
         ui.panel(Panel::Flat, x - 14, y - 10, w + 28, h + 22, {0.10f, 0.035f, 0.03f, t});

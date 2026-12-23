@@ -1,6 +1,7 @@
 // Mirrors in standing water, then the fog in front of everything.
 #include "common.glsl"
 #include "frame.glsl"
+#include "laid.glsl"
 in vec2 vUv;
 uniform sampler2D uScene, uFog, uDepth, uAlbedo, uNormal;
 uniform float uLevel;  // the risen water, or far below when there is none
@@ -65,6 +66,9 @@ vec3 mirror(vec3 p, vec3 r, vec3 miss) {
 vec3 night(vec3 r) { return (nightFog(r) * 1.4 + nightSky(r)) * smoothstep(-0.05, 0.10, r.y); }
 // The room as a thing of chrome would see it: a box with a row of round lamps.
 vec3 room(vec3 p, vec3 r) {
+    if (uRoomLit == 1) {
+        return airSeen(p, r) + lampsSeen(p, r);
+    }
     vec3 t = (sign(r) * uHouseHalf - (p - uHouseAt)) / (r + vec3(1e-5) * step(abs(r), vec3(1e-5)));
     vec3 q = p + r * min(t.x, min(t.y, t.z));
     vec3 c = t.y < min(t.x, t.z) ? (r.y > 0.0 ? uRoomTop : uRoomFloor) : uRoomSide * mix(0.25, 1.0, smoothstep(0.0, 1.2, q.y));
@@ -96,13 +100,13 @@ void main() {
     vec3 p = worldAt(vUv, min(d, 0.99999)), ray = normalize(p - uEye);
     vec3 n = vec3(0.0);
     float smoothness = 0.0;
-    if (d < 1.0 && uRoomTop.r > 0.0 && (inHouse(p) > 0.5 || texture(uNormal, vUv).a > 0.5)) {
+    if (d < 1.0 && (uRoomTop.r > 0.0 || uRoomLit == 1) && (inHouse(p) > 0.5 || texture(uNormal, vUv).a > 0.5)) {
         vec4 g = texture(uNormal, vUv), a = texture(uAlbedo, vUv);
         if (g.a > -0.1) {
             float clear = 1.0 - smoothstep(0.12, 0.50, a.a), face = max(dot(g.xyz, -ray), 0.0);
             vec3 f0 = mix(vec3(0.04), a.rgb * a.rgb, max(g.a, 0.0)), fres = f0 + (1.0 - f0) * pow(1.0 - face, 5.0) * (1.0 - a.a);
             vec3 r = reflect(ray, g.xyz);
-            if (clear > 0.01) col += fres * clear * mirror(p + g.xyz * 0.015, r, inHouse(p) > 0.5 ? room(p, r) : night(r));
+            if (clear > 0.01) col += fres * clear * mirror(p + g.xyz * 0.015, r, inHouse(p) > 0.5 && (uRoom != 1 || p.z > uWindowZ) ? room(p, r) : night(r));
         }
     } else if (d < 1.0 && uRoom != 2 && inHouse(p) < 0.5) {
         vec4 g = texture(uNormal, vUv);

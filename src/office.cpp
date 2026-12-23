@@ -172,14 +172,15 @@ void Office::update(Game& g, float dt) {
 void Office::light(Game& g, View& v, float dt) {
     v.torchPos = place_.bulb;
     v.torchDir = place_.bulbAim;
-    v.torchHit = place_.cast(place_.bulb, place_.bulbAim);
+    v.torchHit = {1, place_.bulb, {0, 1, 0}, vec3(0)};  // what it throws back is in the room already
     v.torchWide = 2;
-    v.torchTint = {1, 0.72f, 0.42f};
-    v.torch = lamp_ < 0.01f ? 0.0f : 0.16f * lamp_;
-    v.key = vec3(1.0f, 0.075f, 0.045f) * (1.6f * sign_);
+    v.torchTint = place_.lampLight / 9.5f;
+    v.torch = lamp_ < 0.01f ? 0.0f : lamp_;
+    v.steady = vec3(0.35f + 2.25f * lamp_);  // a room gives back more than the light alone, to an eye that has sat in it since six
+    v.key = vec3(1.0f, 0.185f, 0.085f) * (0.55f * sign_);
     // The eye opens in the corners, where neither the sign nor the lamp reaches.
     const float aside = 1 - ss(0.45f, 0.85f, std::abs(v.forward.z) / std::max(0.05f, glm::length(vec2(v.forward.x, v.forward.z))));
-    const float want = g.looking() ? 2.4f : 2.6f + 1.3f * aside * ss(-0.65f, -0.35f, v.forward.y);
+    const float want = g.looking() ? 2.3f : 3.0f + 0.7f * aside * ss(-0.65f, -0.35f, v.forward.y);
     v.exposure = eye_ = ease(eye_, want, 1.6f, dt);
     v.water = -9;
     v.figure = {place_.hatAt.x, place_.hatAt.z, 2.6f};
@@ -207,7 +208,7 @@ void Office::card(Ui& ui, const std::string& name, float t) {
         ui.smeared(Face::Hand, 50, x + 420, ly + 150, "Lorraine", blue);
     } else if (name == "photo") {
         const float w = 470, h = 640, x = cx - w / 2;
-        ui.panel(Panel::Photo, x, 160 + lift, w, h, {1, 1, 1, t});
+        ui.print("assets/people/girl.jpg", x, 160 + lift, w, h, {1, 1, 1, t}, Print::Wallet);
     } else if (name == "drawing") {
         const float w = 940, h = 690, x = cx - w / 2;
         ui.panel(Panel::Crayon, x, 140 + lift, w, h, {1, 1, 1, t});

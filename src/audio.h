@@ -14,6 +14,7 @@ enum class Sound {
     Engine, Tick, CarDoor, Door, IronDoor, Keys, KeyTurn, KeyStuck,  // the gatehouse
     Drag, Dial,  // the post office
     Chalk, Lid, DeepBell, Gasp,  // the schoolroom
+    Church, Rope, Knock, Creak,  // the meetinghouse
     Count,
 };
 

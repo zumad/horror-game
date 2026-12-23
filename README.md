@@ -4,11 +4,12 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-Six scenes can be played so far, about forty minutes together. In the office the telephone rings and
+Seven scenes can be played so far, about fifty minutes together. In the office the telephone rings and
 Walt Dunning takes the case. At the diner in New Harken three people tell him nobody is missing. At the
 gatehouse on the dam he goes through the missing man's desk. In the well house he finds out what kind of
 case it is. On Main Street, or what the water left of it, he is not the only one standing around. In the
-schoolroom somebody is waiting for him, and the water comes back.
+schoolroom somebody is waiting for him, and the water comes back. In the meetinghouse there is a bell that
+brings it and sends it away again, and a chest that only opens when it is there.
 
 ![The office](docs/office.jpg)
 
@@ -25,6 +26,10 @@ schoolroom somebody is waiting for him, and the water comes back.
 ![The schoolroom](docs/school.jpg)
 
 ![The schoolroom, with the lake in it](docs/lesson.jpg)
+
+![The meetinghouse](docs/meetinghouse.jpg)
+
+![The meetinghouse, with the lake in it](docs/meeting.jpg)
 
 ## Play
 
@@ -62,7 +67,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 ```
 
 `--scene 2` plays only the second scene, `--hold-back` gives the other answers on the telephone,
-`--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
+`--only inside,porch` takes only the pictures with those names, `--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
 ## How it is put together
 
@@ -72,26 +77,44 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/*_script.cpp` | every word of each scene |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
 | `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*` | the places, modelled in code. The school is there twice: as a ruin, and as it was |
-| `src/furniture.*` | what more than one place has: chairs, telephones, trees |
+| `src/furniture.*`, `src/clutter.*` | what more than one place has: chairs, telephones, trees; ashtrays, crates, peeling paint, rags |
+| `src/lightfield.*`, `assets/light/` | the light in the rooms, worked out beforehand (see below) |
 | `src/valley.*` | the valley every outdoor scene stands in: hills, woods, the lake bed, the dam, the town on the ridge |
 | `src/scenery.cpp`, `src/ruins.*` | what is left of the town, near and far |
 | `tools/people/`, `assets/people/` | everybody in it, made in Blender by scripts ([how](tools/people/README.md)), and what comes out |
 | `src/figure.*`, `src/told.*` | those people in the game: they stand, breathe, blink, look and talk |
 | `src/geometry.*` | the tools they are modelled with |
 | `src/chapter.h` | what a scene is: a place, its words, and what happens there |
-| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*` | what happens in each scene |
+| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*`, `src/meetinghouse.*` | what happens in each scene |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the light and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
 `src/office.*` is the shorter one to start from.
 
-The people start from MakeHuman's base body, which is in the public domain (CC0).
+## Light in the rooms
+
+The office, the diner, the gatehouse, and the schoolroom and meetinghouse when the lake is in them, are lit by their lamps, and by everything their
+lamps shine on. That takes minutes to work out, so it is done once and kept in `assets/light/`, a value for every
+point of the room. Dirt is laid on at the same time, where it gathers: a place says where in `lay()`.
+After changing the shape or color of anything in one of them, work it out again:
+
+```
+cd path/to/repository
+WATER_ASSETS=. build/WhatTheWaterWasTold --light assets/light                # all of them, 512 rays from each point
+WATER_ASSETS=. build/WhatTheWaterWasTold --light assets/light --room diner --rays 40   # one of them, for a quick look
+```
+
+If the file does not fit the room, the game says so when it starts and works out a rough one itself.
+
+## Where things come from
+
+The people start from MakeHuman's base body and its photographs of skin, which are in the public domain (CC0).
 The footsteps are cut from recordings by Erdie and AGFX (CC BY 3.0), worthahep88 and Ryding (CC0), changed as
 [the credits](assets/sounds/CREDITS.txt) say.
 Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.

@@ -8,6 +8,7 @@ struct OfficePlace : Place {
     static constexpr float kDesk = 0.777f;                      // height of the desk top
 
     glm::vec3 phone{0}, hatAt{0}, bulb{0}, bulbAim{0, -1, 0};
+    glm::vec3 lampLight{0};                                     // what the desk lamp lays on a thing a meter off
     glm::mat4 cradle{1};  // where the receiver lies: prop 0, with its cord
 
     void build();
@@ -18,5 +19,6 @@ private:
     void buildRoom();
     void buildStreet();
     void buildFurniture();
+    void buildClutter();
     void buildDesk();
 };

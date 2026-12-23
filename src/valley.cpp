@@ -69,6 +69,12 @@ Mesh farGround(const Valley& v, vec4 near) {
         const vec2 p = v.lo + vec2(b, a) * size;
         return vec3(p.x, v.height(p) - (within(near, p.x, p.y, -2) ? 0.6f : 0.0f), p.y);
     });
+    std::vector<uint32_t> kept;  // nothing of it in the middle, where there are pools and cellars
+    for (size_t k = 0; k < m.i.size(); k += 3) {
+        const auto inner = [&](size_t c) { return within(near, m.v[m.i[k + c]].p.x, m.v[m.i[k + c]].p.z, -3); };
+        if (!inner(0) || !inner(1) || !inner(2)) kept.insert(kept.end(), {m.i[k], m.i[k + 1], m.i[k + 2]});
+    }
+    m.i = kept;
     m.paint(M_MUD);
     tintGround(m, v.shore);
     return m;

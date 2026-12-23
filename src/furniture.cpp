@@ -2,8 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <stb_image.h>
+
+#include "assets.h"
 
 using glm::mat4;
 using glm::vec2;
@@ -24,12 +28,37 @@ void block(Mesh& m, vec3 lo, vec3 hi, Material mat, vec3 tint, float wet, float 
 void rod(Mesh& m, std::vector<vec3> way, float r, Material mat, vec3 tint, float wet, int sides) {
     m.add(tube(way, {r}, sides).paint(mat, tint, wet));
 }
+Mesh picture(const std::string& name, float w, float h, int across) {
+    const std::string file = asset(name);
+    int wide = 0, high = 0, n = 0;
+    unsigned char* data = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(file.data()), static_cast<int>(file.size()), &wide, &high, &n, 1);
+    if (!data) throw std::runtime_error("cannot read " + name);
+    const int down = static_cast<int>(static_cast<float>(across) * h / w);
+    Mesh m = sheet(down, across, [=](float u, float v) { return vec3((v - 0.5f) * w, (u - 0.5f) * h, 0); });
+    m.paint(M_PAPER);
+    for (Vertex& v : m.v) {  // the average of a few dots of it, on old paper
+        const int x = static_cast<int>((v.p.x / w + 0.5f) * static_cast<float>(wide)), y = static_cast<int>((0.5f - v.p.y / h) * static_cast<float>(high)), r = std::max(1, wide / across / 2);
+        float sum = 0, count = 0;
+        for (int b = std::max(0, y - r); b <= std::min(high - 1, y + r); ++b)
+            for (int a = std::max(0, x - r); a <= std::min(wide - 1, x + r); ++a) sum += static_cast<float>(data[b * wide + a]) / 255, count += 1;
+        const float t = std::pow(sum / std::max(count, 1.0f), 2.2f);
+        v.tint = vec4(vec3(0.020f, 0.016f, 0.012f) + vec3(0.78f, 0.70f, 0.55f) * t, 0);
+    }
+    stbi_image_free(data);
+    return m;
+}
 Mesh ball(float r, int sides) {
     std::vector<vec2> p;
     for (int k = 0; k <= 8; ++k) p.push_back({r * std::sin(k * PI / 8), r * std::cos(k * PI / 8)});
     return lathe(p, sides);
 }
 Mesh sheetOfPaper(float w, float d, vec3 tint) { return box({w, 0.0012f, d}).paint(M_PAPER, tint); }
+
+Mesh cushion(vec3 size, float round, float puff) {
+    return sculpt([=](vec3 p) {
+        return sdRoundBox(p, size * 0.5f, round) - puff * std::max(0.0f, 1 - 4 * p.x * p.x / (size.x * size.x)) * std::max(0.0f, 1 - 4 * p.y * p.y / (size.y * size.y));
+    }, -size * 0.5f - vec3(0.02f + puff), size * 0.5f + vec3(0.02f + puff), 0.012f);
+}
 
 Mesh chair(bool swivel) {
     Mesh m;
@@ -105,11 +134,32 @@ Mesh coat() {
     }).smooth().paint(M_CANVAS, vec3(0.75f, 0.66f, 0.50f));
 }
 
-Mesh conifer(float tall, float wide, Rng& rng) {
+Mesh conifer(float tall, float wide, Rng& rng, bool near) {
+    Rng own(rng.next());
+    for (int k = 0; k < 4; ++k) rng.next();
     Mesh tree;
-    for (int s = 0; s < 5; ++s) {
-        const float a = s / 5.0f, base = tall * (0.10f + 0.80f * a), r = wide * (1.05f - a);
-        tree.add(lathe({{0.0f, tall * 0.30f * (1.1f - 0.6f * a)}, {r * 0.45f, tall * 0.07f}, {r, -tall * 0.03f}, {0.0f, tall * 0.02f}}, 7), place({0, base, 0}, rng.range(0, 6)));
+    tree.add(tube({{0, 0, 0}, {own.range(-0.01f, 0.01f) * tall, tall * 0.6f, own.range(-0.01f, 0.01f) * tall}, {0, tall * 0.99f, 0}}, {tall * 0.013f, tall * 0.008f, tall * 0.001f}, near ? 7 : 4, false));
+    // Boughs all the way up it, sagging, no two the same length. A few have died back.
+    const int whorls = near ? 26 : 15, each = near ? 8 : 6;
+    const auto frond = [&](vec3 root, vec3 out, vec3 side, float len, float w, float sag) {
+        const uint32_t k = static_cast<uint32_t>(tree.v.size());
+        const vec3 mid = root + out * len * 0.55f + vec3(0, 0.02f * len, 0), tip = root + out * len + vec3(0, -sag * len, 0), up = glm::normalize(vec3(0, 1, 0) + out * 0.5f);
+        for (vec3 p : {root, mid - side * w - vec3(0, sag * len * 0.6f, 0), tip, mid + side * w - vec3(0, sag * len * 0.6f, 0)}) tree.v.push_back({p, up});
+        for (uint32_t q : {0u, 1u, 2u, 0u, 2u, 3u}) tree.i.push_back(k + q);
+    };
+    for (int s = 0; s < whorls; ++s) {
+        const float a = (static_cast<float>(s) + own.f() * 0.6f) / static_cast<float>(whorls), y = tall * (0.10f + 0.88f * a), r = wide * 1.12f * std::pow(1.02f - a, 0.85f) * own.range(0.72f, 1.10f), turn = own.range(0, 6.28f);
+        for (int b = 0; b < each; ++b) {
+            const float way = turn + 6.283f * (static_cast<float>(b) + own.range(-0.3f, 0.3f)) / static_cast<float>(each), len = r * own.range(0.45f, 1.15f), sag = own.range(0.15f, 0.55f);
+            if (own.f() < 0.08f) continue;
+            const vec3 out(std::cos(way), 0, std::sin(way)), side(-out.z, 0, out.x), root(0, y + 0.04f * tall * (1 - a), 0);
+            if (!near) frond(root, out, side, len, len * 0.42f, sag);
+            else {
+                frond(root, out, side, len, len * 0.20f, sag);
+                for (float e : {-1.0f, 1.0f})
+                    for (float at : {0.25f, 0.5f}) frond(root + out * len * at - vec3(0, sag * len * at * 0.8f, 0), glm::normalize(out + side * e * 0.9f), glm::normalize(side - out * e * 0.9f), len * (0.72f - 0.55f * at), len * 0.09f, sag);
+            }
+        }
     }
     return tree.paint(M_WEED, vec3(0.30f, 0.42f, 0.30f), 0.2f);
 }

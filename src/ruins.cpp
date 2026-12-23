@@ -187,7 +187,12 @@ Mesh frameWall(float length, float high, float peak, const std::vector<Opening>&
                     if (r.y - r.x < 0.02f) continue;
                     const float g = rng.range(0.82f, 1.08f);
                     const vec3 color = r.x < 1.0f ? vec3(0.36f, 0.44f, 0.36f) : vec3(0.98f, 0.94f, 0.80f);
-                    m.add(box({0.112f, r.y - r.x, 0.014f}).paint(f.fresh ? M_PAPER : M_WOOD, glm::mix(color, kGrayWood * 0.7f, f.fresh ? 0.0f : 0.35f + 0.35f * noise3(vec3(c * 3, r.x * 4, s))) * g, 0.45f).grain(Mesh::Up), place({c, (r.x + r.y) / 2, 0.004f}));
+                    if (f.fresh) {  // tight, and the joint is a shade in the paint: a real groove is thinner than a pixel and glitters
+                        m.add(box({0.118f, r.y - r.x, 0.014f}).paint(M_PAPER, color * g, 0.45f).grain(Mesh::Up), place({c, (r.x + r.y) / 2, 0.004f}));
+                        m.add(box({0.004f, r.y - r.x, 0.0156f}).paint(M_PAPER, color * 0.55f, 0.6f).grain(Mesh::Up), place({c + 0.059f, (r.x + r.y) / 2, 0.004f}));
+                        continue;
+                    }
+                    m.add(box({0.112f, r.y - r.x, 0.014f}).paint(M_WOOD, glm::mix(color, kGrayWood * 0.7f, 0.35f + 0.35f * noise3(vec3(c * 3, r.x * 4, s))) * g, 0.45f).grain(Mesh::Up), place({c, (r.x + r.y) / 2, 0.004f}));
                 }
             };
             for (const Opening& o : open)

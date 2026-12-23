@@ -31,7 +31,7 @@ WIDE, HIGH = 1470, 900
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/fonts")
 STEEL = np.array([0.50, 0.50, 0.49])
 
-SKIN = dict(age=0.10, skin=(0.62, 0.42, 0.34), ruddy=0.25, blush=0.35, freckles=0.5, spots=0.0, tired=0.35, shadow=0.25, forehead=0.15, frown=0.12, crow=0.35, under=0.25,
+SKIN = dict(photo={"young_caucasian_female": 0.6, "middleage_caucasian_female": 0.4}, age=0.10, skin=(0.62, 0.42, 0.34), ruddy=0.25, blush=0.35, freckles=0.5, spots=0.0, tired=0.35, shadow=0.25, forehead=0.15, frown=0.12, crow=0.35, under=0.25,
             laugh=0.35, pucker=0.1, neck=0.2, beard=0, stubble_tint=(0.1, 0.1, 0.1), scalp=0.75, root=(0.12, 0.075, 0.045), lip=(0.38, 0.095, 0.085), lipstick=True, oily=0.8, brow=(0.070, 0.042, 0.026))
 
 
