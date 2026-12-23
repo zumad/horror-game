@@ -58,7 +58,7 @@ Mesh house(const House& h, uint32_t seed) {
                 const vec3 mid = foot + vec3(0, (a + b) / 2, 0);
                 if (gone(mid, s, h.wallsLost)) return;
                 const float g = rng.range(0.75f, 1.15f), slip = rng.f() < 0.07f ? rng.range(-0.5f, 0.0f) : 0.0f;
-                slab(m, foot + vec3(0, y0 + a + slip, 0) + out * 0.03f, along * (length / n * 0.94f) + vec3(0, rng.range(-0.02f, 0.02f), 0), vec3(0, b - a, 0), 0.035f, M_WOOD, kGrayWood * g);
+                slab(m, foot + vec3(0, y0 + a + slip, 0) + out * 0.03f, along * (length / n * 0.94f) + vec3(0, rng.range(-0.02f, 0.02f), 0), vec3(0, b - a, 0), 0.035f, M_WOOD, h.paint * g);
             };
             if (open) {
                 board(0, h.wall * 0.30f);
@@ -204,6 +204,9 @@ Mesh frameWall(float length, float high, float peak, const std::vector<Opening>&
         if (door) continue;
         block(m, {o.x0 - 0.09f, o.y0 - 0.07f, -0.04f}, {o.x1 + 0.09f, o.y0, 0.23f}, M_WOOD, trim, 0.5f, 0.004f);
         const float cy = (o.y0 + o.y1) / 2, w = (o.x1 - o.x0) / 2;
+        if (o.y1 - o.y0 > 2.2f)  // a tall one: twelve panes over twelve
+            for (int k = 1; k < 8; ++k)
+                if (const float y = glm::mix(o.y0, o.y1, k / 8.0f); k != 4 && (f.fresh || rng.f() < 0.65f)) block(m, {o.x0, y - 0.011f, 0.075f}, {o.x1, y + 0.011f, 0.105f}, M_WOOD, trim, 0.5f);
         block(m, {o.x0 + 0.04f, cy - 0.03f, 0.07f}, {o.x1 - 0.04f, cy + 0.03f, 0.115f}, M_WOOD, trim, 0.5f);
         for (int k = 1; k < 3; ++k)
             for (int h = 0; h < 2; ++h) {
@@ -226,13 +229,17 @@ Mesh frameWall(float length, float high, float peak, const std::vector<Opening>&
 }
 
 // One slope of a roof: the eave from a to b, and what to add to reach the ridge.
-void slope(Mesh& m, vec3 a, vec3 b, vec3 rise, float lost, uint32_t seed) {
+void slope(Mesh& m, vec3 a, vec3 b, vec3 rise, float lost, uint32_t seed, vec4 shaft = vec4(0)) {
     Rng rng(seed);
     const float s = static_cast<float>(seed) * 0.43f, length = glm::length(b - a);
     const int rafters = std::max(3, static_cast<int>(length / 0.62f));
     for (int k = 0; k <= rafters; ++k) {
         const vec3 p = glm::mix(a, b, static_cast<float>(k) / rafters);
-        if (lost > 0.6f && k > 0 && k < rafters && rng.f() < 0.16f) {  // broken off part way
+        if (shaft.z > shaft.x && p.z > shaft.y && p.z < shaft.w) {  // stops where the tower goes through
+            beam(m, p - rise * 0.06f, p + rise * (((rise.x > 0 ? shaft.x : shaft.z) - p.x) / rise.x), 0.055f, M_WOOD, kDarkWood);
+            continue;
+        }
+        if (lost > 0.6f && k > 0 && k < rafters && rng.f() < (lost > 0.99f ? 0.55f : 0.16f)) {  // broken off part way
             beam(m, p - rise * 0.06f, p + rise * rng.range(0.25f, 0.6f), 0.055f, M_WOOD, kDarkWood);
             continue;
         }
@@ -246,7 +253,8 @@ void slope(Mesh& m, vec3 a, vec3 b, vec3 rise, float lost, uint32_t seed) {
             const float len = rng.range(0.55f, 1.1f), x0 = std::max(x, -0.18f), x1 = std::min(x + len, length + 0.18f);
             x += len;
             const vec3 at = a - rise * 0.06f + rise * ((r + 0.5f) / rows) + along * ((x0 + x1) / 2) + out * 0.085f;
-            if (x1 - x0 < 0.05f || gone({x0 * 1.1f, r * 0.5f, s}, s, lost)) continue;
+            if (x1 - x0 < 0.05f || lost > 0.99f || gone({x0 * 1.1f, r * 0.5f, s}, s, lost)) continue;
+            if (at.x > shaft.x && at.x < shaft.z && at.z > shaft.y && at.z < shaft.w) continue;
             mat4 t(1);
             const vec3 steep = rise / up;
             t[0] = vec4(along, 0), t[1] = vec4(glm::normalize(steep + out * 0.07f), 0), t[2] = vec4(out, 0), t[3] = vec4(at, 1);
@@ -266,9 +274,9 @@ Mesh framed(const Framed& f, uint32_t seed) {
     const float e = 0.42f, y = f.high;  // eaves
     if (f.gableFront) {
         const vec3 rise(f.w / 2 + e, f.peak + f.peak * e / (f.w / 2), 0), drop(-e, -f.peak * e / (f.w / 2), 0);
-        slope(m, vec3(0, y, 0.25f) + drop, vec3(0, y, -f.d - 0.25f) + drop, rise, f.roofLost[0], seed + 11);
-        slope(m, vec3(f.w, y, 0.25f) + drop * vec3(-1, 1, 1), vec3(f.w, y, -f.d - 0.25f) + drop * vec3(-1, 1, 1), rise * vec3(-1, 1, 1), f.roofLost[1], seed + 12);
-        beam(m, {f.w / 2, y + f.peak - 0.02f, 0.3f}, {f.w / 2, y + f.peak - 0.02f, -f.d - 0.3f}, 0.07f, M_WOOD, kDarkWood);
+        slope(m, vec3(0, y, 0.25f) + drop, vec3(0, y, -f.d - 0.25f) + drop, rise, f.roofLost[0], seed + 11, f.shaft);
+        slope(m, vec3(f.w, y, 0.25f) + drop * vec3(-1, 1, 1), vec3(f.w, y, -f.d - 0.25f) + drop * vec3(-1, 1, 1), rise * vec3(-1, 1, 1), f.roofLost[1], seed + 12, f.shaft);
+        beam(m, {f.w / 2, y + f.peak - 0.02f, f.shaft.z > f.shaft.x ? f.shaft.y : 0.3f}, {f.w / 2, y + f.peak - 0.02f, -f.d - 0.3f}, 0.07f, M_WOOD, kDarkWood);
     } else {
         const vec3 rise(0, f.peak + f.peak * e / (f.d / 2), -f.d / 2 - e), drop(0, -f.peak * e / (f.d / 2), e);
         slope(m, vec3(-0.25f, y, 0) + drop, vec3(f.w + 0.25f, y, 0) + drop, rise, f.roofLost[0], seed + 11);

@@ -84,8 +84,10 @@ Renderer::Loaded::Someone Renderer::upload(const Figure& f) {
         glVertexAttribPointer(a.slot, a.size, a.type, a.unit, sizeof(P), reinterpret_cast<void*>(a.at));
     }
     m.chunks.push_back({vec3(-1), vec3(1), 0, static_cast<GLsizei>(f.i.size())});
-    out.skin = picture("assets/people/" + f.name + "-skin.jpg");
-    out.relief = picture("assets/people/" + f.name + "-relief.jpg");
+    if (std::any_of(f.v.begin(), f.v.end(), [](const P& p) { return p.material == M_FACE; })) {
+        out.skin = picture("assets/people/" + f.name + "-skin.jpg");
+        out.relief = picture("assets/people/" + f.name + "-relief.jpg");
+    }
     return out;
 }
 
@@ -97,7 +99,7 @@ void Renderer::drawPeople(Shader& s, const View& v, const Loaded& l, const mat4&
         s.set("uBones[0]", p.pose.bones);
         s.set("uFace", vec4(p.pose.blink, p.pose.jaw, p.pose.grief, p.pose.afloat) * Figure::kReach);
         s.set("uSway", p.pose.sway);
-        if (&s == &gbuffer_) {
+        if (&s == &gbuffer_ && l.people[p.which].skin) {
             s.bind("uSkin", 3, l.people[p.which].skin);
             s.bind("uRelief", 4, l.people[p.which].relief);
         }

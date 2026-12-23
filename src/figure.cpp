@@ -153,6 +153,16 @@ void Figure::face(Pose& pose, float left, float up, float roll, vec3 gaze) const
     }
 }
 
+void Figure::round(Pose& pose, float left, float up, float tilt) const {
+    struct Joint { const char* name; float turn, tip; };
+    mat4 below(1);
+    for (const Joint& j : {Joint{"waist", 0.10f, 0.0f}, Joint{"chest", 0.18f, 0.0f}, Joint{"neck_low", 0.23f, 0.2f}, Joint{"neck_high", 0.24f, 0.3f}, Joint{"head", 0.25f, 0.5f}}) {
+        const auto b = static_cast<size_t>(bone(j.name));
+        const quat q = glm::angleAxis(left * j.turn, vec3(0, 1, 0)) * glm::angleAxis(-up * j.tip, vec3(1, 0, 0)) * glm::angleAxis(tilt * j.tip, vec3(0, 0, 1));
+        pose.bones[b] = below = below * about(bones[b].at, glm::mat3_cast(q));
+    }
+}
+
 void Figure::arm(Pose& pose, char side, vec3 wrist, vec3 fingers, vec3 palm, vec3 pole, float grip) const {
     const std::string s = std::string("_") + side;
     const auto at = [&](const std::string& n) { return static_cast<size_t>(bone(n + s)); };

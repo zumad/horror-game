@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
-#include <thread>
 
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "furniture.h"
 #include "ruins.h"
 #include "told.h"
+#include "util.h"
 #include "valley.h"
 
 using glm::mat4;
@@ -19,21 +19,8 @@ using glm::vec4;
 namespace {
 constexpr float PI = 3.14159265f;
 
-float ss(float a, float b, float x) { return glm::smoothstep(a, b, x); }
-
 // A point in the room: angle 0 is the door, a quarter turn is +x.
 vec3 polar(float angle, float r, float y = 0) { return {std::sin(angle) * r, y, std::cos(angle) * r}; }
-
-template <class F>
-void rows(int n, F f) {
-    const int threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
-    std::vector<std::thread> pool;
-    for (int t = 0; t < threads; ++t)
-        pool.emplace_back([=] {
-            for (int y = t; y < n; y += threads) f(y);
-        });
-    for (auto& t : pool) t.join();
-}
 
 // Where the child lies: middle, and the direction along the wall.
 const float kRestAngle = -PI * 0.61f;

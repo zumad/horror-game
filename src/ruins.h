@@ -16,6 +16,7 @@ struct House {
     float wallsLost, roofLost;
     int windows;
     float tower = 0;         // height of a square tower on the front, 0 for none
+    glm::vec3 paint = kGrayWood;
 };
 Mesh house(const House& h, uint32_t seed);
 Mesh chimney(float height, uint32_t seed, int detail);
@@ -31,6 +32,7 @@ struct Framed {
     std::vector<Opening> front, left, right, back;  // seen from outside, each from its own left
     bool lined = false;           // boards on the inside too
     bool fresh = false;           // as it was before the water: glass, paint and no weed
+    glm::vec4 shaft{0};           // x0, z0, x1, z1 where a tower comes up through the roof, when the ridge runs away from the street
 };
 // The front runs along +x from the origin and faces +z. The floor is at 0.
 Mesh framed(const Framed& f, uint32_t seed);

@@ -7,6 +7,7 @@
 
 #include "furniture.h"
 #include "ruins.h"
+#include "util.h"
 
 using glm::mat4;
 using glm::vec2;
@@ -15,7 +16,6 @@ using glm::vec4;
 
 namespace {
 constexpr float PI = 3.14159265f;
-float ss(float a, float b, float x) { return glm::smoothstep(a, b, x); }
 
 bool within(vec4 r, float x, float z, float more = 0) { return x > r.x - more && x < r.z + more && z > r.y - more && z < r.w + more; }
 

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <thread>
 #include <utility>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -39,17 +38,6 @@ float lie(vec2 p) {
     s += 0.24f * ss(4.3f, 5.6f, ax);
     s += 0.05f * fbm(vec3(p.x * 0.5f, 3, p.y * 0.5f), 2);
     return glm::mix(h, s, street);
-}
-
-template <class F>
-void rows(int n, F f) {
-    const int threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
-    std::vector<std::thread> pool;
-    for (int t = 0; t < threads; ++t)
-        pool.emplace_back([=] {
-            for (int y = t; y < n; y += threads) f(y);
-        });
-    for (auto& t : pool) t.join();
 }
 
 // Where a house stands: its front on the street, its floor at y. Local +x runs along the front.

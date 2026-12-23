@@ -44,6 +44,8 @@ struct Figure {
     Pose still() const { return {std::vector<glm::mat4>(bones.size(), glm::mat4(1))}; }
     // The head goes left and up by these, the neck shares it, and the eyes look at a point (in the figure's own place).
     void face(Pose& pose, float left, float up, float roll, glm::vec3 gaze) const;
+    // The Told in their pews: left by this much in all, each joint of the back and the neck a little more than the one below, and the head to one side.
+    void round(Pose& pose, float left, float up, float tilt) const;
     // An arm to a wrist and a way to hold the hand. side: 'l' or 'r'. grip: 0 as built, 1 the other way.
     void arm(Pose& pose, char side, glm::vec3 wrist, glm::vec3 fingers, glm::vec3 palm, glm::vec3 pole, float grip) const;
 };
