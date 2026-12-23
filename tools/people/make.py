@@ -34,15 +34,15 @@ FACES = {"dot": 0, "earl": 1, "harry": 2}
 
 
 class Body:
-    def __init__(self, name):
+    def __init__(self, name, shape=None, stand=None):
         self.name, self.base = name, head.BASE
-        self.pos = human.shaped(self.base, {**cast.CAST[name], **cast.REST[name]}) * 0.1
+        self.pos = human.shaped(self.base, shape or {**cast.CAST[name], **cast.REST[name]}) * 0.1
         self.dense = {}
         for bone, pairs in human.weights().items():
             a = np.array(pairs, float).reshape(-1, 2)
             self.dense[bone] = np.bincount(a[:, 0].astype(int), a[:, 1], len(self.pos))
         self.arm = sum(w for b, w in self.dense.items() if b.split("_")[0] in ("upperarm", "lowerarm", "hand", *pose.FINGERS))
-        self.sk = stance.STANCE[name](self.base, self.pos)
+        self.sk = (stand or stance.STANCE[name])(self.base, self.pos)
         self.neck_axis = self.sk.by["neck_01"] @ F.unit(self.sk.start("head") - self.sk.start("neck_01"))
         self.posed = pose.bend(self.sk, self.dense, self.pos)
         self.under = drape.Piece(self.base, self.pos, self.base.group_faces("helper-tights"), 1)

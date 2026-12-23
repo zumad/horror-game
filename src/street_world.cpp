@@ -981,12 +981,13 @@ void StreetPlace::buildFar() {
 // ---------------------------------------------------------------- the Told
 
 void StreetPlace::buildPeople() {
-    props[OldMan] = told({.tall = 0.93f, .shoulders = 0.90f, .skirt = 1.10f, .worn = 1.0f, .bowed = 0.13f, .shells = 26, .weeds = 90, .seed = 3});
-    props[OldWoman] = told({.tall = 0.88f, .shoulders = 0.80f, .skirt = 1.35f, .worn = 0.85f, .bowed = 0.09f, .shells = 34, .weeds = 100, .seed = 7});
-    props[Wife] = told({.tall = 0.925f, .shoulders = 0.80f, .skirt = 1.12f, .worn = 0.0f, .bowed = 0.02f, .shells = 40, .weeds = 150, .seed = 11, .keeps = Told::Ring});
-    props[Bowler] = told({.tall = 1.0f, .shoulders = 1.12f, .skirt = 0.95f, .worn = 0.05f, .bowed = 0.0f, .shells = 40, .weeds = 90, .seed = 13, .keeps = Told::Shirt});
-    props[Tall] = told({.tall = 1.05f, .shoulders = 0.95f, .skirt = 1.0f, .worn = 0.7f, .bowed = 0.06f, .shells = 30, .weeds = 120, .seed = 17});
-    props[Small] = told({.tall = 0.655f, .shoulders = 0.82f, .skirt = 0.95f, .worn = 0.12f, .bowed = 0.01f, .shells = 24, .weeds = 90, .seed = 19});
+    const std::pair<size_t, const char*> names[] = {{OldMan, "oldman"}, {OldWoman, "oldwoman"}, {Wife, "wife"}, {Bowler, "bowler"}, {Tall, "tall"}, {Small, "small"}};
+    for (const auto& [who, name] : names) {
+        Told t = told(name);
+        if (who == Wife) ring = t.ring;
+        props[who] = std::move(t.mesh);
+        props[who + kFarOff] = told(std::string(name) + "-far").mesh;
+    }
     stands = {
         {OldMan, {5.95f, 9.30f}, {4.75f, 9.45f}, {1.55f, -5.9f}, slopeAt(9.6f) + 0.40f, 0.05f, "oldman"},
         {OldWoman, {5.95f, 10.05f}, {4.85f, 10.3f}, {-0.75f, -4.7f}, slopeAt(9.6f) + 0.40f, -0.08f, "oldwoman"},
@@ -1011,7 +1012,7 @@ void StreetPlace::build() {
     key = vec4(glm::normalize(vec3(0.55f, 0.385f, -0.77f)), 0);  // the same moon as at the well house
     const vec3 middle(0, 0, -4);
     keyView = glm::ortho(-46.0f, 46.0f, -30.0f, 30.0f, 1.0f, 220.0f) * glm::lookAt(middle + vec3(key) * 110.0f, middle, vec3(0, 1, 0));
-    props.resize(Small + 1);
+    props.resize(FarOff + kFarOff);
     buildGround();
     buildPostOffice();
     buildLots();

@@ -6,13 +6,14 @@ layout(location = 0) out vec4 oColor;   // rgb: sqrt of the albedo, a: roughness
 layout(location = 1) out float oHeight; // 0..1
 
 // Everything repeats over the unit square, whatever the frequency.
-float tnoise(vec2 uv, float freq, float seed) {
-    vec2 p = uv * freq, i = floor(p), f = fract(p);
+float tnoise(vec2 p, vec2 freq, float seed) {  // p in cells, freq of them to the square each way
+    vec2 i = floor(p), f = fract(p);
     f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 a = mod(i, freq), b = mod(i + 1.0, freq);
     vec2 s = vec2(seed * 17.3, seed * 9.1);
     return mix(mix(hash12(a + s), hash12(vec2(b.x, a.y) + s), f.x), mix(hash12(vec2(a.x, b.y) + s), hash12(b + s), f.x), f.y);
 }
+float tnoise(vec2 uv, float freq, float seed) { return tnoise(uv * freq, vec2(freq), seed); }
 float tfbm(vec2 uv, float freq, int oct, float seed) {
     float sum = 0.0, amp = 0.5, norm = 0.0;
     for (int o = 0; o < oct; ++o) {
@@ -71,8 +72,8 @@ void main() {
         r = mix(0.5, 0.92, flake);
     } else if (uLayer == 3) {  // waterlogged wood, grain along x
         vec2 g = vec2(uv.x, uv.y + 0.02 * (tnoise(uv, 4.0, 31.0) - 0.5));
-        float grain = tnoise(vec2(g.x * 0.125, g.y), 64.0, 32.0) * 0.5 + 0.3 * tnoise(vec2(g.x * 0.0625, g.y), 128.0, 33.0) + 0.2 * tnoise(uv, 64.0, 34.0);
-        float split = smoothstep(0.72, 0.85, tnoise(vec2(g.x * 0.0625, g.y), 32.0, 35.0));
+        float grain = tnoise(vec2(g.x * 8.0, g.y * 64.0), vec2(8.0, 64.0), 32.0) * 0.5 + 0.3 * tnoise(vec2(g.x * 8.0, g.y * 128.0), vec2(8.0, 128.0), 33.0) + 0.2 * tnoise(uv, 64.0, 34.0);
+        float split = smoothstep(0.72, 0.85, tnoise(vec2(g.x * 2.0, g.y * 32.0), vec2(2.0, 32.0), 35.0));
         h = 0.75 * grain + 0.2 - 0.4 * split;
         c = mix(vec3(0.050, 0.038, 0.028), vec3(0.20, 0.155, 0.11), grain);
         c = mix(c, vec3(0.05, 0.055, 0.035), 0.5 * stain(uv, 36.0, 0.5, 0.7));
@@ -109,12 +110,12 @@ void main() {
         float line = smoothstep(0.03, 0.0, min(board, 1.0 - board));
         float fine = tfbm(uv, 48.0, 4, 71.0), big = tfbm(uv, 4.0, 5, 72.0);
         float hole = smoothstep(0.12, 0.05, cells(uv, 18.0, 73.0).x) * step(0.6, tnoise(uv, 18.0, 74.0));
-        float streak = tnoise(vec2(uv.x, uv.y * 0.0625), 64.0, 75.0) * smoothstep(0.35, 0.7, tnoise(uv, 4.0, 76.0));
+        float streak = tnoise(vec2(uv.x * 64.0, uv.y * 4.0), vec2(64.0, 4.0), 75.0) * smoothstep(0.35, 0.7, tnoise(uv, 4.0, 76.0));
         h = 0.5 + 0.25 * (fine - 0.5) - 0.3 * line - 0.4 * hole;
         c = mix(vec3(0.20, 0.195, 0.18), vec3(0.33, 0.32, 0.295), big) * (0.85 + 0.3 * fine) * (1.0 - 0.35 * line) * (1.0 - 0.6 * streak);
         r = 0.85;
     } else if (uLayer == 8) {  // dried silt: runs, cracks, a skin
-        float run = tnoise(vec2(uv.x, uv.y * 0.25), 32.0, 81.0) * 0.5 + tfbm(uv, 8.0, 5, 82.0) * 0.5;
+        float run = tnoise(vec2(uv.x * 32.0, uv.y * 8.0), vec2(32.0, 8.0), 81.0) * 0.5 + tfbm(uv, 8.0, 5, 82.0) * 0.5;
         vec2 cr = cells(uv + 0.012 * tfbm(uv, 16.0, 3, 86.0), 9.0, 83.0);
         float crack = smoothstep(0.07, 0.0, cr.y - cr.x) * smoothstep(0.4, 0.62, tfbm(uv, 4.0, 3, 84.0));
         float fine = tfbm(uv, 64.0, 3, 85.0);
@@ -123,7 +124,7 @@ void main() {
         c = mix(c, vec3(0.075, 0.082, 0.050), 0.5 * stain(uv, 87.0, 0.5, 0.66));
         r = 0.86;
     } else if (uLayer == 9) {  // pondweed
-        float vein = tnoise(vec2(uv.y * 0.125, uv.x), 64.0, 91.0), big = tfbm(uv, 6.0, 4, 92.0);
+        float vein = tnoise(vec2(uv.y * 8.0, uv.x * 64.0), vec2(8.0, 64.0), 91.0), big = tfbm(uv, 6.0, 4, 92.0);
         h = 0.5 * vein + 0.5 * big;
         c = mix(vec3(0.018, 0.024, 0.010), vec3(0.075, 0.085, 0.030), vein * 0.5 + big * 0.5);
         r = 0.80;
@@ -141,7 +142,7 @@ void main() {
         c = mix(vec3(0.070, 0.034, 0.018), vec3(0.21, 0.115, 0.062), big) * (0.7 + 0.3 * grain);
         r = 0.55 + 0.25 * (1.0 - grain);
     } else if (uLayer == 12) {  // lead
-        float dent = tfbm(uv, 8.0, 5, 121.0), scratch = smoothstep(0.75, 0.95, tnoise(vec2(uv.x * 0.0625 + uv.y * 2.0, uv.y), 64.0, 122.0));
+        float dent = tfbm(uv, 8.0, 5, 121.0), scratch = smoothstep(0.75, 0.95, tnoise(vec2(uv.x * 4.0 + uv.y * 128.0, uv.y * 64.0), vec2(4.0, 64.0), 122.0));
         h = 0.7 * dent - 0.2 * scratch + 0.2;
         c = mix(vec3(0.15, 0.155, 0.165), vec3(0.33, 0.335, 0.35), dent) + 0.15 * scratch;
         r = 0.48 + 0.25 * tfbm(uv, 32.0, 3, 123.0);
@@ -165,8 +166,8 @@ void main() {
         r = 0.78;
     } else if (uLayer == 17) {  // varnished wood, grain along x
         vec2 g = vec2(uv.x, uv.y + 0.03 * (tnoise(uv, 3.0, 171.0) - 0.5));
-        float grain = 0.55 * tnoise(vec2(g.x * 0.0625, g.y), 48.0, 172.0) + 0.3 * tnoise(vec2(g.x * 0.0625, g.y), 128.0, 173.0) + 0.15 * tnoise(vec2(g.x * 0.25, g.y), 64.0, 174.0);
-        float scratch = smoothstep(0.86, 0.97, tnoise(vec2(uv.x * 0.125 + uv.y * 3.0, uv.y), 64.0, 175.0));
+        float grain = 0.55 * tnoise(vec2(g.x * 3.0, g.y * 48.0), vec2(3.0, 48.0), 172.0) + 0.3 * tnoise(vec2(g.x * 8.0, g.y * 128.0), vec2(8.0, 128.0), 173.0) + 0.15 * tnoise(vec2(g.x * 16.0, g.y * 64.0), vec2(16.0, 64.0), 174.0);
+        float scratch = smoothstep(0.86, 0.97, tnoise(vec2(uv.x * 8.0 + uv.y * 192.0, uv.y * 64.0), vec2(8.0, 64.0), 175.0));
         h = 0.5 + 0.12 * grain - 0.15 * scratch;
         c = mix(vec3(0.060, 0.030, 0.015), vec3(0.185, 0.100, 0.052), grain) + 0.05 * scratch;
         r = 0.30 + 0.18 * tfbm(uv, 6.0, 5, 176.0) + 0.2 * scratch;
@@ -189,7 +190,7 @@ void main() {
         c *= 1.0 - 0.10 * smoothstep(0.26, 0.06, pore.x);
         r = 0.46 + 0.16 * fine + 0.10 * tfbm(uv, 7.0, 3, 206.0);
     } else if (uLayer == 21) {  // hair, running along y
-        float strand = 0.5 * tnoise(vec2(uv.x, uv.y * 0.03125), 128.0, 211.0) + 0.35 * tnoise(vec2(uv.x, uv.y * 0.015625), 256.0, 212.0) + 0.15 * tnoise(vec2(uv.x, uv.y * 0.125), 64.0, 213.0);
+        float strand = 0.5 * tnoise(vec2(uv.x * 128.0, uv.y * 4.0), vec2(128.0, 4.0), 211.0) + 0.35 * tnoise(vec2(uv.x * 256.0, uv.y * 4.0), vec2(256.0, 4.0), 212.0) + 0.15 * tnoise(vec2(uv.x * 64.0, uv.y * 8.0), vec2(64.0, 8.0), 213.0);
         h = strand;
         c = vec3(1.0) * mix(0.35, 1.0, smoothstep(0.25, 0.75, strand));
         r = 0.42 + 0.2 * strand;
@@ -201,7 +202,7 @@ void main() {
         c = vec3(0.86 + 0.12 * worn) * (0.80 + 0.14 * twill + 0.12 * fuzz);
         r = 0.94;
     } else if (uLayer == 23) {  // chrome, wiped every night for years
-        float wipe = tfbm(uv, 4.0, 5, 231.0), scratch = smoothstep(0.80, 0.97, tnoise(vec2(uv.x * 0.0625 + uv.y * 2.0, uv.y), 128.0, 232.0));
+        float wipe = tfbm(uv, 4.0, 5, 231.0), scratch = smoothstep(0.80, 0.97, tnoise(vec2(uv.x * 8.0 + uv.y * 256.0, uv.y * 128.0), vec2(8.0, 128.0), 232.0));
         h = 0.5 + 0.04 * tfbm(uv, 5.0, 3, 233.0);
         c = vec3(0.66, 0.67, 0.69) * (0.92 + 0.08 * wipe);
         r = 0.09 + 0.12 * smoothstep(0.45, 0.8, wipe) + 0.18 * scratch;
@@ -209,7 +210,7 @@ void main() {
         vec2 g = uv * 2.0, edge = min(fract(g), 1.0 - fract(g));
         float dark = mod(floor(g.x) + floor(g.y), 2.0), gap = smoothstep(0.006, 0.001, min(edge.x, edge.y));
         float marble = tfbm(uv + 0.05 * tfbm(uv, 8.0, 3, 241.0), 12.0, 5, 242.0), dirt = tfbm(uv, 5.0, 5, 243.0);
-        float scuff = smoothstep(0.80, 0.97, tnoise(vec2(uv.x * 0.25 + uv.y, uv.y * 0.5), 64.0, 244.0));
+        float scuff = smoothstep(0.80, 0.97, tnoise(vec2(uv.x * 16.0 + uv.y * 64.0, uv.y * 32.0), vec2(16.0, 32.0), 244.0));
         h = 0.6 - 0.4 * gap;
         c = mix(mix(vec3(0.44, 0.42, 0.35), vec3(0.58, 0.56, 0.48), marble), mix(vec3(0.018, 0.022, 0.020), vec3(0.055, 0.062, 0.058), marble), dark);
         c = mix(c, vec3(0.20, 0.17, 0.13), 0.30 * smoothstep(0.45, 0.75, dirt) + 0.15 * scuff) * (1.0 - 0.6 * gap);

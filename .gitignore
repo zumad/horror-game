@@ -3,3 +3,4 @@ dist/
 shots/
 *.log
 settings.ini
+__pycache__/

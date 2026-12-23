@@ -61,14 +61,16 @@ def target(name):
 
 def macro(gender, years, muscle=0.5, weight=0.5, height=0.5):
     """How much of each whole-body target makes a person of this build. gender: 'male' or 'female'."""
-    old = np.clip((years - 25) / 65, 0, 1)
-    ages = {"young": 1 - old, "old": old}
+    old, grown = np.clip((years - 25) / 65, 0, 1), np.clip((years - 12) / 13, 0, 1)
+    ages = {"old": old, "young": grown - old, "child": (1 - grown) * np.clip((years - 1) / 11, 0, 1), "baby": np.clip((12 - years) / 11, 0, 1)}
 
     def split(v, low, high):  # 0 .. 0.5 .. 1 between three targets
         return {low: max(0.0, 1 - 2 * v), "average" + low[3:]: 1 - abs(2 * v - 1), high: max(0.0, 2 * v - 1)}
 
     out = {}
     for age, a in ages.items():
+        if a <= 0:
+            continue
         out[f"macrodetails/caucasian-{gender}-{age}"] = a
         for m, mv in split(muscle, "minmuscle", "maxmuscle").items():
             for w, wv in split(weight, "minweight", "maxweight").items():

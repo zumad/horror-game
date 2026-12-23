@@ -690,7 +690,7 @@ void World::buildOutside() {
 // ---------------------------------------------------------------- one of the Told
 
 void World::buildFigure() {
-    figure = told({});
+    figure = told("well").mesh;
     // Thirty yards off; then by the corner; then behind you while you are on the telephone.
     auto facing = [](float x, float z) { return std::atan2(-x, -z); };
     figureSpots = {{-6.2f, 19.0f, facing(-6.2f, 19.0f)}, {-2.6f, 9.4f, facing(-2.6f, 9.4f)}, {0.7f, 8.3f, facing(0.7f, 8.3f)}};

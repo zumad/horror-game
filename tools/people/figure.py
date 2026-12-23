@@ -67,7 +67,7 @@ class Figure:
         to = np.zeros(total, np.int64)
         to[order] = np.arange(len(order))
         tris = to[tris]
-        bones = max(p["weights"].shape[1] for p in self.parts)  # the eyes hang on bones that came last
+        bones = max(4, *(p["weights"].shape[1] for p in self.parts))  # the eyes hang on bones that came last
         column = lambda k: np.concatenate([p[k] for p in self.parts])[order]
         weights = np.concatenate([np.pad(p["weights"], ((0, 0), (0, bones - p["weights"].shape[1]))) for p in self.parts])[order]
         top = np.argsort(-weights, 1)[:, :4]
@@ -94,6 +94,7 @@ class Figure:
         for k in range(3):
             wide(np.round((points[:, k] - low[k]) / size))
         n = unit(column("normals"))
+        n[np.abs(n).sum(1) < 0.5] = (0, 1, 0)  # a point between two faces that lie flat on each other
         n = n / np.abs(n).sum(1, keepdims=True)  # the ball folded flat into a square
         flat = np.where(n[:, 2:] < 0, (1 - np.abs(n[:, 1::-1])) * np.where(n[:, :2] < 0, -1, 1), n[:, :2])
         for k in range(2):

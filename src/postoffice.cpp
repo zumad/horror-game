@@ -6,7 +6,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "game.h"
-#include "told.h"
 #include "util.h"
 
 using glm::mat4;
@@ -281,7 +280,7 @@ void PostOffice::targets(const Game&, std::vector<Thing>& out) const {
         const char* id = small ? "small" : place_.stands[k].id;
         if (f.who == P::Wife) {
             const mat4 at = ::place(f.at, f.yaw);
-            const vec3 ring(at * vec4(toldRing(), 1));
+            const vec3 ring(at * vec4(place_.ring, 1));
             out.push_back({id, ring, 0.35f, 2.3f, ring + vec3(at * vec4(0.10f, 0.16f, 0.36f, 0)), true, false});
         } else {
             out.push_back({id, f.at + vec3(0, small ? 0.8f : 1.2f, 0), small ? 0.45f : 0.6f, 2.4f, {}, false, false});
@@ -442,7 +441,8 @@ void PostOffice::light(Game&, View& v, float) {
     const vec2 way = glm::normalize(vec2(v.torchDir.x, v.torchDir.z) + vec2(1e-5f));
     for (const Figure& f : figures_) {
         if (!f.here) continue;
-        v.props.push_back({f.who, ::place(f.at, f.yaw)});
+        const bool far = glm::distance(vec2(f.at.x, f.at.z), vec2(v.eye.x, v.eye.z)) > 10.0f;
+        v.props.push_back({far ? f.who + P::kFarOff : f.who, ::place(f.at, f.yaw)});
         // The flashlight lands on them.
         const vec2 to = vec2(f.at.x, f.at.z) - vec2(v.torchPos.x, v.torchPos.z);
         const float along = glm::dot(to, way), off = glm::length(to - way * along), y = v.torchPos.y + v.torchDir.y * along;

@@ -15,7 +15,8 @@ struct StreetPlace : Place {
     static constexpr float kCounter0 = -7.72f, kCounter1 = -7.12f, kCounterTop = 1.03f, kGap = -12.0f;
     static constexpr float kWellHouse = 56.0f, kDown = -4.1f;                        // where the valley's own origin lies
 
-    enum Prop : size_t { Receiver, Drawer, Dial, Register, SchoolKey, OldMan, OldWoman, Wife, Bowler, Tall, Small };
+    enum Prop : size_t { Receiver, Drawer, Dial, Register, SchoolKey, OldMan, OldWoman, Wife, Bowler, Tall, Small, FarOff };
+    static constexpr size_t kFarOff = FarOff - OldMan;  // the same figures again, lighter, for when they stand far off
 
     // One of the Told: on its step, a yard out from the door, and in the road.
     struct Stand {
@@ -26,6 +27,7 @@ struct StreetPlace : Place {
         const char* id;
     };
     std::vector<Stand> stands;
+    glm::vec3 ring{0};             // on the Wife's hand
     std::vector<glm::vec3> crowd;  // x, z, turn: more of them, farther down, once they have come out
 
     float south = kSouth;          // as far down as he can walk just now
