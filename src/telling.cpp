@@ -603,7 +603,7 @@ void Telling::talking(View& v, float t) const {
     v.people.push_back({0, ::place(at), pose});
     const vec3 head = at + f.bones[static_cast<size_t>(f.bone("head"))].at + vec3(0, 0.07f, 0.06f);
     // The flashlight is lying on the far side of the curb, and has been for a while.
-    v.torch = 0.34f;
+    v.torch = 0.21f;
     v.torchPos = {-0.52f, 0.71f, 0.60f};
     v.torchDir = glm::normalize(head - vec3(0.05f, 0.20f, 0) - v.torchPos);
     v.torchHit = {1.9f, head - vec3(0, 0.3f, 0), {0, 0.2f, 1}, vec3(0.16f, 0.13f, 0.11f)};
@@ -684,8 +684,14 @@ void Telling::light(Game& g, View& v, float dt) {
             v.torch = 1.0f;
             const vec3 onto(0.12f * side_.x, 0.61f, 0.12f * side_.y);
             v.torchDir = glm::normalize(onto - v.torchPos);
-            const float back = 0.30f + 0.9f * shake * (0.55f + 0.45f * std::sin(t * 23) * std::sin(t * 7));
+            const float back = (step_ == 1 ? 0.35f + 0.9f * ss(0, 2, since_) : step_ == 2 ? 1.25f : 0.35f) + 1.1f * shake * (0.55f + 0.45f * std::sin(t * 23) * std::sin(t * 7));
             v.torchHit = {1.0f, {0.25f * std::sin(t * 9) * shake, 2.12f, 0.25f * std::cos(t * 7) * shake}, {0, -1, 0}, vec3(0.8f, 0.9f, 1.0f) * back * brim_};
+            const float shown = step_ == 1 ? ss(0.6f, 2.6f, since_) : step_ == 2 ? 1.0f : 0.0f, toHim = std::atan2(side_.x, side_.y);
+            for (int k = 0; shown > 0 && k < 9; ++k) {  // the lamp in it, broken up by what is going through the water
+                const float at = static_cast<float>(k) / 4 - 1, whole = std::sqrt(std::max(0.05f, 1 - at * at)), run = std::sin(t * (5 + 14 * shake) + k * 2.1f);
+                const vec3 piece = onto + glm::mat3(::place({}, toHim)) * vec3((0.006f + 0.030f * shake) * run, 0.004f, 0.062f * at + 0.004f * shake * std::sin(t * 17 + k));
+                v.props.push_back({World::Shine, ::place(piece, toHim, vec3(0.135f * whole * (0.75f + 0.25f * std::sin(t * 3.1f + k * 1.7f)), 0.3f, 0.0125f * (0.7f + 0.3f * run)) * shown)});
+            }
         }
     }
     if (act_ == Act::Kept) {
