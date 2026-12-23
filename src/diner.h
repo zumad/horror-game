@@ -3,11 +3,9 @@
 #include "chapter.h"
 #include "diner_world.h"
 
-class TeamPhoto;
-
 class Diner : public Chapter {
 public:
-    explicit Diner(DinerPlace& place, const TeamPhoto* team = nullptr) : place_(place), team_(team) {}
+    explicit Diner(DinerPlace& place) : place_(place) {}
     DinerPlace& place() override { return place_; }
     const SceneScript& script() const override { return dinerScript(); }
     void enter(Game& g) override;
@@ -42,7 +40,6 @@ private:
     void begin(glm::vec3 at, bool clear, bool watching);
 
     DinerPlace& place_;
-    const TeamPhoto* team_;  // on the wall
     State state_ = State::Arriving;
     float since_ = 0, notYetIn_ = 0, front_ = 0, sit_ = 0, eye_ = 1.9f, groanIn_ = 0;
     bool frontOpen_ = false, quiet_ = false;

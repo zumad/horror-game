@@ -57,4 +57,44 @@ REST = {
     "harry": {"mouthSmileLeft": 0.38, "mouthSmileRight": 0.34, "cheekSquintLeft": 0.3, "cheekSquintRight": 0.3, "eyeSquintLeft": 0.15, "eyeSquintRight": 0.15},
 }
 
+# The rest of the bowling team, who are only in a photograph. What is left of Frank stands on Main Street (told.py).
+CARL = {
+    **macro("male", 60, muscle=0.50, weight=0.86, height=0.50),
+    "head/head-round": 0.35, "head/head-age-incr": 0.3, "head/head-fat-incr": 0.45, "head/head-scale-horiz-incr": 0.2,
+    "neck/neck-double-incr": 0.6, "neck/neck-scale-horiz-incr": 0.3, "cheek/*-cheek-volume-incr": 0.35,
+    "nose/nose-volume-incr": 0.5, "nose/nose-width3-incr": 0.45, "nose/nose-point-up": 0.1,
+    "eyes/*-eye-bag-incr": 0.5, "eyes/*-eye-eyefold-down": 0.45, "chin/chin-width-incr": 0.25, "eyebrows/eyebrows-trans-forward": 0.3,
+    "mouth/mouth-upperlip-volume-decr": 0.4, "mouth/mouth-laugh-lines-in": 0.4, "ears/*-ear-scale-incr": 0.35, "asym/asym-nose-1-r": 0.4, "asym/asym-jaw-1-r": 0.3,
+}
+FRANK = {
+    **macro("male", 47, muscle=0.58, weight=0.52, height=0.62),
+    "head/head-oval": 0.35, "head/head-age-incr": 0.2, "head/head-fat-decr": 0.35, "head/head-scale-vert-incr": 0.25,
+    "forehead/forehead-scale-vert-incr": 0.25, "forehead/forehead-temple-decr": 0.3, "cheek/*-cheek-bones-incr": 0.55, "cheek/*-cheek-volume-decr": 0.4,
+    "nose/nose-scale-vert-incr": 0.35, "nose/nose-hump-incr": 0.5, "nose/nose-width1-decr": 0.25, "nose/nose-point-down": 0.25,
+    "eyes/*-eye-corner2-down": 0.35, "eyes/*-eye-bag-incr": 0.35, "chin/chin-prominent-incr": 0.35, "chin/chin-height-incr": 0.3, "chin/chin-width-decr": 0.25,
+    "mouth/mouth-scale-horiz-incr": 0.35, "mouth/mouth-upperlip-volume-decr": 0.35, "mouth/mouth-laugh-lines-in": 0.5, "ears/*-ear-wing-incr": 0.45,
+    "asym/asym-brown-1-l": 0.35, "asym/asym-mouth-1-r": 0.35, "asym/asym-nose-2-l": 0.3,
+}
+LOU = {
+    **macro("male", 41, muscle=0.72, weight=0.66, height=0.42),
+    "head/head-square": 0.4, "head/head-scale-horiz-incr": 0.25, "forehead/forehead-scale-vert-decr": 0.35, "eyebrows/eyebrows-trans-down": 0.3, "eyebrows/eyebrows-trans-forward": 0.45,
+    "nose/nose-volume-incr": 0.35, "nose/nose-width2-incr": 0.4, "nose/nose-width3-incr": 0.35, "nose/nose-hump-incr": 0.25, "chin/chin-width-incr": 0.35, "chin/chin-cleft-incr": 0.5,
+    "chin/chin-bones-incr": 0.35, "neck/neck-scale-horiz-incr": 0.5, "cheek/*-cheek-volume-incr": 0.15, "mouth/mouth-lowerlip-volume-incr": 0.3, "mouth/mouth-scale-horiz-incr": 0.25,
+    "asym/asym-nose-1-l": 0.6, "asym/asym-eye-2-r": 0.3,
+}
+SONNY = {
+    **macro("male", 23, muscle=0.50, weight=0.40, height=0.66),
+    "head/head-oval": 0.3, "head/head-scale-horiz-decr": 0.2, "nose/nose-point-up": 0.3, "nose/nose-width3-incr": 0.1, "eyes/*-eye-scale-incr": 0.2, "ears/*-ear-wing-incr": 0.65,
+    "ears/*-ear-scale-incr": 0.2, "chin/chin-width-decr": 0.25, "mouth/mouth-scale-horiz-incr": 0.35, "mouth/mouth-dimples-in": 0.5, "neck/neck-scale-horiz-decr": 0.2,
+    "asym/asym-mouth-2-r": 0.3, "asym/asym-brown-2-l": 0.3,
+}
+
+
+def smile(much, open=0.0, teeth=0.0, squint=0.5):
+    """For a camera. open: the jaw. teeth: how far the lips part from them."""
+    both = {"mouthSmile": much, "cheekSquint": 0.65 * much, "eyeSquint": squint, "mouthUpperUp": teeth, "mouthLowerDown": 0.7 * teeth}
+    return {**{k + side: v * (1 if side == "Left" else 0.94) for k, v in both.items() for side in ("Left", "Right")}, "jawOpen": open}
+
+
 CAST = {"dot": DOT, "earl": EARL, "harry": HARRY}
+TEAM = {"carl": (CARL, smile(1.2, squint=0.6)), "team-earl": (EARL, smile(1.35, 0.12, 0.6)), "frank": (FRANK, smile(1.4, 0.14, 0.6)), "lou": (LOU, smile(1.3, squint=0.35)), "sonny": (SONNY, smile(1.4, 0.28, 0.6, 0.6))}

@@ -15,7 +15,6 @@
 
 #include "autoplay.h"
 #include "game.h"
-#include "team_photo.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -156,17 +155,13 @@ int run(const Arguments& args) {
     StreetPlace street;
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
-    TeamPhoto team;
     const bool pictures = !args.autoplay || !args.auto_.shots.empty();
-    std::thread people([&] {
-        counter.build();
-        if (pictures) team.build();
-    });
+    std::thread midnight([&] { counter.build(); });
     std::thread uphill([&] { street.build(); });
     world.build();
     room.build();
     yard.build();
-    people.join();
+    midnight.join();
     uphill.join();
     sounds.join();
     Renderer renderer;
@@ -177,10 +172,9 @@ int run(const Arguments& args) {
         renderer.load(counter, ui);
         renderer.load(yard, ui);
         renderer.load(street, ui);
-        team.develop(renderer, ui);
     }
     Office office(room);
-    Diner diner(counter, &team);
+    Diner diner(counter);
     Gatehouse gatehouse(yard);
     WellHouse wellhouse(world);
     PostOffice postoffice(street);

@@ -19,6 +19,14 @@ class Mesh:
                 out.append((f[0], f[k], f[k + 1]))
         return np.array(out, dtype=np.int32)
 
+    def border(self):
+        """Vertices on an open edge."""
+        count = {}
+        for f in self.faces:
+            for a, b in zip(f, [*f[1:], f[0]]):
+                count[min(a, b), max(a, b)] = count.get((min(a, b), max(a, b)), 0) + 1
+        return np.unique([v for e, n in count.items() if n == 1 for v in e])
+
 
 def pick(faces, count):
     """Renumbers the vertices the faces use. Returns the new faces and the old number of each vertex."""

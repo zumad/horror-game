@@ -10,7 +10,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "assets.h"
-#include "stb_image.h"
 #include "ui.h"
 
 using glm::mat4;
@@ -63,19 +62,6 @@ Renderer::Model Renderer::upload(const Mesh& m, float cell) {
         glVertexAttribPointer(a, sizes[a], GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(at[a]));
     }
     return out;
-}
-
-
-static GLuint picture(const std::string& path) {
-    const std::string file = asset(path);
-    int w = 0, h = 0, n = 0;
-    unsigned char* data = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(file.data()), static_cast<int>(file.size()), &w, &h, &n, 3);
-    if (!data) throw std::runtime_error("cannot read " + path);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    const GLuint t = texture2D(w, h, GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, data, GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP_TO_EDGE);
-    glGenerateMipmap(GL_TEXTURE_2D);
-    stbi_image_free(data);
-    return t;
 }
 
 Renderer::Loaded::Someone Renderer::upload(const Figure& f) {
@@ -269,39 +255,6 @@ void Renderer::load(const Place& w, Ui& ui) {
     shadeKey(l, l.keyShadow, w.keyView, w.keySize);
     if (w.movers) shadowTarget(l.keyLive, w.keySize);
     if (w.spill.w > 0) shadeKey(l, l.spillShadow, w.spillView, w.keySize);
-}
-
-void Renderer::forget(const Place& w) {
-    const auto it = places_.find(&w);
-    if (it == places_.end()) return;
-    Loaded& l = it->second;
-    std::vector<Model> all = l.props;
-    for (const Model& m : {l.solid, l.terrain, l.horizon, l.floor, l.figure}) all.push_back(m);
-    for (const Loaded::Someone& p : l.people) {
-        all.push_back(p.body);
-        glDeleteTextures(1, &p.skin);
-        glDeleteTextures(1, &p.relief);
-    }
-    for (const Model& m : all) {
-        if (!m.vao) continue;
-        glDeleteBuffers(2, m.buffers);
-        glDeleteVertexArrays(1, &m.vao);
-    }
-    for (Target* t : {&l.keyShadow, &l.keyLive, &l.spillShadow}) t->free();
-    places_.erase(it);
-}
-
-GLuint Renderer::photograph(const View& v, int width, int height) {
-    const int w = outW_, h = outH_;
-    const float scale = renderScale_;
-    resize(width, height, 1);
-    Target print;
-    print.make(width, height, {GL_RGBA8}, false);
-    draw(v, print.fbo);
-    if (w) resize(w, h, scale);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glDeleteFramebuffers(1, &print.fbo);
-    return print.color[0];
 }
 
 // Little that the great light throws a shadow of ever moves, so this is drawn once.

@@ -113,11 +113,14 @@ static void quad(std::vector<V>& out, vec2 a, vec2 b, vec2 ua, vec2 ub, vec4 c) 
     for (int k : {0, 1, 2, 0, 2, 3}) out.push_back(v[k]);
 }
 
-void Ui::print(GLuint picture, float x, float y, float w, float h, vec4 color) {
+void Ui::print(const std::string& file, float x, float y, float w, float h, vec4 color) {
+    GLuint& photograph = prints_[file];
+    if (!photograph) photograph = picture(file);
     std::vector<Vert> v;
     quad(v, {x, y}, {x + w, y + h}, {0, 0}, {1, 1}, color);
-    quads(v, picture, 12, 0, {x, y, w, h});
+    quads(v, photograph, 12, 0, {x, y, w, h});
 }
+
 void Ui::panel(Panel kind, float x, float y, float w, float h, vec4 color) {
     std::vector<Vert> v;
     quad(v, {x, y}, {x + w, y + h}, {0, 0}, {1, 1}, color);

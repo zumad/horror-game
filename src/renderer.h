@@ -40,8 +40,6 @@ class Renderer {
 public:
     void init(int materialSize);
     void load(const Place& place, Ui& ui);  // once for each place, before it is drawn
-    void forget(const Place& place);
-    GLuint photograph(const View& v, int width, int height);  // one picture, to keep
     void resize(int width, int height, float renderScale);
     void draw(const View& v, GLuint output);
     void groundChanged(const Place& place, bool indoors, glm::ivec4 box);

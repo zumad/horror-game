@@ -109,20 +109,25 @@ def dot(fig, scalp, m, rng):
 
 
 def earl(fig, scalp, m, rng):
-    dark, gray = np.array([0.030, 0.021, 0.016]), np.array([0.20, 0.185, 0.17])
+    short(fig, scalp, m, rng, (0.030, 0.021, 0.016))
+    return dict(brow=(0.036, 0.026, 0.020), lash=(0.016, 0.012, 0.010), lashes=(80, 0.55, 0.00026), hairs=420, long=0.0088)
+
+
+def short(fig, scalp, m, rng, dark, gray=(0.20, 0.185, 0.17), part=0.036, tall=1.0, grayer=1.0, oil=0.13):
+    """Short at the sides, combed over from a part on his left (or straight back, with the part out of the way)."""
+    dark, gray = np.array(dark), np.array(gray)
     c = scalp.middle
-    part = 0.036  # on his left
 
     def shades(roots):
         a = scalp.around(roots)
         chance = 0.05 + 0.40 * np.exp(-((a - 1.4) / 0.35) ** 2) * (roots[:, 1] < scalp.eye_y + 0.045)
-        g = (rng.random(len(roots)) < chance)[:, None] * rng.uniform(0.4, 1, (len(roots), 1))
+        g = (rng.random(len(roots)) < chance * grayer)[:, None] * rng.uniform(0.4, 1, (len(roots), 1))
         return dark * (1 - g) + gray * g
 
     def way(p):
         d = p - c
         top = step(0.045, 0.080, d[:, 1])
-        over = np.where(d[:, 0] < part, -1.0, 0.8)
+        over = np.where(d[:, 0] < part, -1.0, 0.8) if abs(part) < 0.1 else 0 * d[:, 0]
         combed = np.stack([over * 0.85, 0.10 * step(0.02, 0.07, d[:, 2]), -0.75 - 0.3 * step(0.0, 0.07, d[:, 2])], 1)
         sides = np.stack([0 * over, -0.80 * np.ones(len(p)), -0.75 * np.ones(len(p))], 1)
         return combed * top[:, None] + sides * (1 - top[:, None])
@@ -132,20 +137,18 @@ def earl(fig, scalp, m, rng):
         top = step(0.030, 0.080, d[:, 1])
         low = step(-0.05, 0.03, d[:, 1])
         return 0.016 + 0.014 * low + 0.050 * top * step(0.0, 0.012, np.abs(d[:, 0] - part) + 0.004)
-    for count, width, high in ((6500, 0.0036, 1.0), (1500, 0.0014, 1.35)):
+    for count, width, high in ((6500, 0.0036, tall), (1500, 0.0014, 1.35 * tall)):
         roots = scalp.roots(count, m, rng)
         d = roots - c
         full = high * (0.0035 + 0.0105 * step(0.020, 0.085, d[:, 1]) * step(0.0, 0.03, np.abs(d[:, 0] - part)) + 0.004 * step(0.05, 0.085, d[:, 2]))
 
         def lift(s):
             return 0.0012 + full * np.sin(min(1.0, 0.15 + s * 1.5) * np.pi / 2) * (1 - 0.45 * s)
-        paths, normals = H.comb(scalp, roots, way, size, lift, rng, 6, 0.13)
+        paths, normals = H.comb(scalp, roots, way, size, lift, rng, 6, oil)
         put(fig, "hair", H.strips(paths, normals, width * rng.uniform(0.6, 1.3, count) * np.interp(d[:, 1], [-0.05, 0.05], [0.55, 1.0])), shades(roots), rng)
-    return dict(brow=(0.036, 0.026, 0.020), lash=(0.016, 0.012, 0.010), lashes=(80, 0.55, 0.00026), hairs=420, long=0.0088)
 
 
-def harry(fig, scalp, m, rng):
-    snow = np.array([0.56, 0.54, 0.50])
+def harry(fig, scalp, m, rng, snow=np.array([0.56, 0.54, 0.50])):
     c = scalp.middle
 
     def way(p):

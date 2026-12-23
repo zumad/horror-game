@@ -6,7 +6,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "game.h"
-#include "team_photo.h"
 #include "util.h"
 
 using glm::mat4;
@@ -368,5 +367,11 @@ void Diner::light(Game& g, View& v, float dt) {
 void Diner::card(Ui& ui, const std::string& name, float t) {
     if (name != "bowling") return;
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.55f * t});
-    if (team_) team_->draw(ui, ui.width() / 2 - 530, 70 + (1 - t) * 60, 1060, 760, t);
+    const float w = 1060, h = 760, x = (ui.width() - w) / 2, y = 70 + (1 - t) * 60, pw = w - 80;
+    ui.panel(Panel::Flat, x - 26, y - 26, w + 52, h + 52, {0.045f, 0.028f, 0.018f, t});
+    ui.panel(Panel::Paper, x, y, w, h, {0.74f, 0.71f, 0.62f, t});
+    ui.print("assets/people/team.jpg", x + 40, y + 40, pw, pw * 900 / 1470, {1, 1, 1, t});
+    const std::pair<const char*, float> men[] = {{"Carl", 0.165f}, {"Earl", 0.335f}, {"Frank", 0.480f}, {"Lou", 0.680f}, {"Sonny", 0.825f}};
+    for (const auto& [man, at] : men) ui.centered(Face::Hand, 54, x + 40 + at * pw, y + h - 74, man, {0.10f, 0.12f, 0.22f, 0.9f * t}, Ink::Paper);
+    ui.centered(Face::Italic, 32, x + w / 2, y + h - 22, "New Harken Lanes, 1955", {0.10f, 0.09f, 0.08f, t}, Ink::Paper);
 }

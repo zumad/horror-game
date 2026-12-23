@@ -53,7 +53,7 @@ add_library(story STATIC src/story.cpp src/office_script.cpp src/diner_script.cp
 target_include_directories(story PUBLIC src)
 
 add_executable(water WIN32
-  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/place.cpp src/furniture.cpp src/people.cpp src/diner_people.cpp src/team_photo.cpp src/office_world.cpp src/gatehouse_world.cpp src/diner_world.cpp src/wellhouse_world.cpp src/scenery.cpp src/ruins.cpp src/told.cpp src/street_world.cpp src/postoffice.cpp
+  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/place.cpp src/furniture.cpp src/office_world.cpp src/gatehouse_world.cpp src/diner_world.cpp src/wellhouse_world.cpp src/scenery.cpp src/ruins.cpp src/told.cpp src/street_world.cpp src/postoffice.cpp
   src/renderer.cpp src/ui.cpp src/audio.cpp src/game.cpp src/office.cpp src/diner.cpp src/gatehouse.cpp src/wellhouse.cpp src/autoplay.cpp src/figure.cpp ${EMBEDDED} ${EMBEDDED_RC})
 set_target_properties(water PROPERTIES OUTPUT_NAME WhatTheWaterWasTold)
 target_link_libraries(water PRIVATE story third_party glfw)

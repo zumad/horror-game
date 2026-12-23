@@ -3,7 +3,6 @@
 #pragma once
 #include <cmath>
 
-#include "diner_people.h"
 #include "place.h"
 #include "renderer.h"
 

@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "assets.h"
+#include "stb_image.h"
 
 static std::string source(const std::string& name) {
     std::istringstream in(asset("assets/shaders/" + name + ".glsl"));
@@ -120,4 +121,16 @@ void drawFullscreen() {
     if (!vao) glGenVertexArrays(1, &vao);
     glBindVertexArray(vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+GLuint picture(const std::string& path) {
+    const std::string file = asset(path);
+    int w = 0, h = 0, n = 0;
+    unsigned char* data = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(file.data()), static_cast<int>(file.size()), &w, &h, &n, 3);
+    if (!data) throw std::runtime_error("cannot read " + path);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    const GLuint t = texture2D(w, h, GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, data, GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    stbi_image_free(data);
+    return t;
 }

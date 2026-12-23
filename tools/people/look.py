@@ -29,20 +29,10 @@ def lamp(at, to, power, size, color):
     aim(o, at, to)
 
 
-def pictures(name, body, fig, folder):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples, scene.cycles.use_denoising = 24, True
-    scene.render.resolution_x, scene.render.resolution_y = 760, 760
-    scene.view_settings.view_transform = "AgX"
-    world = bpy.data.worlds.new("w")
-    scene.world = world
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.45, 0.48, 0.55, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.30
+def show(name, parts):
+    """Puts a figure's parts into the scene. name: whose painted skin the face has."""
     materials = {}
-    for part in fig.parts:
+    for part in parts:
         kind = part["material"]
         if kind not in materials:
             m = bpy.data.materials.new(str(kind))
@@ -87,6 +77,21 @@ def pictures(name, body, fig, folder):
         mesh.normals_split_custom_set_from_vertices([tuple(n) for n in part["normals"]])
         mesh.materials.append(materials[kind])
         bpy.context.collection.objects.link(bpy.data.objects.new(part["name"], mesh))
+
+
+def pictures(name, body, fig, folder):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples, scene.cycles.use_denoising = 24, True
+    scene.render.resolution_x, scene.render.resolution_y = 760, 760
+    scene.view_settings.view_transform = "AgX"
+    world = bpy.data.worlds.new("w")
+    scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.45, 0.48, 0.55, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.30
+    show(name, fig.parts)
     eyes = (body.sk.at["head"] + fig.bones[fig.index["eye_l"]][2] + fig.bones[fig.index["eye_r"]][2]) - body.sk.at["head"]
     eyes = eyes / 2
     lamp(eyes + [-0.9, 0.75, 1.0], eyes, 13, 0.35, (1, 0.92, 0.82))

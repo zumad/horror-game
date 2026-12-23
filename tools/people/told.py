@@ -17,6 +17,7 @@ from scipy import sparse
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+import cast
 import drape
 import figure as F
 import human
@@ -77,7 +78,7 @@ WHO = {
     "wife": dict(shape=human.macro("female", 36, muscle=0.42, weight=0.42, height=0.52), tall=1.655, worn=0.0, wears=("bodice", "skirt"), shells=50, weeds=230, seed=11, keeps="ring",
                  stand=standing(neck=0.34, head=0.30, tilt=0.16, arms=(0, 0.04), hands={
                      "l": ((0.066, 0.640, 0.118), (-0.86, 0.10, 0.20), (-0.10, 0.10, -1), (0.8, -0.7, -0.3), SPREAD)})),
-    "bowler": dict(shape=human.macro("male", 44, muscle=0.62, weight=0.66, height=0.60), tall=1.79, worn=0.05, wears=("shirt", "trousers"), shells=44, weeds=130, seed=13, keeps="shirt",
+    "bowler": dict(shape=cast.FRANK, tall=1.80, worn=0.05, wears=("shirt", "trousers"), shells=44, weeds=130, seed=13, keeps="shirt",
                    stand=standing(neck=0.24, head=0.14, tilt=0.13, arms=(0.05, 0.10), out=0.13)),
     "tall": dict(shape=human.macro("male", 66, muscle=0.36, weight=0.28, height=0.95), tall=1.93, worn=0.62, wears=("jacket", "frock", "trousers"), shells=60, weeds=170, buttons=True, seed=17,
                  stand=standing(lean=0.03, spine=(0.08, 0.20, 0.34), neck=0.62, head=0.46, tilt=0.12, arms=(0.06, 0.06))),
@@ -342,33 +343,7 @@ class Lump:
             runs = step(0.05, 0.4, noise(f, (38, 3, 38), seed + 2))
             mud = np.clip(0.10 + 0.55 * low + 0.50 * blots + 0.25 * runs, 0, 0.94)[:, None]
             return dye * (1 - mud) + mud * lake * (1 + 0.3 * noise(f, 60, seed + 3))[:, None], 0.45 + 0.4 * mud[:, 0]
-        solid, walls = drape.solid(points, faces, 0.0032)
-        front = M.normals(points, M.Mesh(faces).triangles())[:, 2]
-        panel = step(0.094, 0.090, np.abs(solid[:, 0]))[:, None] * (np.r_[front, front] > 0)[:, None]
-        dye, wet = soiled(solid, red * (1 - panel) + panel * cream)
-        fig.add("shirt", solid, walls, F.CLOTH, dye, wet=wet)
-        if plain:
-            return
-        surface = outfit.Surface(points, faces)
-        ring, outward = outfit.around_neck(body, body.neckline(*self.worn["shirt"][2:], reach=0.15), 96)
-        p, f = outfit.collar(body, surface.clear(ring, 0.001), outward, surface, stand=(0.004, 0.020), fall=(0.070, 0.046), gap=0.004, open=0.05, splay=0.9, point=0.014, thick=0.0026)
-        dye, wet = soiled(p, red)
-        fig.add("collar", p, f, F.CLOTH, dye, wet=wet)
-        top = ring[0][1] - 0.075
-        for k in range(5):
-            if k == 2:  # one is gone
-                continue
-            b, f = outfit.button(surface, 0.0, top - 0.088 * k, 0.0068, lift=0.0012)
-            fig.add("button", b, f, F.ENAMEL, (0.30, 0.27, 0.20), wet=0.4)
-        for stroke in FRANK:
-            path = []
-            for x, y in curve(stroke):
-                at, n = surface.front(0.098 + 0.034 * x, chest[1] + 0.050 + 0.034 * y + 0.004 * x)
-                path.append(at + n * 0.0016)
-            path = np.array(path)
-            path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
-            t, f = F.tube(path, 0.0017, 5)
-            fig.add("thread", t, f, F.CLOTH, (0.40, 0.34, 0.22), wet=0.1)
+        outfit.bowling(body, fig, points, faces, *self.worn["shirt"][2:], "Frank", red, cream, soiled, buttons=(0, 1, 3, 4), plain=plain)
 
     def ring(self, fig):
         sk = self.body.sk
@@ -506,27 +481,6 @@ class Lump:
                 stick(at, n2, rng.uniform(0.030, 0.062) * size ** 0.5, rng.uniform(0, 6.28), lift=rng.uniform(0, 0.7) if family > 2 else 0.0)
             left -= family
         fig.add("shells", np.concatenate(points), faces, SHELL, np.concatenate(tint), wet=0.35)
-
-
-# "Frank", the way the lady at the sporting goods store does it: one thread, chain stitch.
-FRANK = [
-    [(0.02, 0.92), (0.14, 1.02), (0.32, 1.00), (0.52, 1.05)], [(0.30, 1.00), (0.27, 0.70), (0.24, 0.35), (0.17, 0.06), (0.06, 0.00)], [(0.12, 0.55), (0.26, 0.57), (0.42, 0.60)],
-    [(0.46, 0.02), (0.50, 0.25), (0.52, 0.46), (0.58, 0.50), (0.68, 0.45), (0.70, 0.20), (0.76, 0.04), (0.86, 0.08)],
-    [(1.12, 0.42), (1.00, 0.50), (0.88, 0.34), (0.88, 0.12), (0.98, 0.02), (1.10, 0.14), (1.14, 0.42), (1.14, 0.12), (1.22, 0.03), (1.30, 0.12)],
-    [(1.30, 0.12), (1.34, 0.46), (1.36, 0.05), (1.44, 0.38), (1.54, 0.48), (1.62, 0.36), (1.62, 0.08), (1.72, 0.04), (1.80, 0.14)],
-    [(1.80, 0.14), (1.92, 0.70), (1.92, 1.02), (1.84, 0.96), (1.83, 0.40), (1.84, 0.02), (1.90, 0.34), (2.02, 0.46), (2.06, 0.36), (1.92, 0.26), (2.02, 0.06), (2.18, 0.04), (2.30, 0.14)],
-]
-
-
-def curve(points, steps=6):
-    """Catmull-Rom through the points."""
-    p = np.array([points[0], *points, points[-1]], float)
-    out = []
-    for k in range(1, len(p) - 2):
-        a, b, c, d = p[k - 1:k + 3]
-        for t in np.arange(steps) / steps:
-            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    return np.array(out + [p[-1]])
 
 
 def build(name):

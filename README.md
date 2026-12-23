@@ -4,10 +4,10 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-Four scenes can be played so far, about twenty minutes together. In the office the telephone rings and
+Five scenes can be played so far, about half an hour together. In the office the telephone rings and
 Walt Dunning takes the case. At the diner in New Harken three people tell him nobody is missing. At the
 gatehouse on the dam he goes through the missing man's desk. In the well house he finds out what kind of
-case it is.
+case it is. On Main Street, or what the water left of it, he is not the only one standing around.
 
 ![The office](docs/office.jpg)
 
@@ -18,6 +18,8 @@ case it is.
 ![What is left of Harken](docs/harken.jpg)
 
 ![The well](docs/room.jpg)
+
+![Main Street](docs/street.jpg)
 
 ## Play
 
@@ -64,23 +66,24 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/*_script.cpp` | every word of each scene |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
-| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*` | the four places, modelled in code |
-| `src/people.*` | faces, hair, hands and arms, for anybody |
-| `src/diner_people.*`, `src/team_photo.*` | Dot, Earl and Harry, and the bowling team, who are photographed once at start-up |
+| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*` | the five places, modelled in code |
 | `src/furniture.*` | what more than one place has: chairs, telephones, trees |
-| `src/scenery.cpp` | what is left of the town around the well house, near and far |
+| `src/scenery.cpp`, `src/ruins.*` | what is left of the town, near and far |
+| `tools/people/`, `assets/people/` | everybody in it, made in Blender by scripts ([how](tools/people/README.md)), and what comes out |
+| `src/figure.*`, `src/told.*` | those people in the game: they stand, breathe, blink, look and talk |
 | `src/geometry.*` | the tools they are modelled with |
 | `src/chapter.h` | what a scene is: a place, its words, and what happens there |
-| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*` | what happens in each scene |
+| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*` | what happens in each scene |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*` | every sound, synthesized at start-up |
 | `src/autoplay.*` | the player that tests it |
 
-There are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
 `src/office.*` is the shorter one to start from.
 
+The people start from MakeHuman's base body, which is in the public domain (CC0).
 Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.

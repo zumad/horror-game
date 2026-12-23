@@ -1,4 +1,7 @@
 """What each of them has on. Cloth is cut from the helper suit, dropped on the body, and then sewn onto."""
+import os
+
+import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -432,6 +435,55 @@ def dress_harry(body, fig):
         fig.add("button", p, f, LEATHER, (0.55, 0.42, 0.32))
     trousers(body, fig, (0.075, 0.068, 0.060))
     shoes(body, fig, (0.30, 0.26, 0.24))
+
+
+def stitch(surface, text, x, y, high, wide=9, slant=0.06):
+    """Letters sewn on, the way the lady at the sporting goods store does it. x, y: where they start, on the chest."""
+    curve = bpy.data.curves.new(text, "FONT")
+    curve.body = text
+    curve.font = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/fonts/LaBelleAurore.ttf"))
+    curve.resolution_u, curve.offset = 3, 0.016
+    o = bpy.data.objects.new(text, curve)
+    bpy.context.collection.objects.link(o)
+    bpy.context.view_layer.update()
+    m = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    flat = np.array([v.co[:2] for v in m.vertices])
+    faces = [list(p.vertices) for p in m.polygons]
+    bpy.data.objects.remove(o)
+    flat = (flat - flat.min(0)) * min(high / np.ptp(flat[:, 1]), wide / np.ptp(flat[:, 0]))
+    letter = np.arange(len(flat))  # where two of them cross, one lies on top
+    while True:
+        was = letter.copy()
+        for f in faces:
+            letter[f] = letter[f].min()
+        if (was == letter).all():
+            break
+    points = []
+    for (a, b), k in zip(flat, np.unique(letter, return_inverse=True)[1]):
+        at, n = surface.front(x + a, y + b + slant * a)
+        points.append(at + n * (0.0016 + 0.0004 * k))
+    return np.array(points), faces
+
+
+def bowling(body, fig, points, faces, piece, raw, name, main, panel, dyed, buttons=range(5), plain=False):
+    """A bowling shirt that already hangs: two colors, an open collar, and whose it is. dyed(points, color): color and wetness."""
+    solid, walls = drape.solid(points, faces, 0.0032)
+    front = M.normals(points, M.Mesh(faces).triangles())[:, 2]
+    middle = step(0.082, 0.079, np.abs(solid[:, 0]))[:, None] * (np.r_[front, front] > 0)[:, None]
+    color, wet = dyed(solid, main * (1 - middle) + middle * panel)
+    fig.add("shirt", solid, walls, CLOTH, color, wet=wet)
+    if plain:
+        return
+    surface = Surface(points, faces)
+    ring, outward = around_neck(body, body.neckline(piece, raw, reach=0.15), 96)
+    p, f = collar(body, surface.clear(ring, 0.001), outward, surface, stand=(0.004, 0.020), fall=(0.070, 0.046), gap=0.004, open=0.05, splay=0.9, point=0.014, thick=0.0026)
+    color, wet = dyed(p, main)
+    fig.add("collar", p, f, CLOTH, color, wet=wet)
+    for k in buttons:
+        p, f = button(surface, 0.0, ring[0][1] - 0.075 - 0.088 * k, 0.0068, lift=0.0012)
+        fig.add("button", p, f, ENAMEL, panel * 1.5, wet=0.4)
+    p, f = stitch(surface, name, 0.089, body.sk.at["spine_03"][1] + 0.080, 0.042, 0.076)
+    fig.add("thread", p, f, CLOTH, panel * 2, wet=0.1)
 
 
 DRESS = {"dot": dress_dot, "earl": dress_earl, "harry": dress_harry}

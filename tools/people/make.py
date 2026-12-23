@@ -5,6 +5,7 @@
 Needs Blender as a Python module (pip install bpy numpy scipy numba pillow) and MakeHuman's free base body,
 see README.md in this folder. --look also renders what came out; --quick leaves the skin as it was last time.
 """
+import glob
 import hashlib
 import inspect
 import os
@@ -96,7 +97,7 @@ class Body:
                 if k:
                     give(bone, np.clip(1 - np.abs(t - k), 0, 1))
         for bone, share, *_ in pose.influences(self.sk, w, rest):
-            if bone[-2:] in [f"_{s}" for s in MOVES[self.name]] and bone.split("_")[0] in ("round", "upperarm", "lowerarm", "half", "cuff", "hand", *pose.FINGERS):
+            if bone[-2:] in [f"_{s}" for s in MOVES.get(self.name, "")] and bone.split("_")[0] in ("round", "upperarm", "lowerarm", "half", "cuff", "hand", *pose.FINGERS):
                 give(bone, share)
         out["body"] = np.clip(held - sum(out.values()), 0, 1) if out else np.ones(len(rest))
         return out
@@ -113,7 +114,7 @@ def skeleton(body, fig):
     fig.bone("neck_low", "body", low, face)
     fig.bone("neck_high", "neck_low", (low + high) / 2, face)
     fig.bone("head", "neck_high", high, face)
-    for s in MOVES[body.name]:
+    for s in MOVES.get(body.name, ""):
         t = f"_{s}"
         a, b, c = (sk.at[n + t] for n in ("upperarm", "lowerarm", "hand"))
         out = b - (a + (c - a) * ((b - a) @ (c - a)) / ((c - a) @ (c - a)))
@@ -137,7 +138,7 @@ def hands(body, fig):
     name = body.name
     tone = np.array(head.LOOKS[name]["skin"])
     old = head.LOOKS[name]["age"]
-    start = {"dot": 0.30, "earl": 1.72, "harry": 1.72}[name]
+    start = {"dot": 0.30, "earl": 1.72, "harry": 1.72}.get(name, 0.45)
     faces = []
     for f in body.base.group_faces("body"):
         v = body.base.faces[f]
@@ -166,7 +167,7 @@ def hands(body, fig):
     c = c * (1 - red[:, None] * np.array([0.03, 0.30, 0.30]))
     spots = outfit.step(0.70, 0.86, outfit.noise(f32, 170, 704) * 0.5 + 0.5) * outfit.step(0.4, 0.6, outfit.noise(f32, 40, 705) * 0.5 + 0.5)
     c *= 1 - (0.9 * old * spots)[:, None] * np.array([0.22, 0.36, 0.44])
-    paint = {"dot": (0.34, 0.035, 0.035), "earl": (0.50, 0.35, 0.28), "harry": (0.54, 0.41, 0.33)}[name]
+    paint = {"dot": (0.34, 0.035, 0.035), "earl": (0.50, 0.35, 0.28), "harry": (0.54, 0.41, 0.33)}.get(name, (0.50, 0.36, 0.28))
     n = outfit.step(0.35, 0.65, nail)[:, None]
     c = c * (1 - n) + n * np.array(paint)
     fig.add("hands", points, piece.faces, F.SKIN, c, body.shares(piece.w, piece.points), wet=0.45 * n[:, 0])
@@ -192,14 +193,18 @@ def ring(body, fig):
 
 def face(body, fig, quick):
     name, sk = body.name, body.sk
-    rng = np.random.default_rng(11 + FACES[name])
+    rng = np.random.default_rng(11 + FACES.get(name, sum(name.encode())))
     balls = []
     for s in "lr":
         p = body.pos[np.unique([v for f in body.base.group_faces(f"helper-{s}-eye") for v in body.base.faces[f]])]
         fit = np.linalg.lstsq(np.c_[2 * p, np.ones(len(p))], (p ** 2).sum(1), rcond=None)[0]
         balls.append((fit[:3], float(np.sqrt(fit[3] + fit[:3] @ fit[:3]))))
     eyes = [c for c, _ in balls]
-    cache = f"{CACHE}/{name}-bake.npz"
+    cache = f"{CACHE}/{name}-bake-{hashlib.sha1(body.pos.tobytes()).hexdigest()[:12]}.npz"  # another shape, another skin
+    if not os.path.exists(cache):
+        quick = False
+        for old in glob.glob(f"{CACHE}/{name}-bake-*.npz"):
+            os.remove(old)
     made = head.make(name, body.pos, None, None if os.path.exists(cache) else cache)
     points, faces, rows, used = made["points"], made["faces"], made["matrix"], made["used"]
     scalp = hair.Scalp(points, faces, eyes)
@@ -208,8 +213,9 @@ def face(body, fig, quick):
     if not quick:
         head.texture(name, made, body.pos, cache, grows, brow.mask, CACHE)
         color, relief = (np.asarray(Image.open(f"{CACHE}/{name}-{k}.png")) for k in ("skin", "relief"))
-        Image.fromarray(color[..., :3]).save(f"{OUT}/{name}-skin.jpg", quality=90, subsampling=0)
-        Image.fromarray(np.dstack([relief[..., :2], color[..., 3]])).save(f"{OUT}/{name}-relief.jpg", quality=88, subsampling=0)
+        if name in cast.CAST:
+            Image.fromarray(color[..., :3]).save(f"{OUT}/{name}-skin.jpg", quality=90, subsampling=0)
+            Image.fromarray(np.dstack([relief[..., :2], color[..., 3]])).save(f"{OUT}/{name}-relief.jpg", quality=88, subsampling=0)
 
     # What the face does: a blink, and an open mouth.
     fields = {}
