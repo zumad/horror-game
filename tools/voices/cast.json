@@ -5,7 +5,9 @@
     "moods": {
       "dry": {"how": "Deadpan and wry, half amused, half worn out. Lets the ends of sentences drop.", "says": "The rent was due on Friday, and I had a dollar ten and a sandwich. I've had worse weeks. I just couldn't think when."},
       "low": {"how": "Hushed and wary, almost under his breath, slower, as though something in the dark might be listening. No humor left.", "says": "There was somebody standing at the end of the hall. I waited for him to move. He was waiting for me to do the same."},
-      "kind": {"how": "Very gentle and very sad, speaking softly to a small child who is asleep, with a catch in his voice that he is trying to hide.", "says": "Easy now. Nobody's cross with you. I'm just going to sit here a while, if that's all right with you."}
+      "kind": {"how": "Very gentle and very sad, speaking softly to a small child who is asleep, with a catch in his voice that he is trying to hide.", "says": "Easy now. Nobody's cross with you. I'm just going to sit here a while, if that's all right with you."},
+      "empty": {"how": "Perfectly calm and pleasant, with nothing behind it. No grief, no humor, no interest. A man reading somebody else's mail aloud.", "says": "There was a coat on the chair, a small one. I don't know whose it was. I hung it up and I went to bed."},
+      "breaking": {"how": "On the telephone, crying and trying to speak through it. Hoarse and unsteady, full of hope and shame, stopping to get his breath.", "says": "I'm all right. I'm all right. I only wanted to hear you say it. Don't hang up. Please, just stay there a minute."}
     }
   },
   "helen": {
@@ -47,6 +49,24 @@
   "girl": {
     "speaks": ["girl"],
     "voice": "A girl of seven, American, 1950s Boston child. Small, clear, slightly husky voice. Natural and quiet, never cute, never a cartoon.",
-    "moods": {"tired": {"how": "Tired and a little lonely at the end of a long day outdoors, but polite about it.", "says": "I don't want to play this one any more. Is it nearly time to go home? It's getting cold."}}
+    "moods": {
+      "tired": {"how": "Tired and a little lonely at the end of a long day outdoors, but polite about it.", "says": "I don't want to play this one any more. Is it nearly time to go home? It's getting cold."},
+      "patient": {"how": "Quiet, patient and trusting, talking to her father when he hasn't answered. Kind to him. Not frightened and never frightening.", "says": "It's all right. I can wait. I know you're thinking. You can tell me when you're ready."}
+    }
+  },
+  "edith": {
+    "speaks": ["edith"],
+    "voice": "Female, about thirty, American, country woman from the hills of western Massachusetts in the 1920s. Gentle, clear, plain mezzo with warmth in it. Unhurried, natural, never theatrical.",
+    "moods": {"gentle": {"how": "Tender and certain, coaxing a small boy at bedtime, with something sad kept back.", "says": "Hush now, my love. You've had a long day of it. Lie down and let it all go, and I'll sit by you."}}
+  },
+  "lorraine": {
+    "speaks": ["lorraine"],
+    "voice": "Female, mid thirties, American, Boston, 1950s. A tired, smoky, intelligent mezzo. Natural film acting, close to a telephone.",
+    "moods": {"woken": {"how": "Just woken by the telephone before dawn. Whispering, breath held, afraid to hope.", "says": "Who is this? It's so early. Is something wrong? Please, just tell me what it is."}}
+  },
+  "child": {
+    "speaks": ["child"],
+    "voice": "A girl of eight, American, 1950s. Clear, small, careful voice on a telephone. Natural, never cute, never a cartoon.",
+    "moods": {"polite": {"how": "Very polite and brave, asking a grown-up stranger for help, trying to get the words right.", "says": "Hello? Excuse me, please. My aunt gave me this number. Is it all right if I ask you something?"}}
   }
 }

@@ -5,3 +5,6 @@ walt-n-d-something-i | N. D... something. I need glasses.
 walt-mr-pask-your-wifes | Mr. Pask? Your wife's been asking for...
 walt-tige | Tyke.
 walt-hello-tige | Hello, Tyke.
+# These two break off: master.sh cuts them short.
+girl-yan-tan-teth | Yan. Tan. Tethera. Methera.
+lorraine-she-was | She was the funniest little thing you ever saw.
