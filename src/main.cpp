@@ -153,16 +153,19 @@ int run(const Arguments& args) {
     DinerPlace counter;
     GatehousePlace yard;
     StreetPlace street;
+    SchoolPlace ruin(false), lesson(true);
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
     const bool pictures = !args.autoplay || !args.auto_.shots.empty();
     std::thread midnight([&] { counter.build(); });
     std::thread uphill([&] { street.build(); });
+    std::thread top([&] { ruin.build(), lesson.build(); });
     world.build();
     room.build();
     yard.build();
     midnight.join();
     uphill.join();
+    top.join();
     sounds.join();
     Renderer renderer;
     if (pictures) {
@@ -172,13 +175,16 @@ int run(const Arguments& args) {
         renderer.load(counter, ui);
         renderer.load(yard, ui);
         renderer.load(street, ui);
+        renderer.load(ruin, ui);
+        renderer.load(lesson, ui);
     }
     Office office(room);
     Diner diner(counter);
     Gatehouse gatehouse(yard);
     WellHouse wellhouse(world);
     PostOffice postoffice(street);
-    Game game({office, diner, gatehouse, wellhouse, postoffice}, audio, pictures ? &renderer : nullptr, settings);
+    School school(ruin, lesson);
+    Game game({office, diner, gatehouse, wellhouse, postoffice, school}, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
 
     if (args.autoplay) {

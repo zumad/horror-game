@@ -4,10 +4,11 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-Five scenes can be played so far, about half an hour together. In the office the telephone rings and
+Six scenes can be played so far, about forty minutes together. In the office the telephone rings and
 Walt Dunning takes the case. At the diner in New Harken three people tell him nobody is missing. At the
 gatehouse on the dam he goes through the missing man's desk. In the well house he finds out what kind of
-case it is. On Main Street, or what the water left of it, he is not the only one standing around.
+case it is. On Main Street, or what the water left of it, he is not the only one standing around. In the
+schoolroom somebody is waiting for him, and the water comes back.
 
 ![The office](docs/office.jpg)
 
@@ -20,6 +21,10 @@ case it is. On Main Street, or what the water left of it, he is not the only one
 ![The well](docs/room.jpg)
 
 ![Main Street](docs/street.jpg)
+
+![The schoolroom](docs/school.jpg)
+
+![The schoolroom, with the lake in it](docs/lesson.jpg)
 
 ## Play
 
@@ -66,14 +71,14 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/*_script.cpp` | every word of each scene |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
-| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*` | the five places, modelled in code |
+| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*` | the places, modelled in code. The school is there twice: as a ruin, and as it was |
 | `src/furniture.*` | what more than one place has: chairs, telephones, trees |
 | `src/scenery.cpp`, `src/ruins.*` | what is left of the town, near and far |
 | `tools/people/`, `assets/people/` | everybody in it, made in Blender by scripts ([how](tools/people/README.md)), and what comes out |
 | `src/figure.*`, `src/told.*` | those people in the game: they stand, breathe, blink, look and talk |
 | `src/geometry.*` | the tools they are modelled with |
 | `src/chapter.h` | what a scene is: a place, its words, and what happens there |
-| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*` | what happens in each scene |
+| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*` | what happens in each scene |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*` | every sound, synthesized at start-up |

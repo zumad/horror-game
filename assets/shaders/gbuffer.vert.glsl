@@ -8,12 +8,14 @@ layout(location = 6) in vec4 aWeights;
 layout(location = 7) in vec2 aUv;
 layout(location = 8) in vec3 aBlink;
 layout(location = 9) in vec3 aOpen;
+layout(location = 10) in vec3 aMood;
 uniform vec4 uJaw;  // the hinge, and how far it is open, radians
 uniform mat4 uViewProj, uModel;
-// People made in Blender (figure.h) hang on bones, blink and open their mouths.
+// People made in Blender (figure.h) hang on bones, blink, open their mouths and change their faces.
 uniform int uFigure;
 uniform mat4 uBones[48];
-uniform vec2 uFace;  // how far the eyes are shut and the mouth is open, times the reach of both
+uniform vec4 uFace;  // how far the eyes are shut, the mouth is open, the face has changed and the hair floats, times the reach of them all
+uniform float uSway;
 out vec3 vWorld, vLocal, vNormal;
 out vec4 vTint;
 out vec2 vUv;
@@ -28,7 +30,8 @@ void main() {
     if (uFigure == 1) {
         ivec4 b = ivec4(aBones + 0.5);
         mat4 bone = uBones[b.x] * aWeights.x + uBones[b.y] * aWeights.y + uBones[b.z] * aWeights.z + uBones[b.w] * aWeights.w;
-        w = uModel * vec4((bone * vec4(aPos + aBlink * uFace.x + aOpen * uFace.y, 1.0)).xyz, 1.0);
+        float mood = abs(aMaterial - 27.0) < 0.5 ? uFace.w * (0.85 + 0.15 * sin(uSway + 6.28 * aTint.a)) : uFace.z;
+        w = uModel * vec4((bone * vec4(aPos + aBlink * uFace.x + aOpen * uFace.y + aMood * mood, 1.0)).xyz, 1.0);
         vNormal = mat3(bone) * aNormal;
         vTint.rgb *= vTint.rgb;
     }

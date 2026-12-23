@@ -30,6 +30,7 @@ struct Framed {
     float lost, roofLost[2];      // how much of the siding has gone, and of each side of the roof
     std::vector<Opening> front, left, right, back;  // seen from outside, each from its own left
     bool lined = false;           // boards on the inside too
+    bool fresh = false;           // as it was before the water: glass, paint and no weed
 };
 // The front runs along +x from the origin and faces +z. The floor is at 0.
 Mesh framed(const Framed& f, uint32_t seed);

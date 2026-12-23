@@ -104,7 +104,7 @@ void main() {
             vec3 r = reflect(ray, g.xyz);
             if (clear > 0.01) col += fres * clear * mirror(p + g.xyz * 0.015, r, inHouse(p) > 0.5 ? room(p, r) : night(r));
         }
-    } else if (d < 1.0 && inHouse(p) < 0.5) {
+    } else if (d < 1.0 && uRoom != 2 && inHouse(p) < 0.5) {
         vec4 g = texture(uNormal, vUv);
         n = g.xyz;
         smoothness = g.a < -0.5 ? 0.0 : 1.0 - smoothstep(0.05, 0.17, texture(uAlbedo, vUv).a);
@@ -157,7 +157,7 @@ void main() {
         oColor = vec4(col, 1.0);
         return;
     }
-    if (d >= 1.0) col = nightSky(ray);
+    if (d >= 1.0) col = uRoom == 2 ? vec3(0.0) : nightSky(ray);
     vec4 f = fogAt(vUv, d);
     float t = (uWindowZ - uEye.z) / (abs(ray.z) < 1e-4 ? 1e-4 : ray.z);
     vec3 q = uEye + ray * t;

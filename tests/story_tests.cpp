@@ -84,6 +84,44 @@ static void thePostOfficeAddsUp() {
     CHECK(s.leave() && !s.script().leaving.empty() && !s.script().notYet.empty());
 }
 
+static void onlyTheWatchSaysSheIsDead() {
+    Story s(schoolScript());
+    const FindingDef& f = s.script().finding;
+    CHECK(f.text.size() == f.gaps.size() + 1);
+    std::set<std::string> ids;
+    for (const auto& e : s.script().examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.lines.empty() && (!e.prompt.empty() || e.id == "face"));  // he does that by himself
+    }
+    for (const auto& id : f.needs) CHECK(s.find(id) && !s.find(id)->fact.empty());
+    for (const char* id : {"found", "answer", "hold", "breath", "not-him", "no-card", "no-daybook", "no-name", "flooded"}) CHECK(s.script().asides.count(id) == 1);
+    CHECK(f.text.back() == "." && f.text[2].find(f.fades) != std::string::npos);  // the part she takes with her
+    for (const auto& id : f.needs)
+        if (id != "watch-open") s.examine(id);
+    CHECK(s.stage() == Stage::Searching);
+    s.examine("watch-open");
+    CHECK(s.stage() == Stage::Reasoning);
+    int solved = 0;
+    for (int k = 0; k < 18; ++k) {
+        Story t(schoolScript());
+        gather(t);
+        answer(t, k % 3, k / 3 % 2, k / 6);
+        if (t.attempt().solved) {
+            ++solved;
+            CHECK(k % 3 == 0 && k / 3 % 2 == 1 && k / 6 == 2);
+        }
+    }
+    CHECK(solved == 1);
+    answer(s, 0, 1, 2);
+    CHECK(s.attempt().solved && s.stage() == Stage::Solved);
+    // Whatever he told her before, he tells her this.
+    CHECK(s.script().call.choices.size() == 1);
+    s.ring();
+    CHECK(s.pickUp().size() == 2);
+    CHECK(s.choose(0).reports && s.findingState() == FindingState::Told);
+    CHECK(s.leave() && !s.script().leaving.empty() && !s.script().notYet.empty());
+}
+
 static void theDinerIsWellFormed() {
     Story s(dinerScript());
     std::set<std::string> ids;
@@ -222,6 +260,7 @@ int main() {
     theOfficeIsWellFormed();
     theDinerIsWellFormed();
     thePostOfficeAddsUp();
+    onlyTheWatchSaysSheIsDead();
     theDinerIsMissingFour();
     theGatehouseIsWellFormed();
     theStairKeyMovedUpOne();

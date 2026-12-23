@@ -373,7 +373,7 @@ std::vector<Game::Item> Game::menuItems() const {
     const char* detail[] = {"Low", "Medium", "High"};
     switch (screen_) {
         case Screen::Title: return {{"Begin", ""}, {"Choose a scene", ""}, {"Options", ""}, {"Quit", ""}};
-        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {"Back", ""}};
+        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
             return {{"Look speed", look}, {"Volume", volume}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
@@ -417,7 +417,8 @@ void Game::choose(int item, int direction) {
         if (item == 2) begin(scenes_.gatehouse);
         if (item == 3) begin(scenes_.wellhouse);
         if (item == 4) begin(scenes_.postoffice);
-        if (item == 5) screen_ = Screen::Title, menuItem_ = 1;
+        if (item == 5) begin(scenes_.school);
+        if (item == 6) screen_ = Screen::Title, menuItem_ = 1;
     } else if (screen_ == Screen::Paused) {
         if (item == 0) screen_ = Screen::Playing;
         if (item == 1) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
@@ -485,7 +486,7 @@ void Game::drawSubtitle(Ui& ui) {
     const float total = reading(l.text), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_);
     const Face face = l.who == Voice::Narration ? Face::Italic : Face::Serif;
     struct Speaker { const char* name; vec4 color; };
-    const Speaker speakers[] = {{"", {0.80f, 0.78f, 0.72f, 1}}, {"", {0.93f, 0.90f, 0.82f, 1}}, {"Helen: ", {0.70f, 0.78f, 0.80f, 1}}, {"Dot: ", {0.90f, 0.79f, 0.68f, 1}}, {"Earl: ", {0.74f, 0.80f, 0.70f, 1}}, {"Harry: ", {0.80f, 0.76f, 0.86f, 1}}};
+    const Speaker speakers[] = {{"", {0.80f, 0.78f, 0.72f, 1}}, {"", {0.93f, 0.90f, 0.82f, 1}}, {"Helen: ", {0.70f, 0.78f, 0.80f, 1}}, {"Dot: ", {0.90f, 0.79f, 0.68f, 1}}, {"Earl: ", {0.74f, 0.80f, 0.70f, 1}}, {"Harry: ", {0.80f, 0.76f, 0.86f, 1}}, {"Howard: ", {0.82f, 0.80f, 0.70f, 1}}};
     const Speaker& speaker = speakers[static_cast<size_t>(l.who)];
     const vec4 color = speaker.color;
     const float size = 36, step = 46;
@@ -584,8 +585,9 @@ void Game::drawBook(Ui& ui) {
     ui.panel(Panel::Flat, x + 84, fy - 34, W - 170, 1.6f, {0.1f, 0.1f, 0.13f, 0.5f});
     const float size = 60, step = 78, left = x + 84, right = x + W - 84;
     float px = left, py = fy + 42;
-    const float faded = state == FindingState::Told ? glm::clamp(inkFade_, 0.0f, 1.0f) : 0.0f;
-    if (faded >= 1) {
+    const float gone = state == FindingState::Told ? glm::clamp(inkFade_, 0.0f, 1.0f) : 0.0f;
+    bool going = f.fades.empty();  // from here on the ink is going
+    if (going && gone >= 1) {
         ui.centered(Face::Type, 19, ui.width() / 2, y + H + 44, "Tab   put it away", alpha(kDim, t));
         return;
     }
@@ -598,7 +600,8 @@ void Game::drawBook(Ui& ui) {
             const bool stop = word == "." || word == ",";
             if (stop) px -= space;
             else if (px + w > right) px = left, py += step;
-            ui.text(Face::Hand, size, px, py, word, kInk, Ink::Paper, faded);
+            going |= word == f.fades;
+            if (!going || gone < 1) ui.text(Face::Hand, size, px, py, word, kInk, Ink::Paper, going ? gone : 0.0f);
             px += w + space;
             word.clear();
         };
@@ -625,9 +628,9 @@ void Game::drawBook(Ui& ui) {
             ui.panel(Panel::Flat, px - 6, py + 14, w + 12, on ? 3.0f : 1.6f, {0.1f, 0.1f, 0.13f, 0.7f});
             hot_.push_back({px - 6, py - 40, w + 12, 60});
         }
-        if (sel >= 0) {
+        if (sel >= 0 && !(going && gone >= 1)) {
             const std::string& o = g.options[static_cast<size_t>(sel)];
-            ui.text(Face::Hand, size, px + (w - ui.measure(Face::Hand, size, o)) / 2, py, o, state == FindingState::Open ? kPencil : kInk, Ink::Paper, faded);
+            ui.text(Face::Hand, size, px + (w - ui.measure(Face::Hand, size, o)) / 2, py, o, state == FindingState::Open ? kPencil : kInk, Ink::Paper, going ? gone : 0.0f);
         }
         px += w + space;
     }
@@ -645,16 +648,21 @@ void Game::drawBook(Ui& ui) {
 }
 
 void Game::drawChoices(Ui& ui) {
-    float y = 560;
-    const float x = ui.width() / 2 - 250;
-    ui.panel(Panel::Flat, x - 40, y - 60, 580, 90.0f * static_cast<float>(choices_.size()) + 60, {0, 0, 0, 0.55f});
-    for (int k = 0; k < static_cast<int>(choices_.size()); ++k, y += 90) {
+    float wide = 500, step = 62;
+    for (const Choice& c : choices_) {
+        wide = std::max(wide, ui.measure(Face::Type, 30, "0.  " + c.label) + 30);
+        if (!c.detail.empty()) step = 90;
+    }
+    const float n = static_cast<float>(choices_.size()), x = ui.width() / 2 - wide / 2;
+    float y = 830 - step * n;
+    ui.panel(Panel::Flat, x - 40, y - 60, wide + 80, step * n + (step > 62 ? 60.0f : 80.0f), {0, 0, 0, 0.55f});
+    for (int k = 0; k < static_cast<int>(choices_.size()); ++k, y += step) {
         const Choice& c = choices_[static_cast<size_t>(k)];
         const bool on = k == choice_;
         if (on) ui.panel(Panel::Flat, x - 22, y - 34, 4, c.detail.empty() ? 42.0f : 62.0f, kPale);
         ui.text(Face::Type, 30, x, y, std::to_string(k + 1) + ".  " + c.label, on ? kPale : alpha(kDim, 0.8f));
         if (!c.detail.empty()) ui.text(Face::Italic, 24, x + 52, y + 30, c.detail, alpha(on ? kPale : kDim, 0.75f));
-        hot_.push_back({x - 40, y - 44, 580, 84});
+        hot_.push_back({x - 40, y - 44, wide + 80, step - 6});
     }
 }
 
@@ -666,7 +674,7 @@ void Game::drawMenu(Ui& ui) {
     if (screen_ == Screen::Title) {
         ui.text(Face::Type, 82, left, 330, "What the Water", alpha(kPale, a));
         ui.text(Face::Type, 82, left, 420, "Was Told", alpha(kPale, a));
-        ui.text(Face::Type, 24, left + 4, 476, "The first five scenes", alpha(kDim, a));
+        ui.text(Face::Type, 24, left + 4, 476, "The first six scenes", alpha(kDim, a));
     } else if (screen_ == Screen::Ended) {
         const float cx = ui.width() / 2;
         chapter_->ending(ui, titleAge_);

@@ -29,9 +29,9 @@ import stance
 
 OUT = os.environ.get("PEOPLE_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/people"))
 CACHE = os.environ.get("PEOPLE_CACHE", "/tmp/people-cache")
-MOVES = {"dot": "lr", "earl": "r", "harry": ""}  # whose arms the game moves
-GRIP = {"dot": {"l": stance.HOLD}}               # and the other thing a hand can do
-FACES = {"dot": 0, "earl": 1, "harry": 2}
+MOVES = {"dot": "lr", "earl": "r", "harry": "", "howard": "r"}  # whose arms the game moves
+GRIP = {"dot": {"l": stance.HOLD}, "howard": {"r": stance.HOLD}}               # and the other thing a hand can do
+FACES = {"dot": 0, "earl": 1, "harry": 2, "howard": 3}
 
 
 class Body:
@@ -138,7 +138,7 @@ def hands(body, fig):
     name = body.name
     tone = np.array(head.LOOKS[name]["skin"])
     old = head.LOOKS[name]["age"]
-    start = {"dot": 0.30, "earl": 1.72, "harry": 1.72}.get(name, 0.45)
+    start = {"dot": 0.30, "earl": 1.72, "harry": 1.72, "howard": 1.72}.get(name, 0.45)
     faces = []
     for f in body.base.group_faces("body"):
         v = body.base.faces[f]
@@ -167,7 +167,7 @@ def hands(body, fig):
     c = c * (1 - red[:, None] * np.array([0.03, 0.30, 0.30]))
     spots = outfit.step(0.70, 0.86, outfit.noise(f32, 170, 704) * 0.5 + 0.5) * outfit.step(0.4, 0.6, outfit.noise(f32, 40, 705) * 0.5 + 0.5)
     c *= 1 - (0.9 * old * spots)[:, None] * np.array([0.22, 0.36, 0.44])
-    paint = {"dot": (0.34, 0.035, 0.035), "earl": (0.50, 0.35, 0.28), "harry": (0.54, 0.41, 0.33)}.get(name, (0.50, 0.36, 0.28))
+    paint = {"dot": (0.34, 0.035, 0.035), "earl": (0.50, 0.35, 0.28), "harry": (0.54, 0.41, 0.33), "howard": (0.47, 0.38, 0.35)}.get(name, (0.50, 0.36, 0.28))
     n = outfit.step(0.35, 0.65, nail)[:, None]
     c = c * (1 - n) + n * np.array(paint)
     fig.add("hands", points, piece.faces, F.SKIN, c, body.shares(piece.w, piece.points), wet=0.45 * n[:, 0])
@@ -217,13 +217,15 @@ def face(body, fig, quick):
             Image.fromarray(color[..., :3]).save(f"{OUT}/{name}-skin.jpg", quality=90, subsampling=0)
             Image.fromarray(np.dstack([relief[..., :2], color[..., 3]])).save(f"{OUT}/{name}-relief.jpg", quality=88, subsampling=0)
 
-    # What the face does: a blink, and an open mouth.
+    # What the face does: a blink, an open mouth, and for some another face altogether.
     fields = {}
-    for key, units in (("blink", ("eyeBlinkLeft", "eyeBlinkRight")), ("jaw", ("jawOpen",))):
+    other, rest = cast.MOOD.get(name), cast.REST.get(name, {})
+    change = {u: other.get(u, 0) - rest.get(u, 0) for u in {**other, **rest}} if other else {}
+    for key, units in (("blink", {"eyeBlinkLeft": 1, "eyeBlinkRight": 1}), ("jaw", {"jawOpen": 1}), ("mood", change)):
         d = np.zeros_like(body.pos)
-        for u in units:
+        for u, much in units.items():
             where, by = human.target(u)
-            d[where] += by * 0.1
+            d[where] += by * 0.1 * much
         fields[key] = d @ sk.by["head"].T
     weights = body.weigh(rows, used)
     posed = pose.bend(sk, weights, points)
@@ -235,16 +237,17 @@ def face(body, fig, quick):
     old = np.array([k[0] for k in first])
     split = np.array(index).reshape(-1, 4)
     fig.add("face", posed[old], [list(f) for f in split], F.FACE, (1, 1, 1), {b: np.broadcast_to(w, (len(points),))[old] for b, w in body.shares(weights, points).items()},
-            uv=np.array([k[1:] for k in first]), normals=normals[old], blink=(rows @ fields["blink"][used])[old], jaw=(rows @ fields["jaw"][used])[old])
+            uv=np.array([k[1:] for k in first]), normals=normals[old], blink=(rows @ fields["blink"][used])[old], jaw=(rows @ fields["jaw"][used])[old], mood=(rows @ fields["mood"][used])[old])
 
     before = len(fig.parts)
     hairs = barber.CUT[name](fig, scalp, grows, rng)
     if name == "harry":
         barber.spectacles(fig, eyes, scalp)
     p, t, uv, n, _ = brow.hairs(scalp, hairs["hairs"], hairs["long"], rng, 0.00040)
-    fig.add("brows", p, t, F.SKIN, np.asarray(hairs["brow"]) * 0.9, "head", uv, n)
+    fig.add("brows", p, t, F.SKIN, np.asarray(hairs["brow"]) * 0.9, "head", uv, n, mood=(rows @ fields["mood"][used] @ sk.by["head"])[scalp.tree.query(p)[1]])
     for part in fig.parts[before:]:
         part["points"], part["normals"] = body.rigid(part["points"]), body.rigid(part["normals"], turn_only=True)
+        part["mood"] = body.rigid(part["mood"], turn_only=True)
 
     placed = body.rigid(body.pos)
     count, reach, width = hairs["lashes"]
@@ -253,8 +256,8 @@ def face(body, fig, quick):
             strip = hair.lash_rows([body.base.faces[f] for f in body.base.group_faces(f"helper-{s}-eyelashes-{row}")])
             lid = placed[:13380][np.linalg.norm(placed[:13380] - body.rigid(eyes["lr".index(s)][None])[0], axis=1) < 0.03]
             gap = [np.min(np.linalg.norm(lid[None] - placed[strip[:, k]][:, None], axis=2), 1).mean() for k in (0, -1)]
-            p, t, (b, j) = hair.lashes(strip, gap[0] < gap[1], [placed, fields["blink"], fields["jaw"]], int(count * (0.5 + 0.5 * share)), reach * (0.6 + 0.4 * share), width, rng)
-            fig.add("lashes", p, t, F.SKIN, hairs["lash"], "head", blink=b, jaw=j)
+            p, t, (b, j, o) = hair.lashes(strip, gap[0] < gap[1], [placed, fields["blink"], fields["jaw"], fields["mood"]], int(count * (0.5 + 0.5 * share)), reach * (0.6 + 0.4 * share), width, rng)
+            fig.add("lashes", p, t, F.SKIN, hairs["lash"], "head", blink=b, jaw=j, mood=o)
 
     for (c, r), s in zip(balls, "lr"):
         at = body.rigid(c[None])[0]
@@ -264,7 +267,7 @@ def face(body, fig, quick):
     for part, tint, material in (("upper-teeth", (0.50, 0.44, 0.33), F.ENAMEL), ("lower-teeth", (0.46, 0.40, 0.30), F.ENAMEL), ("tongue", (0.32, 0.10, 0.09), F.SKIN)):
         quads, u = M.pick([body.base.faces[f] for f in body.base.group_faces(f"helper-{part}")], len(body.pos))
         f, m, _ = M.smooth(quads, len(u), 1)
-        fig.add(part, m @ placed[u], f, material, np.array(tint) * 0.8, "head", jaw=m @ fields["jaw"][u], wet=0.6)
+        fig.add(part, m @ placed[u], f, material, np.array(tint) * 0.8, "head", jaw=m @ fields["jaw"][u], mood=m @ fields["mood"][u], wet=0.6)
 
 
 def build(name, quick=False):

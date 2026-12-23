@@ -62,7 +62,7 @@ void main() {
     float td = length(q), cone = torchCone(q);
     if (cone > 0.001 && uTorchColor.r > 0.0) {
         float lit = torchShadow(p, n);
-        sum += (skin ? skinLit(albedo, g0.a, n, v, -q / td, lit) : brdf(albedo, g0.a, g1.a, n, v, -q / td) * lit) * uTorchColor * cone * torchFalloff(td) * PI * mix(1.0, ao, 0.35);
+        sum += (skin ? skinLit(albedo, g0.a, n, v, -q / td, lit) : brdf(albedo, g0.a, g1.a, n, v, -q / td) * lit) * uTorchColor * cone * torchFalloff(td) * torchTaken(td, under(p)) * PI * mix(1.0, ao, 0.35);
     }
 
     // What the lit patch throws back into the room.
@@ -76,12 +76,13 @@ void main() {
     sum += albedo * uTorchColor * 0.007 / (td * td + 0.4) * max(dot(n, -q / td), 0.0) * ao;
 
     // The night: gray from above outside, next to nothing inside.
-    float up = n.y * 0.5 + 0.5, open = uRoom == 1 || uKeyAt.w > 1.5 ? 1.0 : 1.0 - roof;
+    float up = n.y * 0.5 + 0.5, open = uRoom > 0 || uKeyAt.w > 1.5 ? 1.0 : 1.0 - roof, wet = under(p);
     vec3 sky = mix(vec3(0.0075, 0.0088, 0.0106), vec3(0.021, 0.0255, 0.031), up);
     vec3 dark = vec3(0.0021, 0.0023, 0.0027);
+    vec3 deep = mix(vec3(0.0030, 0.0125, 0.0092), vec3(0.0125, 0.0480, 0.0350), up) * mix(1.0, 0.30, house) * mix(1.0, passing(p), 0.6);
     vec3 indoors = p - uHouseAt;
-    float doorway = house * smoothstep(-2.5, 4.0, indoors.z) * smoothstep(1.9, 0.3, abs(indoors.x)) * max(dot(n, vec3(0.0, 0.25, 0.97)), 0.0) * float(1 - uRoom) * (1.0 - uHouseOpen);
-    sum += albedo * (mix(sky, dark, mix(house, roof, 0.85)) + vec3(0.008, 0.010, 0.013) * doorway) * ao * PI;
+    float doorway = house * smoothstep(-2.5, 4.0, indoors.z) * smoothstep(1.9, 0.3, abs(indoors.x)) * max(dot(n, vec3(0.0, 0.25, 0.97)), 0.0) * float(uRoom == 0) * (1.0 - uHouseOpen);
+    sum += albedo * mix(mix(sky, dark, mix(house, roof, 0.85)) + vec3(0.008, 0.010, 0.013) * doorway, deep, wet) * ao * PI;
     for (int i = 0; i < 6; ++i) {
         vec3 to = uGlowAt[i] - p;
         float d2 = dot(to, to);
@@ -107,7 +108,7 @@ void main() {
     sum += (1.0 - house) * brdf(albedo, max(g0.a, 0.12), g1.a, n, v, ll) * vec3(1.0, 0.62, 0.30) * 190.0 / ld2 * exp(-sqrt(ld2) * 0.018);
     // Wet ground holds a little of the gray sky. Standing water gets a true reflection later.
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-    sum += (1.0 - house) * fres * pow(1.0 - g0.a, 2.0) * smoothstep(0.12, 0.25, g0.a) * vec3(0.012, 0.015, 0.018) * ao;
+    sum += (1.0 - wet) * (1.0 - house) * fres * pow(1.0 - g0.a, 2.0) * smoothstep(0.12, 0.25, g0.a) * vec3(0.012, 0.015, 0.018) * ao;
     if (any(isnan(sum)) || any(isinf(sum))) sum = vec3(0.0);
     oColor = vec4(sum, 1.0);
 }

@@ -32,6 +32,10 @@ struct View {
     struct Person { size_t which; glm::mat4 at; Figure::Pose pose; };
     std::vector<Person> people;  // the place's figures, the same way
     float water = -9;     // level, or far below when there is none
+    float fill = 1000;    // the lake coming back from the top down: above this height it is there
+    float murk = 0;       // what it has stirred up
+    float pass = 100;     // where something wide is on its way across the light, meters
+    float wet = 0;        // 1: the eye is in it
     float time = 0;
     float exposure = 1.6f, fade = 1, dread = 0, gamma = 1, grain = 0.035f;
 };

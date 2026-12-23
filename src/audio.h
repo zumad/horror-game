@@ -13,6 +13,7 @@ enum class Sound {
     ShopBell, China, Pour, RunOut,  // the diner
     Engine, Tick, CarDoor, Door, IronDoor, Keys, KeyTurn, KeyStuck,  // the gatehouse
     Drag, Dial,  // the post office
+    Chalk, Lid, DeepBell, Gasp,  // the schoolroom
     Count,
 };
 
@@ -21,6 +22,7 @@ struct Ambience {
     float wind = 0, drone = 0, well = 0, line = 0, water = 0, rain = 0, buzz = 0;
     float juke = 0, grill = 0, wall = 0;  // the diner, and how much wall there is between
     float room = 0;  // 0 open air, 1 the stone room's echo
+    float under = 0;  // 1: his ears are under water
 };
 
 class Audio {

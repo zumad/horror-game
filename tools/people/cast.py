@@ -50,11 +50,33 @@ HARRY = {
     "asym/asym-nose-3-l": 0.4, "asym/asym-brown-1-r": 0.4, "asym/asym-cheek-1-l": 0.4, "asym/asym-ear-1-r": 0.4, "asym/asym-mouth-1-l": 0.35,
 }
 
+HOWARD = {
+    **macro("male", 57, muscle=0.62, weight=0.72, height=0.60),
+    # Built like someone who could lift the thing he is measuring. Thirty years of looking up at walls.
+    "head/head-square": 0.30, "head/head-scale-horiz-incr": 0.20, "head/head-age-incr": 0.35, "head/head-fat-incr": 0.12, "head/head-scale-depth-incr": 0.15,
+    "forehead/forehead-scale-vert-incr": 0.20, "forehead/forehead-temple-decr": 0.15,
+    "eyebrows/eyebrows-trans-forward": 0.35, "eyebrows/eyebrows-angle-down": 0.15,
+    "eyes/*-eye-bag-incr": 0.60, "eyes/*-eye-eyefold-down": 0.30, "eyes/*-eye-corner2-down": 0.25, "eyes/*-eye-scale-incr": 0.15,
+    "nose/nose-scale-vert-incr": 0.15, "nose/nose-width1-incr": 0.25, "nose/nose-width2-incr": 0.30, "nose/nose-width3-incr": 0.20, "nose/nose-hump-incr": 0.20,
+    "cheek/*-cheek-bones-incr": 0.30, "cheek/*-cheek-volume-incr": 0.05, "cheek/*-cheek-inner-decr": 0.20,
+    "chin/chin-width-incr": 0.30, "chin/chin-bones-incr": 0.25, "chin/chin-prominent-incr": 0.20, "neck/neck-scale-horiz-incr": 0.30, "neck/neck-double-incr": 0.25,
+    "mouth/mouth-scale-horiz-incr": 0.30, "mouth/mouth-upperlip-volume-decr": 0.25, "mouth/mouth-laugh-lines-in": 0.45,
+    "ears/*-ear-scale-incr": 0.25, "ears/*-ear-lobe-incr": 0.3,
+    "asym/asym-nose-1-r": 0.35, "asym/asym-brown-2-l": 0.30, "asym/asym-jaw-1-r": 0.25, "asym/asym-mouth-1-r": 0.20, "asym/asym-eye-1-l": 0.25,
+}
+
 # What each face does when it is doing nothing.
 REST = {
     "dot": {"mouthSmileLeft": 0.30, "mouthSmileRight": 0.24, "cheekSquintLeft": 0.2, "cheekSquintRight": 0.2, "browInnerUp": 0.15},
     "earl": {"mouthSmileLeft": 0.10, "mouthSmileRight": 0.16, "browInnerUp": 0.25, "eyeSquintLeft": 0.15, "eyeSquintRight": 0.15},
     "harry": {"mouthSmileLeft": 0.38, "mouthSmileRight": 0.34, "cheekSquintLeft": 0.3, "cheekSquintRight": 0.3, "eyeSquintLeft": 0.15, "eyeSquintRight": 0.15},
+    # As if company were expected. The eyes do not have much to do with it.
+    "howard": {"mouthSmileLeft": 0.95, "mouthSmileRight": 0.90, "cheekSquintLeft": 0.45, "cheekSquintRight": 0.45, "browInnerUp": 0.25, "eyeWideLeft": 0.20, "eyeWideRight": 0.20},
+}
+# The other face, for those who have one.
+MOOD = {
+    "howard": {"browInnerUp": 1.30, "browDownLeft": 0.30, "browDownRight": 0.30, "eyeSquintLeft": 0.28, "eyeSquintRight": 0.24, "cheekSquintLeft": 0.35, "cheekSquintRight": 0.30, "noseSneerLeft": 0.20, "noseSneerRight": 0.15,
+               "mouthFrownLeft": 0.72, "mouthFrownRight": 0.60, "mouthStretchLeft": 0.40, "mouthStretchRight": 0.30, "mouthLowerDownLeft": 0.20, "mouthLowerDownRight": 0.18, "mouthShrugLower": 0.40, "jawOpen": 0.05},
 }
 
 # The rest of the bowling team, who are only in a photograph. What is left of Frank stands on Main Street (told.py).
@@ -90,11 +112,23 @@ SONNY = {
 }
 
 
+# Howard's wife, who is only in a photograph too. She was twenty-nine.
+HELEN = {
+    **macro("female", 29, muscle=0.40, weight=0.42, height=0.52),
+    "head/head-oval": 0.60, "head/head-scale-horiz-decr": 0.45, "forehead/forehead-scale-vert-decr": 0.15,
+    "cheek/*-cheek-bones-incr": 0.45, "cheek/*-cheek-volume-decr": 0.25, "chin/chin-width-decr": 0.40, "chin/chin-height-incr": 0.10,
+    "eyes/*-eye-scale-incr": 0.45, "eyes/*-eye-bag-incr": 0.10, "eyes/*-eye-corner2-down": 0.15, "eyebrows/eyebrows-trans-up": 0.25,
+    "nose/nose-width1-decr": 0.25, "nose/nose-hump-incr": 0.20, "nose/nose-width3-decr": 0.10, "nose/nose-scale-vert-incr": 0.10,
+    "mouth/mouth-scale-horiz-incr": 0.25, "mouth/mouth-lowerlip-volume-incr": 0.25, "mouth/mouth-dimples-in": 0.35, "ears/*-ear-scale-decr": 0.2,
+    "asym/asym-brown-2-l": 0.25, "asym/asym-mouth-1-l": 0.30, "asym/asym-nose-1-r": 0.20, "asym/asym-eye-1-l": 0.15,
+}
+
+
 def smile(much, open=0.0, teeth=0.0, squint=0.5):
     """For a camera. open: the jaw. teeth: how far the lips part from them."""
     both = {"mouthSmile": much, "cheekSquint": 0.65 * much, "eyeSquint": squint, "mouthUpperUp": teeth, "mouthLowerDown": 0.7 * teeth}
     return {**{k + side: v * (1 if side == "Left" else 0.94) for k, v in both.items() for side in ("Left", "Right")}, "jawOpen": open}
 
 
-CAST = {"dot": DOT, "earl": EARL, "harry": HARRY}
+CAST = {"dot": DOT, "earl": EARL, "harry": HARRY, "howard": HOWARD}
 TEAM = {"carl": (CARL, smile(1.2, squint=0.6)), "team-earl": (EARL, smile(1.35, 0.12, 0.6)), "frank": (FRANK, smile(1.4, 0.14, 0.6)), "lou": (LOU, smile(1.3, squint=0.35)), "sonny": (SONNY, smile(1.4, 0.28, 0.6, 0.6))}

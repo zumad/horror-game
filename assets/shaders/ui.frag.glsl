@@ -333,6 +333,9 @@ void main() {
     } else if (uMode == 12) {
         c *= printed(p);
         a *= smoothstep(0.0, 1.5, edge);
+    } else if (uMode == 13) {  // the thing itself, close up, and dark all round
+        c *= texture(uAtlas, p).rgb;
+        a *= smoothstep(0.0, 120.0, edge);
     } else {
         float dent = noise(q * 0.02) * 0.6 + noise(q * 0.09) * 0.4, scratch = smoothstep(0.80, 0.98, noise(vec2(q.x * 0.02 + q.y * 0.03, q.y * 0.9)));
         c *= 0.62 + 0.55 * dent + 0.25 * scratch;

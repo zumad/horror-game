@@ -26,7 +26,8 @@ public:
     void overlay(const Game& g, Ui& ui) override;
     std::string hint() const override;
     void card(Ui& ui, const std::string& name, float shown) override;
-    void ending(Ui& ui, float age) override;
+
+    bool reported() const { return reported_; }  // that somebody never left
 
     // For the self-playing test.
     bool open() const { return open_; }

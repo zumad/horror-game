@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using glm::vec2;
@@ -749,6 +750,265 @@ void playPostOffice(Player& p) {
     }
     if (g.story().stage() != Stage::Left) p.stuck("cannot get to the school");
     p.shot("to-the-school");
+    for (int k = 0; k < 900 && &g.chapter() == &h; ++k) p.tick();
+    if (&g.chapter() != &g.school()) p.stuck("the schoolroom never came");
+}
+
+void playSchool(Player& p) {
+    Game& g = p.game;
+    School& h = g.school();
+    using Lake = School::Lake;
+    const auto until = [&](const char* what, float seconds, auto&& done) {
+        for (float t = 0; t < seconds; t += kDt) {
+            if (done()) return;
+            p.tick();
+        }
+        p.stuck(what);
+    };
+    const auto stand = [&](const std::string& id, vec2 at) { p.go(at, 0.12f), p.examine(id, true); };
+    // Between the desks there are two ways, and the front of the room joins them.
+    const auto aisle = [&](float x, float z) {
+        const float now = g.position().x < 0 ? -0.85f : 0.85f, to = x < 0 ? -0.85f : 0.85f;
+        if (now != to) p.go({now, -2.25f}, 0.15f);
+        p.go({to, z}, 0.12f);
+    };
+    p.wait(8);
+    p.shot("street");
+    p.hush();
+    stand("swing", {p.find("swing").at.x * 0.7f, p.find("swing").at.z + 1.6f});
+    p.go({0.4f, 8}, 0.3f);
+    p.examine("belfry", true);
+    p.examine("name", true);
+    p.go({5.2f, 6.0f}, 0.2f);
+    p.examine("meetinghouse", true);
+    p.go({0, 6.0f}, 0.15f);
+    p.examine("schooldoor");
+    p.wait(2);
+    p.shot("door-open");
+    p.go({0, 2.2f}, 0.2f);
+    p.look({0, 1.2f, -3.8f});
+    p.wait(0.6f);
+    p.shot("inside");
+    p.go({0.85f, 1.2f}, 0.1f);
+    p.look({0, 1.25f, -3.8f});
+    until("the telephone never rang", 12, [&] { return h.ringing(); });
+    p.shot("howard");
+    // He can look about while it rings.
+    stand("frames", {0.85f, -0.35f});
+    aisle(1, -2.25f);
+    stand("stove", {2.2f, -2.05f});
+    stand("howard", {0.4f, -2.25f});
+    stand("watch", {0.0f, -2.25f});
+    p.go({-1.15f, -2.5f}, 0.15f);
+    stand("board", {-1.2f, -3.75f});
+    p.go({-1.15f, -2.5f}, 0.15f);
+    aisle(1, -2.25f);
+    p.go({2.1f, -3.65f}, 0.15f);
+    p.look(p.find("phone").at);
+    p.tick();
+    p.shot("phone");
+    p.press(&Input::use);
+    if (h.ringing()) p.stuck("could not answer the telephone");
+    p.look({0.3f, 1.2f, -3.8f});
+    for (int asked = 0; asked < 5; ++asked) {
+        until("she was never asked", 25, [&] { return g.choosing(); });
+        p.wait(0.4f);
+        if (asked == 0) p.shot("questions");
+        if (asked % 2 && asked < 4) p.press(&Input::down);  // not in the order they are written
+        p.press(&Input::use);
+        if (g.choosing()) p.stuck("a question was not asked");
+        p.wait(2.6f);
+        if (asked < 2) p.shot("answer");
+    }
+    p.hush();
+    if (g.story().stage() != Stage::Searching) p.stuck("the sentence came before the watch");
+    p.go({0.0f, -2.25f}, 0.12f);
+    p.examine("watch-open", true);
+    p.wait(0.5f);
+    p.shot("watch-on-the-table");
+    if (g.story().stage() != Stage::Reasoning) p.stuck("every fact is found but the notebook has no sentence");
+    p.press(&Input::book);
+    p.wait(0.6f);
+    p.shot("notebook");
+    p.press(&Input::down), p.press(&Input::down);  // Wednesday: wrong
+    p.press(&Input::right), p.press(&Input::down), p.press(&Input::down);
+    p.press(&Input::right), p.press(&Input::up);
+    p.press(&Input::right), p.press(&Input::use);
+    if (g.story().stage() != Stage::Reasoning || !g.speaking()) p.stuck("a wrong sentence was not refused");
+    p.hush();
+    p.press(&Input::right), p.press(&Input::up);
+    p.press(&Input::left), p.press(&Input::use);
+    if (g.story().stage() != Stage::Solved) p.stuck("the right sentence was refused");
+    p.wait(1);
+    p.shot("solved");
+    p.wait(4);
+    if (g.bookOpen()) p.press(&Input::book);
+    p.hush();
+
+    // She is still on the line.
+    p.go({2.1f, -3.65f}, 0.15f);
+    p.look(p.find("phone").at);
+    p.tick();
+    p.shot("off-the-hook");
+    p.press(&Input::use);
+    if (g.story().stage() != Stage::OnCall) p.stuck("could not pick it up again");
+    p.look({0, 1.2f, -3.0f});
+    p.wait(1);
+    p.shot("four-years");
+    until("the call did not end", 25, [&] { return g.story().stage() == Stage::Called; });
+    p.press(&Input::book);
+    p.wait(1.5f);
+    p.shot("ink");
+    if (g.bookOpen()) p.press(&Input::book);
+    until("the lake never came", 12, [&] { return h.lake() == Lake::Coming; });
+    aisle(1, -0.6f);
+    p.look({-0.2f, 1.3f, 3.9f});
+    p.shot("coming-1");
+    p.look({-1.2f, 2.4f, -4.5f});
+    p.wait(0.8f);
+    p.shot("coming-2");
+    p.look({0, 1.2f, -3.8f});
+    p.wait(1.0f);
+    p.shot("coming-3");
+    until("the lake never closed over him", 12, [&] { return h.lake() == Lake::Here; });
+    p.shot("over-his-head");
+    p.wait(1.6f);
+    p.shot("breath");
+    p.wait(2);
+    p.look({g.eye().x, 3.2f, g.eye().z - 1.4f});
+    p.shot("hat");
+    p.wait(4);
+    p.look({-0.6f, 1.2f, -3.8f});
+    p.shot("lesson");
+    p.hush();
+    aisle(1, 2.6f);
+    p.go({0.2f, 3.2f}, 0.2f);
+    p.look({0, 1.3f, -4.0f});
+    p.wait(0.5f);
+    p.shot("lesson-from-the-door");
+    const auto door = [&] {
+        aisle(g.position().x, 2.4f);
+        p.go({0.1f, 2.9f}, 0.2f);
+        p.look(p.find("door").at);
+        p.tick();
+        if (g.aimedAt() != "door") p.stuck("cannot reach the door");
+        p.press(&Input::use);
+    };
+    door();
+    if (h.lake() != Lake::Here || !g.speaking()) p.stuck("the door opened too early");
+    p.hush();
+    for (const char* id : {"coats", "window", "fire", "teacher"}) {
+        const Thing t = p.find(id);
+        std::printf("  %s at %.2f %.2f %.2f, reach %.2f\n", id, t.at.x, t.at.y, t.at.z, t.reach);
+    }
+    aisle(1, -2.25f);
+    stand("fire", {2.2f, -2.05f});
+    stand("coats", {2.0f, -2.4f});
+    aisle(-1, -2.25f);
+    p.go({-2.7f, -2.1f}, 0.15f);
+    stand("window", {-2.6f, -1.0f});
+    p.go({-2.7f, -2.1f}, 0.15f);
+    aisle(-1, -2.25f);
+    stand("teacher", {0.0f, -2.25f});
+    stand("daybook", {-0.1f, -2.25f});
+    p.wait(0.4f);
+    // Every lid, from the aisle beside it.
+    for (const char* id : {"desk-joan", "desk-tom", "desk-annie", "desk-hale", "desk-william", "desk-peter"}) {
+        const vec3 at = p.find(id).at;
+        aisle(at.x < -0.2f ? -1.0f : 1.0f, at.z + 0.50f);
+        p.examine(id, true);
+    }
+    door();
+    if (h.lake() != Lake::Here) p.stuck("the door opened without the key");
+    p.hush();
+
+    // His sentence, first with the wrong end on it.
+    aisle(-1, -2.25f);
+    p.go({-1.15f, -2.5f}, 0.15f);
+    p.go({-1.2f, -3.75f}, 0.12f);
+    const auto write = [&](int name) {
+        p.look(p.find("chalkboard").at);
+        p.tick();
+        if (g.aimedAt() != "chalkboard") p.stuck("cannot reach the blackboard");
+        p.press(&Input::use);
+        until("he was never asked what to write", 20, [&] { return g.choosing(); });
+        p.wait(0.3f);
+        if (name == 1) p.shot("chalk");
+        for (int k = 0; k < name; ++k) p.press(&Input::down);
+        p.press(&Input::use);
+    };
+    write(3);
+    p.wait(0.5f);
+    if (h.handling()) p.stuck("cannot put the chalk down");
+    write(1);
+    p.wait(2.0f);
+    p.shot("writing");
+    until("he never stopped writing", 12, [&] { return !h.handling(); });
+    p.wait(1);
+    p.shot("wrong-name");
+    p.hush();
+    p.wait(7);
+    write(0);
+    until("he never stopped writing", 12, [&] { return !h.handling(); });
+    p.shot("his-name");
+    until("Howard never looked up", 8, [&] { return g.subtitle().rfind("She wanted", 0) == 0; });
+    p.wait(2);
+    p.shot("face-1");
+    until("he never came to the box", 40, [&] { return g.subtitle().rfind("My box.", 0) == 0; });
+    p.wait(1.0f);
+    p.shot("key-1");
+    p.wait(0.8f);
+    p.shot("key-2");
+    until("he never gave him the key", 6, [&] { return h.keyTaken(); });
+    p.shot("key-3");
+    until("he never got to the end", 40, [&] { return g.subtitle().rfind("It doesn't take it", 0) == 0; });
+    p.wait(1.5f);
+    p.shot("face-2");
+    until("the smile never came back", 40, [&] { return g.subtitle().rfind("Hello.", 0) == 0; });
+    p.wait(1.6f);
+    p.shot("smile");
+    p.hush();
+    p.press(&Input::book);
+    p.wait(0.6f);
+    p.shot("notebook-key");
+    p.press(&Input::book);
+    p.go({-1.15f, -2.5f}, 0.15f);
+    door();
+    until("the lake never went", 6, [&] { return h.lake() == Lake::Going && h.place().inside({0, 0, 0}); });
+    p.wait(1.5f);
+    p.shot("door-closing-over");
+    p.wait(3.0f);
+    p.shot("going-1");
+    p.wait(2.5f);
+    p.shot("going-2");
+    until("the lake never went", 12, [&] { return h.lake() == Lake::Gone; });
+    p.go({0, 5.6f}, 0.3f);
+    p.look({0.4f, -1.2f, 18});
+    p.wait(1);
+    p.shot("flooded");
+    p.hush();
+    for (int k = 0; k < 60; ++k) {  // and it means it
+        Input in;
+        p.turn({0.4f, 0, 30}, in);
+        in.move.y = 1;
+        p.tick(in);
+    }
+    p.shot("water-line");
+    if (g.position().y > 15) p.stuck("he can walk into the water");
+    p.go({2.6f, 6.0f}, 0.4f);
+    p.go({5.2f, 4.0f}, 0.4f);
+    p.go({5.2f, -6.5f}, 0.5f);
+    p.look({0, 8, -40});
+    p.shot("up-the-hill");
+    p.go({0.5f, -9.5f}, 0.5f);
+    for (int k = 0; k < 900 && g.story().stage() != Stage::Left; ++k) {
+        Input in;
+        p.turn({0, 6, -60}, in);
+        in.move.y = 1;
+        p.tick(in);
+    }
+    if (g.story().stage() != Stage::Left) p.stuck("cannot get up the hill");
+    p.shot("leaving");
     for (int k = 0; k < 900 && g.screen() != Game::Screen::Ended; ++k) p.tick();
     if (g.screen() != Game::Screen::Ended) p.stuck("the scene never ended");
     p.wait(5);
@@ -773,6 +1033,7 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
         if (!options.scene || options.scene == 3) playGatehouse(p);
         if (!options.scene || options.scene == 4) playWellHouse(p);
         if (!options.scene || options.scene == 5) playPostOffice(p);
+        if (!options.scene || options.scene == 6) playSchool(p);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");

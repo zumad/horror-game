@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-enum class Voice { Narration, Walt, Helen, Dot, Earl, Harry };
+enum class Voice { Narration, Walt, Helen, Dot, Earl, Harry, Howard };
 
 struct Line {
     Voice who;
@@ -37,6 +37,7 @@ struct FindingDef {
     std::vector<Gap> gaps;
     std::vector<std::string> needs;  // ids of the ExamineDefs whose facts it rests on
     std::vector<Line> onSolved;
+    std::string fades = {};  // the word where it starts to fade once it is told, empty when all of it goes
 };
 
 struct CallChoice {
@@ -71,6 +72,7 @@ const SceneScript& dinerScript();
 const SceneScript& gatehouseScript();
 const SceneScript& wellhouseScript();
 const SceneScript& postScript();
+const SceneScript& schoolScript();
 
 // The card beside the key board, as it was typed. Since then the crane key has been thrown
 // away and every key after it moved up one hook.

@@ -22,9 +22,9 @@ class Figure:
         self.index[name] = len(self.bones)
         self.bones.append((name, self.index[parent], np.asarray(at, float), np.asarray(frame, float), np.asarray(other, float)))
 
-    def add(self, name, points, faces, material, tint, weights="body", uv=None, normals=None, blink=None, jaw=None, wet=0.0):
+    def add(self, name, points, faces, material, tint, weights="body", uv=None, normals=None, blink=None, jaw=None, mood=None, wet=0.0):
         """tint: one linear color or one per point. weights: a bone's name, or bone -> weight per point.
-        wet: how wet, or for hair a number of its own for every strip."""
+        mood: where a point goes when the face changes, or for hair when it floats. wet: how wet, or for hair a number of its own for every strip."""
         points = np.asarray(points, float)
         n = len(points)
         tris = np.asarray(faces, np.int32) if isinstance(faces, np.ndarray) and faces.shape[1] == 3 else M.Mesh(faces).triangles()
@@ -35,7 +35,7 @@ class Figure:
             name=name, points=points, tris=tris, material=material, weights=w / np.maximum(w.sum(1, keepdims=True), 1e-9),
             tint=np.broadcast_to(np.asarray(tint, float), (n, 3)).copy(), wet=np.broadcast_to(np.asarray(wet, float), (n,)).copy(),
             uv=np.zeros((n, 2)) if uv is None else np.asarray(uv, float), normals=M.normals(points, tris) if normals is None else np.asarray(normals, float),
-            blink=np.zeros((n, 3)) if blink is None else np.asarray(blink, float), jaw=np.zeros((n, 3)) if jaw is None else np.asarray(jaw, float))
+            blink=np.zeros((n, 3)) if blink is None else np.asarray(blink, float), jaw=np.zeros((n, 3)) if jaw is None else np.asarray(jaw, float), mood=np.zeros((n, 3)) if mood is None else np.asarray(mood, float))
         used = np.unique(tris)
         if len(used) < n:  # points nothing hangs on
             to = np.zeros(n, np.int32)
@@ -51,7 +51,7 @@ class Figure:
 
     def save(self, path):
         """Bones, spots, then every column of the points and the triangles as differences from the one before, deflated."""
-        out = [struct.pack("<4sII", b"FIG2", len(self.bones), len(self.spots))]
+        out = [struct.pack("<4sII", b"FIG3", len(self.bones), len(self.spots))]
         for name, parent, at, frame, other in self.bones:
             out.append(struct.pack("<16si3f9f9f", name.encode(), parent, *at, *frame.T.ravel(), *other.T.ravel()))
         for name, at in self.spots.items():
@@ -110,7 +110,7 @@ class Figure:
             small(top[:, k])
         for k in range(4):
             small(share[:, k])
-        for key in ("blink", "jaw"):
+        for key in ("blink", "jaw", "mood"):
             moved = np.round(np.clip(column(key) / REACH, -1, 1) * 32767)
             for k in range(3):
                 wide(moved[:, k])
@@ -122,7 +122,7 @@ class Figure:
         return len(order), len(tris), len(packed)
 
 
-REACH = 0.06  # the farthest a blink or a jaw moves anything, meters
+REACH = 0.06  # the farthest a blink, a jaw or a mood moves anything, meters
 
 
 # ---------------------------------------------------------------- small shapes

@@ -16,7 +16,7 @@ using glm::vec4;
 namespace {
 constexpr float PI = 3.14159265f;
 // Boards come off in patches, not one by one.
-bool gone(vec3 p, float seed, float lost) { return 0.5f + 0.75f * noise3(p * 0.33f + vec3(seed)) + 0.25f * noise3(p * 1.7f + vec3(seed)) < lost; }
+bool gone(vec3 p, float seed, float lost) { return lost > 0 && 0.5f + 0.75f * noise3(p * 0.33f + vec3(seed)) + 0.25f * noise3(p * 1.7f + vec3(seed)) < lost; }
 }  // namespace
 
 // Which way a sawyer would have cut it.
@@ -148,7 +148,7 @@ Mesh frameWall(float length, float high, float peak, const std::vector<Opening>&
                 float len = rng.range(1.0f, 2.7f);
                 if (r.y - x - len < 0.35f) len = r.y - x;
                 const vec3 mid(x + len / 2, y + lap / 2, 0.142f);
-                const float bare = glm::smoothstep(0.15f, -0.25f, noise3(vec3(mid.x * 1.3f, mid.y * 2.1f, s)) + 0.5f * noise3(vec3(mid.x * 5, mid.y * 7, s)));
+                const float bare = f.fresh ? 0.0f : glm::smoothstep(0.15f, -0.25f, noise3(vec3(mid.x * 1.3f, mid.y * 2.1f, s)) + 0.5f * noise3(vec3(mid.x * 5, mid.y * 7, s)));
                 if (!gone({mid.x * 1.2f, mid.y * 2.4f, s}, s, f.lost)) {
                     const bool loose = rng.f() < 0.05f;
                     const float g = rng.range(0.78f, 1.12f);
@@ -186,7 +186,7 @@ Mesh frameWall(float length, float high, float peak, const std::vector<Opening>&
                     if (r.y - r.x < 0.02f) continue;
                     const float g = rng.range(0.82f, 1.08f);
                     const vec3 color = r.x < 1.0f ? vec3(0.36f, 0.44f, 0.36f) : vec3(0.98f, 0.94f, 0.80f);
-                    m.add(box({0.112f, r.y - r.x, 0.014f}).paint(M_WOOD, glm::mix(color, kGrayWood * 0.7f, 0.35f + 0.35f * noise3(vec3(c * 3, r.x * 4, s))) * g, 0.45f).grain(Mesh::Up), place({c, (r.x + r.y) / 2, 0.004f}));
+                    m.add(box({0.112f, r.y - r.x, 0.014f}).paint(f.fresh ? M_PAPER : M_WOOD, glm::mix(color, kGrayWood * 0.7f, f.fresh ? 0.0f : 0.35f + 0.35f * noise3(vec3(c * 3, r.x * 4, s))) * g, 0.45f).grain(Mesh::Up), place({c, (r.x + r.y) / 2, 0.004f}));
                 }
             };
             for (const Opening& o : open)
@@ -196,7 +196,7 @@ Mesh frameWall(float length, float high, float peak, const std::vector<Opening>&
     if (f.lined) block(m, {0, 1.03f, -0.022f}, {open.empty() ? length : 0.01f, 1.075f, 0.004f}, M_WOOD, vec3(0.34f, 0.42f, 0.34f), 0.4f);
     // Casings, and the bars of a window with nothing in it.
     for (const Opening& o : open) {
-        const vec3 trim = glm::mix(f.paint, kGrayWood, 0.45f) * 0.9f;
+        const vec3 trim = glm::mix(f.paint, kGrayWood, f.fresh ? 0.0f : 0.45f) * 0.9f;
         const bool door = o.y0 < 0.1f;
         for (float x : {o.x0, o.x1}) block(m, {x - 0.05f, o.y0 - 0.02f, -0.025f}, {x + 0.05f, o.y1, 0.185f}, M_WOOD, trim, 0.5f, 0.004f);
         block(m, {o.x0 - 0.10f, o.y1 - 0.03f, -0.025f}, {o.x1 + 0.10f, o.y1 + 0.09f, 0.20f}, M_WOOD, trim, 0.5f, 0.004f);
@@ -206,10 +206,11 @@ Mesh frameWall(float length, float high, float peak, const std::vector<Opening>&
         block(m, {o.x0 + 0.04f, cy - 0.03f, 0.07f}, {o.x1 - 0.04f, cy + 0.03f, 0.115f}, M_WOOD, trim, 0.5f);
         for (int k = 1; k < 3; ++k)
             for (int h = 0; h < 2; ++h) {
-                if (rng.f() < 0.35f) continue;
+                if (!f.fresh && rng.f() < 0.35f) continue;
                 const float x = o.x0 + 2 * w * k / 3, a = h ? cy : o.y0, b = h ? o.y1 : cy;
                 block(m, {x - 0.011f, a, 0.075f}, {x + 0.011f, b, 0.105f}, M_WOOD, trim, 0.5f);
             }
+        if (f.fresh) continue;
         // A few teeth of glass.
         for (int k = 0; k < 7; ++k) {
             const bool low = k % 2;
@@ -286,6 +287,7 @@ Mesh framed(const Framed& f, uint32_t seed) {
     footing({0, 0, 0.0f}, {f.w, 0, 0.0f});
     footing({f.w, 0, 0}, {f.w, 0, -f.d});
     footing({0, 0, -f.d}, {0, 0, 0});
+    if (f.fresh) return m;
     // Weed where the water left it: along the eaves and over the doors.
     for (int k = 0; k < static_cast<int>(f.w * 6); ++k) hangWeed(m, {rng.range(0, f.w), (k % 3 ? f.high : f.high * 0.72f) + rng.range(-0.12f, 0.1f), 0.19f}, rng.range(0.12f, 0.6f), rng.range(0.015f, 0.05f), rng.next());
     for (const Opening& o : f.front)

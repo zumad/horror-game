@@ -32,11 +32,14 @@ void main() {
         if (uRoom == 1) {
             light = p.z < uWindowZ ? vec3(0.016, 0.013, 0.014) + uKey * 0.010 : vec3(0.0016, 0.0016, 0.0019);
             light += uKey * (0.04 + 0.60 * phase(dot(ray, toKey(p)), 0.45)) * keyTap(p);
+        } else if (uRoom == 2) {
+            light = deepLight(p, ray, house) + uKey * net(p) * passing(p) * (0.05 + 0.62 * phase(dot(ray, uKeyAt.xyz), 0.50)) * keyTap(p);
         } else {
             light = mix(nightFog(ray), vec3(0.00030, 0.00034, 0.0004), mix(house, roof, 0.55));
             // Moonlight comes down between things. A lamp stands in its own fog.
             if (uKeyAt.w < 0.5) light += (1.0 - roof) * uKey * (0.05 + 0.50 * phase(dot(ray, uKeyAt.xyz), 0.55)) * (keyTap(p) - 0.55);
             else light += keyLight(p) * (0.03 + 0.45 * phase(dot(ray, toKey(p)), 0.45)) * keyTap(p);
+            if (uFill < 99.0) light = mix(light, deepLight(p, ray, 0.55) * 1.6, under(p));
         }
         light = max(light, vec3(0.0));
         vec3 toLamp = uLamp - p;
@@ -46,7 +49,7 @@ void main() {
         float td = length(q);
         float cone = torchCone(q);
         if (cone > 0.002 && dot(uTorchColor, vec3(1.0)) > 0.0)
-            light += uTorchColor * cone * torchFalloff(td) * shadowTap(p) * exp(-td * 0.06) * (0.020 + 0.17 * phase(dot(ray, q / td), 0.30)) * smoothstep(0.25, 2.2, td) * mix(1.0, 0.55, house);
+            light += uTorchColor * cone * torchFalloff(td) * shadowTap(p) * (uRoom == 2 ? torchTaken(td, 1.0) : vec3(exp(-td * 0.06))) * (0.020 + 0.17 * phase(dot(ray, q / td), 0.30)) * smoothstep(0.25, 2.2, td) * (uRoom == 2 ? 0.9 : mix(1.0, 0.55, house));
         float seen = exp(-dens * stepLen);
         sum += through * light * (1.0 - seen);
         through *= seen;

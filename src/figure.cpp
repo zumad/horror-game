@@ -16,7 +16,7 @@ using glm::mat4;
 using glm::quat;
 using glm::vec3;
 
-static_assert(sizeof(Figure::Point) == 52);
+static_assert(sizeof(Figure::Point) == 60);
 
 namespace {
 struct Reader {
@@ -67,7 +67,7 @@ Figure Figure::load(const std::string& name) {
     std::vector<char> raw(static_cast<size_t>(size));
     if (stbi_zlib_decode_buffer(raw.data(), size, head.at, static_cast<int>(head.end - head.at)) != size) throw std::runtime_error("cannot read " + name);
     Reader r{raw.data(), raw.data() + raw.size()};
-    if (r.take<uint32_t>() != 0x32474946) throw std::runtime_error(name + " is not a figure");  // FIG2
+    if (r.take<uint32_t>() != 0x33474946) throw std::runtime_error(name + " is not a figure");  // FIG3
     const auto boneCount = r.take<uint32_t>(), spotCount = r.take<uint32_t>();
     if (boneCount > kBones) throw std::runtime_error(name + " has too many bones");
     Figure f;
@@ -122,6 +122,7 @@ Figure Figure::load(const std::string& name) {
     for (int c = 0; c < 4; ++c) small([&](Point& p, uint8_t x) { p.weights[c] = x; });
     for (int c = 0; c < 3; ++c) wide(n, 2, [&](size_t k, int32_t x) { f.v[k].blink[c] = static_cast<int16_t>(x); });
     for (int c = 0; c < 3; ++c) wide(n, 2, [&](size_t k, int32_t x) { f.v[k].jaw[c] = static_cast<int16_t>(x); });
+    for (int c = 0; c < 3; ++c) wide(n, 2, [&](size_t k, int32_t x) { f.v[k].mood[c] = static_cast<int16_t>(x); });
     wide(f.i.size(), 3, [&](size_t k, int32_t x) { f.i[k] = static_cast<uint32_t>(x); });
     return f;
 }

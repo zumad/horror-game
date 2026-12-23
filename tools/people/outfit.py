@@ -437,6 +437,94 @@ def dress_harry(body, fig):
     shoes(body, fig, (0.30, 0.26, 0.24))
 
 
+def dress_howard(body, fig):
+    """A thick sweater he has been in the river in, and no coat. A key on a string."""
+    wool = np.array([0.150, 0.158, 0.140])
+    hips, neck = body.sk.start("pelvis")[1], body.sk.start("neck_01")[1]
+    knit = drape.Piece(body.base, body.pos, suit(body, bottom=hips - 0.06, top=neck - 0.004, sleeve=1.96), 1)
+    knit.points = knit.points + knit.normals * 0.013
+    pins = np.where(knit.rim() & (knit.points[:, 1] > neck - 0.06) & (np.hypot(knit.points[:, 0], knit.points[:, 2]) < 0.14), 1.0, 0)
+    draped = body.drape("sweater", knit, pins, loose=0.035, stiff=6, bend=2.2, thick=0.008, mass=0.75)
+    fine, m, _ = M.smooth(knit.faces, len(draped), 2)
+    points, rest = m @ draped, m @ knit.points
+    weights = body.shares({b: m @ w for b, w in knit.w.items()}, rest)
+    share, on = arm_share(body, rest), m @ knit.arm > 0.45
+    n = M.normals(points, M.Mesh(fine).triangles())
+    # Knitted in ribs, a finger wide, down the body and down each arm.
+    turns = np.where(on, 0, np.arctan2(rest[:, 0], rest[:, 2] + 0.02) * 0.145)
+    for s, x in (("l", 1), ("r", -1)):
+        a, b = body.sk.start(f"upperarm_{s}"), body.sk.start(f"hand_{s}")
+        along = unit(b - a)
+        side = unit(np.cross(along, [0, 0, 1]))
+        d = rest - a
+        here = on & (rest[:, 0] * x > 0)
+        turns = np.where(here, np.arctan2(d @ side, d @ np.cross(side, along)) * 0.055, turns)
+    rib = np.cos(2 * np.pi * turns / 0.0125)
+    band = np.maximum(step(1.80, 1.82, share) * on, step(hips - 0.012, hips - 0.018, rest[:, 1]) * ~on)
+    points = points + n * (0.0016 * rib * (1 - band) + 0.0012 * np.cos(2 * np.pi * turns / 0.008) * band - 0.0035 * band)[:, None]
+    solid, faces = drape.solid(points, fine, 0.0045)
+    shade = 1 + 0.16 * np.r_[rib, rib] + 0.12 * noise(f32(solid), 12, 670) + 0.08 * noise(f32(solid), 70, 671)
+    wet = np.clip(0.55 + 0.35 * noise(f32(solid), 7, 672) + 0.25 * step(hips + 0.25, hips, np.r_[rest, rest][:, 1]), 0, 1)
+    fig.add("sweater", solid, faces, CLOTH, wool * shade[:, None], {b: np.r_[w, w] for b, w in weights.items()}, wet=wet)
+    whole = Surface(points, fine)
+    ring, outward = around_neck(body, body.neckline(knit, draped, reach=0.15), 96)
+    for k, (r, up) in enumerate(((0.0085, -0.002), (0.0072, 0.007))):  # the ribbed neck, two rolls of it
+        path = ring + body.neck_axis * up - outward * 0.003 * k
+        p, f = F.tube(np.r_[path, path[:1]], r, 10)
+        fig.add("neck", p, f, CLOTH, wool * (0.86 + 0.10 * np.cos(np.arange(len(p)) // 10 * np.pi)[:, None]), wet=0.6)
+
+    # The key: around his neck to begin with, and in his fist when he has pulled it off.
+    drop = np.array([0.004, body.posed_height(neck - 0.205)])
+    side = ring[0][1] - 0.006
+    lay = []
+    for s in (1, -1):
+        t = np.linspace(0, 1, 26)
+        top = ring[int(len(ring) * (0.17 if s > 0 else 0.83))]
+        x = top[0] * (1 - t) ** 0.9 + drop[0] * t
+        y = top[1] * (1 - t) + (drop[1] + 0.012) * t
+        lay.append(np.array([whole.front(a, b)[0] + np.array([0, 0, 0.0030]) for a, b in zip(x, y)]))
+    back = ring[np.linspace(len(ring) * 0.17, len(ring) * 0.83, 30).astype(int)] + outward[np.linspace(len(ring) * 0.17, len(ring) * 0.83, 30).astype(int)] * 0.010 + body.neck_axis * 0.004
+    loop = np.concatenate([lay[0][::-1], back[1:-1], lay[1]])
+    for _ in range(4):
+        loop[1:-1] = loop[1:-1] * 0.5 + 0.25 * (loop[2:] + loop[:-2])
+    at, face = whole.front(*drop)
+    x, y = unit(np.cross([0, 1, 0], face)), np.array([0, 1.0, 0])
+    y = unit(y - face * (y @ face))
+    fig.bone("worn", "body", at)
+    p, f = F.tube(loop, 0.0011, 6)
+    fig.add("string", p, f, CLOTH, (0.50, 0.44, 0.33), "worn")
+    for p, f in steel_key(at + face * 0.0065, -y, x, face):
+        fig.add("key", p, f, LEAD, (0.95, 0.96, 1.0), "worn")
+    hand = body.sk.at["hand_r"]
+    fingers, palm = (body.sk.by["hand_r"] @ v for v in body.sk.palm("r"))
+    thumb = unit(np.cross(palm, fingers))
+    if thumb @ (body.sk.at["index_01_r"] - body.sk.at["pinky_01_r"]) < 0:
+        thumb = -thumb
+    fig.bone("given", "hand_r", hand)
+    held = hand + fingers * 0.088 + palm * 0.030 + thumb * 0.018
+    for p, f in steel_key(held, fingers, thumb, palm):
+        fig.add("key", p, f, LEAD, (0.95, 0.96, 1.0), "given")
+    for k, (long, sway) in enumerate(((0.15, 0.010), (0.19, -0.014))):
+        t = np.linspace(0, 1, 16)[:, None]
+        path = held - thumb * (0.055 + long * t) - fingers * (0.010 + 0.02 * k * t) + palm * sway * np.sin(t * 4)
+        p, f = F.tube(path, 0.0011, 6)
+        fig.add("string", p, f, CLOTH, (0.50, 0.44, 0.33), "given")
+    fig.spots["key"] = at
+    trousers(body, fig, (0.060, 0.056, 0.048))
+    shoes(body, fig, (0.34, 0.26, 0.20))
+
+
+def steel_key(at, along, across, out):
+    """A small steel key. at: where its shaft leaves the bow. along: toward the teeth."""
+    a = np.linspace(0, 2 * np.pi, 25)
+    bow = at - along * 0.0095 + (np.cos(a)[:, None] * along + np.sin(a)[:, None] * across) * 0.0095
+    parts = [F.tube(bow, 0.0019, 7), F.tube([at, at + along * 0.036], 0.0022, 9), F.tube([at + along * 0.002, at + along * 0.0045], 0.0032, 9)]
+    for start, far in ((0.026, 0.0085), (0.0325, 0.0070)):
+        p = [at + along * (start + u) + across * v + out * w for w in (-0.0009, 0.0009) for u, v in ((0, 0), (0.0038, 0), (0.0038, far), (0, far))]
+        parts.append((np.array(p), [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]))
+    return parts
+
+
 def stitch(surface, text, x, y, high, wide=9, slant=0.06):
     """Letters sewn on, the way the lady at the sporting goods store does it. x, y: where they start, on the chest."""
     curve = bpy.data.curves.new(text, "FONT")
@@ -486,4 +574,4 @@ def bowling(body, fig, points, faces, piece, raw, name, main, panel, dyed, butto
     fig.add("thread", p, f, CLOTH, panel * 2, wet=0.1)
 
 
-DRESS = {"dot": dress_dot, "earl": dress_earl, "harry": dress_harry}
+DRESS = {"dot": dress_dot, "earl": dress_earl, "harry": dress_harry, "howard": dress_howard}

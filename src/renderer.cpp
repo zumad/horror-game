@@ -79,7 +79,7 @@ Renderer::Loaded::Someone Renderer::upload(const Figure& f) {
     for (const Part& a : {Part{0, 3, GL_FLOAT, GL_FALSE, offsetof(P, p)}, Part{1, 3, GL_SHORT, GL_TRUE, offsetof(P, n)}, Part{2, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(P, tint)},
                           Part{3, 1, GL_UNSIGNED_SHORT, GL_FALSE, offsetof(P, material)}, Part{5, 4, GL_UNSIGNED_BYTE, GL_FALSE, offsetof(P, bones)},
                           Part{6, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(P, weights)}, Part{7, 2, GL_UNSIGNED_SHORT, GL_TRUE, offsetof(P, uv)},
-                          Part{8, 3, GL_SHORT, GL_TRUE, offsetof(P, blink)}, Part{9, 3, GL_SHORT, GL_TRUE, offsetof(P, jaw)}}) {
+                          Part{8, 3, GL_SHORT, GL_TRUE, offsetof(P, blink)}, Part{9, 3, GL_SHORT, GL_TRUE, offsetof(P, jaw)}, Part{10, 3, GL_SHORT, GL_TRUE, offsetof(P, mood)}}) {
         glEnableVertexAttribArray(a.slot);
         glVertexAttribPointer(a.slot, a.size, a.type, a.unit, sizeof(P), reinterpret_cast<void*>(a.at));
     }
@@ -95,7 +95,8 @@ void Renderer::drawPeople(Shader& s, const View& v, const Loaded& l, const mat4&
     for (const View::Person& p : v.people) {
         s.set("uModel", p.at);
         s.set("uBones[0]", p.pose.bones);
-        s.set("uFace", vec2(p.pose.blink, p.pose.jaw) * Figure::kReach);
+        s.set("uFace", vec4(p.pose.blink, p.pose.jaw, p.pose.grief, p.pose.afloat) * Figure::kReach);
+        s.set("uSway", p.pose.sway);
         if (&s == &gbuffer_) {
             s.bind("uSkin", 3, l.people[p.which].skin);
             s.bind("uRelief", 4, l.people[p.which].relief);
@@ -316,7 +317,10 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uBounceColor", torch * v.torchHit.albedo * 0.17f);
     s.set("uTorchWide", v.torchWide);
     s.set("uLamp", w.lamp);
-    s.set("uRoom", w.air == Place::Air::Room ? 1 : 0);
+    s.set("uRoom", w.air == Place::Air::Room ? 1 : w.air == Place::Air::Water ? 2 : 0);
+    s.set("uFill", v.fill);
+    s.set("uMurk", v.murk);
+    s.set("uPass", v.pass);
     s.set("uKeyAt", w.key);
     s.set("uKey", v.key);
     s.set("uMoonAt", w.key.w > 0 ? w.moon : vec3(w.key));
@@ -542,6 +546,7 @@ void Renderer::draw(const View& v, GLuint output) {
     composite_.bind("uScene", 0, fogged_.color[0]);
     composite_.bind("uBloom", 1, mips_[0].color[0]);
     composite_.set("uTime", v.time);
+    composite_.set("uWet", v.wet);
     composite_.set("uExposure", v.exposure);
     composite_.set("uFade", v.fade);
     composite_.set("uGrain", v.grain);

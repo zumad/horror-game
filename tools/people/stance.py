@@ -7,6 +7,7 @@ X = (1, 0, 0)
 
 # finger -> (curls of its three joints, spread), degrees, on top of how MakeHuman's hand already hangs
 FLAT = {"thumb": ((0, 6, 6), 0), "index": ((-14, 4, 2), 3), "middle": ((-12, 6, 3), 0), "ring": ((-10, 8, 4), -3), "pinky": ((-8, 10, 6), -8)}
+FOLDED = {"thumb": ((2, 12, 10), 0), "index": ((12, 26, 14), 1), "middle": ((16, 28, 16), 0), "ring": ((18, 30, 18), -1), "pinky": ((20, 32, 20), -2)}
 ROUND_MUG = {"thumb": ((4, 10, 12), 0), "index": ((14, 22, 12), 2), "middle": ((18, 24, 14), 0), "ring": ((22, 26, 16), -1), "pinky": ((26, 28, 18), -3)}
 HOLD = {"thumb": ((14, 26, 30), 0), "index": ((44, 62, 34), 0), "middle": ((50, 64, 36), 0), "ring": ((54, 64, 38), 0), "pinky": ((58, 62, 40), 0)}
 PINCH = {"thumb": ((10, 14, 22), 0), "index": ((34, 40, 22), 0), "middle": ((44, 50, 26), 0), "ring": ((48, 54, 30), 0), "pinky": ((50, 56, 34), -2)}
@@ -92,5 +93,17 @@ def harry(base, pos):
     return sk
 
 
-STANCE = {"dot": dot, "earl": earl, "harry": harry}
-COUNTER = {"dot": ((-0.6, 0.965, 0.27), (0.6, 0.965, 0.87)), "earl": ((-0.6, 0.965, 0.33), (0.6, 0.965, 0.93)), "harry": ((-0.6, 0.745, 0.15), (0.6, 0.745, 0.85))}
+def howard(base, pos):
+    """At the teacher's table, very straight, hands folded, like the best pupil in the class."""
+    sk = Skeleton(base, pos)
+    torso(sk, [0, 0.545, -0.070], -0.02, (0.02, 0.07, 0.13), 0.14, -0.01)
+    shoulders(sk, 0.05, 0.10)
+    for s, x in (("l", 1), ("r", -1)):
+        leg(sk, s, [x * 0.125, 0.085, 0.30], [x * 0.1, 0.4, 1], (x * 0.12, 0, 1))
+    sk.hand("l", [0.098, 0.789, 0.345], [-0.80, -0.06, 0.52], [0.05, -1, 0.05], [0.9, -0.55, -0.35], FOLDED)
+    sk.hand("r", [-0.092, 0.812, 0.372], [0.84, -0.13, 0.30], [-0.10, -1, -0.10], [-0.9, -0.55, -0.35], FOLDED)
+    return sk
+
+
+STANCE = {"dot": dot, "earl": earl, "harry": harry, "howard": howard}
+COUNTER = {"dot": ((-0.6, 0.965, 0.27), (0.6, 0.965, 0.87)), "earl": ((-0.6, 0.965, 0.33), (0.6, 0.965, 0.93)), "harry": ((-0.6, 0.745, 0.15), (0.6, 0.745, 0.85)), "howard": ((-0.6, 0.745, 0.17), (0.6, 0.745, 0.87))}

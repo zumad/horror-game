@@ -10,7 +10,7 @@
 
 struct Figure {
     static constexpr int kBones = 48;       // as many as the shaders hold
-    static constexpr float kReach = 0.06f;  // the farthest a blink or an open mouth moves anything, meters
+    static constexpr float kReach = 0.06f;  // the farthest a blink, an open mouth or a mood moves anything, meters
 
     struct Bone {
         std::string name;
@@ -24,7 +24,7 @@ struct Figure {
         int16_t n[3];
         uint16_t material, uv[2];
         uint8_t tint[4], bones[4], weights[4];
-        int16_t blink[4], jaw[4];
+        int16_t blink[4], jaw[4], mood[4];
     };
     std::string name;
     std::vector<Bone> bones;
@@ -39,8 +39,9 @@ struct Figure {
     struct Pose {
         std::vector<glm::mat4> bones;
         float blink = 0, jaw = 0;  // 0..1
+        float grief = 0, afloat = 0, sway = 0;  // the other face this one can make, hair under water, and where it is in its drifting
     };
-    Pose still() const { return {std::vector<glm::mat4>(bones.size(), glm::mat4(1)), 0, 0}; }
+    Pose still() const { return {std::vector<glm::mat4>(bones.size(), glm::mat4(1))}; }
     // The head goes left and up by these, the neck shares it, and the eyes look at a point (in the figure's own place).
     void face(Pose& pose, float left, float up, float roll, glm::vec3 gaze) const;
     // An arm to a wrist and a way to hold the hand. side: 'l' or 'r'. grip: 0 as built, 1 the other way.

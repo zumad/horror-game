@@ -50,7 +50,7 @@ struct Glow {
 };
 
 struct Place {
-    enum class Air { Valley, Room };
+    enum class Air { Valley, Room, Water };
 
     Air air = Air::Valley;
     Mesh solid, terrain, horizon, floor, figure;

@@ -386,7 +386,7 @@ void PostOffice::update(Game& g, float dt) {
         notYetIn_ = 12;
     }
     if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) {
-        g.end();
+        g.begin(g.school());
         return;
     }
     // What was told goes out of the notebook while Walt looks at it.
@@ -558,20 +558,4 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         for (const std::string& n : before_) ly = written(47, 48, x + 84, ly, n, w - 150, alpha(kInk, t));
         ui.panel(Panel::Flat, x + 84, std::max(ly + 16, y + 590) - 34, w - 170, 1.6f, {0.1f, 0.1f, 0.13f, 0.5f * t});
     }
-}
-
-void PostOffice::ending(Ui& ui, float age) {
-    const float in = ss(0.5f, 2.5f, age), cx = ui.width() / 2;
-    ui.centered(Face::Type, 24, cx, 270, "What the water was told", alpha(kDim, in));
-    float y = 345;
-    const auto told = [&](const FindingDef& f) {
-        std::string s = f.text[0];
-        for (size_t k = 0; k < f.gaps.size(); ++k) s += f.gaps[k].options[static_cast<size_t>(f.gaps[k].correct)] + f.text[k + 1];
-        for (const auto& row : ui.wrap(Face::Hand, 54, s, 1000)) ui.centered(Face::Hand, 54, cx, y, row, alpha(kPale, in)), y += 60;
-        y += 28;
-    };
-    if (forgot_) told(wellhouseScript().finding);
-    if (reported_) told(script().finding);
-    if (!forgot_ && !reported_) ui.centered(Face::Italic, 40, cx, y + 40, "Nothing. Not yet.", alpha(kPale, in));
-    ui.centered(Face::Type, 24, cx, 700, "Next: the schoolroom", alpha(kDim, ss(2, 3.5f, age)));
 }

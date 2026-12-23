@@ -11,7 +11,10 @@ uniform float uFogThick, uFogLevel;               // how thick it is, and the he
 uniform float uTime, uFrame, uIndoors;
 uniform sampler2DShadow uShadow;
 uniform float uTorchWide;                         // 1: a flashlight, more: a lamp with a shade
-uniform int uRoom;                                // 0: the valley, 1: a room with a window
+uniform int uRoom;                                // 0: the valley, 1: a room with a window, 2: the valley with the lake back in it
+uniform float uFill;                              // above this height it is under water already
+uniform float uMurk;                              // what is stirred up in the water
+uniform float uPass;                              // something wide, high up, on its way across the light
 uniform vec4 uKeyAt;                              // the moon (w 0: toward it), a sign across the street (w 1: there), a lamp close by (w 2)
 uniform vec3 uKey;
 uniform mat4 uKeyMat;
@@ -31,6 +34,35 @@ vec3 worldAt(vec2 uv, float depth) {
     vec4 p = uInvViewProj * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
     return p.xyz / p.w;
 }
+// 1 where the lake is.
+float under(vec3 p) {
+    if (uRoom == 2) return 1.0;
+    if (uFill > 99.0) return 0.0;
+    return smoothstep(-0.28, 0.28, p.y - uFill + 0.30 * (noise(vec3(p.xz * 1.3, uTime * 0.6)) - 0.5));
+}
+// Daylight through a moving surface a long way up: a net of bright lines, seen along the light.
+vec2 acrossLight(vec3 p) {
+    vec3 side = normalize(cross(uKeyAt.xyz, vec3(0.0, 1.0, 0.0)));
+    return vec2(dot(p, side), dot(p, cross(side, uKeyAt.xyz)));
+}
+float net(vec3 p) {
+    vec2 q = acrossLight(p) * 1.5;
+    q += 0.35 * vec2(noise(vec3(q * 0.7, uTime * 0.21)), noise(vec3(q.yx * 0.7 + 9.0, uTime * 0.19)));
+    float a = noise(vec3(q * 1.3, uTime * 0.40)), b = noise(vec3(q * 2.2 + 5.0, uTime * 0.55));
+    float line = max(1.0 - 3.6 * abs(0.62 * a + 0.38 * b - 0.5), 0.0);
+    return 0.42 + 2.1 * line * line * line;
+}
+float passing(vec3 p) {
+    vec2 q = acrossLight(p) - vec2(uPass, 0.6 + 0.25 * sin(uPass * 0.7));
+    q.y += 0.10 * q.x * sin(uPass * 0.5);
+    return 0.10 + 0.90 * smoothstep(0.35, 1.25, length(q / vec2(4.2, 2.3)));
+}
+// The green that is everywhere down here, thinner in the house than out of it.
+vec3 deepLight(vec3 p, vec3 ray, float house) {
+    float up = 0.65 + 0.55 * smoothstep(-0.6, 0.9, ray.y);
+    float dim = uPass < 90.0 ? mix(1.0, passing(p), 0.6) : 1.0;
+    return mix(vec3(0.0130, 0.0500, 0.0375), vec3(0.0032, 0.0125, 0.0092), house) * up * dim;
+}
 // 1 inside the house, 0 outside, soft at the door.
 float inHouse(vec3 p) {
     if (uRoom == 1) return 1.0;
@@ -43,7 +75,10 @@ vec3 toKey(vec3 p) { return spilled(p) ? normalize(uSpillAt.xyz - p) : uKeyAt.w 
 vec3 keyLight(vec3 p) {
     bool out_ = spilled(p);
     vec3 d = (out_ ? uSpillAt.xyz : uKeyAt.xyz) - p;
-    return (out_ ? uSpillKey : uKey) * (uKeyAt.w > 1.5 ? 1.0 / (dot(d, d) + 0.15) : 1.0);
+    vec3 k = (out_ ? uSpillKey : uKey) * (uKeyAt.w > 1.5 ? 1.0 / (dot(d, d) + 0.15) : 1.0);
+    if (uRoom == 2) k *= net(p) * passing(p);
+    else if (uFill < 99.0) k = mix(k, k * vec3(0.45, 1.75, 1.15) * net(p), under(p));
+    return k;
 }
 // 1 under a roof, 0 under the sky.
 float covered(vec3 p) { return inHouse(p) * (1.0 - uHouseOpen); }
@@ -53,6 +88,12 @@ float fogDensity(vec3 p) {
         float smoke = noise(p * vec3(1.3, 2.6, 1.3) + vec3(uTime * 0.05, -uTime * 0.09, uTime * 0.03));
         return 0.030 * (0.35 + 1.3 * smoke);
     }
+    float wet = under(p), deep = 0.0;
+    if (wet > 0.0) {
+        float silt = noise(p * vec3(0.8, 1.3, 0.8) + vec3(uTime * 0.05, uTime * 0.03, -uTime * 0.04));
+        deep = mix(0.150, 0.062, inHouse(p)) * (0.55 + 0.9 * silt) + uMurk * (0.35 + 0.5 * silt);
+        if (wet >= 1.0) return deep;
+    }
     float high = p.y - uFogLevel, low = exp(-max(high + 0.3, 0.0) * 0.45);
     float drift = noise(p * vec3(0.32, 0.55, 0.32) + vec3(uTime * 0.10, -uTime * 0.02, uTime * 0.06));
     drift = 0.55 * drift + 0.45 * noise(p * vec3(1.1, 1.5, 1.1) + vec3(-uTime * 0.13, 0.0, uTime * 0.17));
@@ -60,7 +101,7 @@ float fogDensity(vec3 p) {
     float mist = exp(-max(high + 0.35, 0.0) * 1.5);
     float outside = 0.0085 + 0.011 * low * (0.3 + 1.4 * drift) + 0.10 * mist * smoothstep(0.30, 0.85, drift);
     float inside = 0.020 * (0.3 + 1.4 * drift);
-    return mix(outside * uFogThick, inside, inHouse(p));
+    return mix(mix(outside * uFogThick, inside, inHouse(p)), deep, wet);
 }
 // The flashlight's lens: a hot middle, a faint ring, a soft edge, a scratch of unevenness.
 float torchCone(vec3 toPoint) {
@@ -73,6 +114,8 @@ float torchCone(vec3 toPoint) {
     return max(spot + body + ring, 0.0) * step(0.0, c);
 }
 float torchFalloff(float d) { return 1.0 / (d * d + 0.55); }
+// Water takes the red out of a light first.
+vec3 torchTaken(float d, float wet) { return exp(-d * wet * vec3(0.36, 0.09, 0.13)); }
 float shadowTap(vec3 p) {
     vec4 s = uShadowMat * vec4(p, 1.0);
     if (s.w <= 0.0) return 0.0;
