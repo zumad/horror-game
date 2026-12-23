@@ -19,9 +19,10 @@ public:
     bool held() const override { return onCall_; }
     bool canOpenBook() const override { return !onCall_ && !left_; }
     void card(Ui& ui, const std::string& name, float shown) override;
-    void ending(Ui& ui, float age) override;
 
     void titleView(View& v, float clock) const;  // behind the title: the well house, and nobody at it
+    bool reported() const { return reported_; }                      // and so forgot it
+    const std::vector<std::string>& notes() const { return notes_; }  // the page as he left it
     glm::vec3 figure() const { return figure_; }
     const glm::vec3& phone() const { return world_.phone; }
 
@@ -36,5 +37,6 @@ private:
     int figureWants_ = 0;
     bool behindYou_ = false, floodSeen_ = false, reported_ = false, laughed_ = false, onCall_ = false, left_ = false;
     float water_ = -9, sinceStage_ = 0, ringIn_ = 0, dripIn_ = 2, groanIn_ = 14, notYetIn_ = 0;
+    std::vector<std::string> notes_;
     Stage lastStage_ = Stage::Searching;
 };

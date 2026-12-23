@@ -1,7 +1,7 @@
 #include "common.glsl"
 in vec3 vWorld, vLocal, vNormal;
 in vec4 vTint;
-flat in int vMaterial;
+flat in int vMaterial, vGrain;
 uniform mat4 uModel;
 uniform vec3 uEye;
 uniform sampler2DArray uColors, uNormals;
@@ -79,17 +79,24 @@ void main() {
         w /= w.x + w.y + w.z;
         color = vec4(0.0);
         vec3 nx = vec3(0.0), ny = vec3(0.0), nz = vec3(0.0);
+        bool up = vGrain == 1, deep = vGrain == 2;
         if (w.x > 0.02) {
-            color += w.x * texture(uColors, vec3(p.zy, layer));
-            nx.xy = texture(uNormals, vec3(p.zy, layer)).xy * 2.0 - 1.0;
+            vec3 at = vec3(up ? p.yz : p.zy, layer);
+            color += w.x * texture(uColors, at);
+            vec2 t = texture(uNormals, at).xy * 2.0 - 1.0;
+            nx.xy = up ? t.yx : t;
         }
         if (w.y > 0.02) {
-            color += w.y * texture(uColors, vec3(p.xz, layer));
-            ny.xy = texture(uNormals, vec3(p.xz, layer)).xy * 2.0 - 1.0;
+            vec3 at = vec3(deep ? p.zx : p.xz, layer);
+            color += w.y * texture(uColors, at);
+            vec2 t = texture(uNormals, at).xy * 2.0 - 1.0;
+            ny.xy = deep ? t.yx : t;
         }
         if (w.z > 0.02) {
-            color += w.z * texture(uColors, vec3(p.xy, layer));
-            nz.xy = texture(uNormals, vec3(p.xy, layer)).xy * 2.0 - 1.0;
+            vec3 at = vec3(up ? p.yx : p.xy, layer);
+            color += w.z * texture(uColors, at);
+            vec2 t = texture(uNormals, at).xy * 2.0 - 1.0;
+            nz.xy = up ? t.yx : t;
         }
         bent = normalize(n + w.x * vec3(0.0, nx.y, nx.x) + w.y * vec3(ny.x, 0.0, ny.y) + w.z * vec3(nz.x, nz.y, 0.0));
         color.rgb *= sqrt(vTint.rgb);

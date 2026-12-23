@@ -12,6 +12,7 @@
 #include "ui.h"
 
 class Game;
+struct Input;
 
 struct Choice {
     std::string label, detail;
@@ -38,6 +39,11 @@ public:
     virtual bool held() const { return false; }        // may look, may not walk
     virtual bool canOpenBook() const { return true; }
     virtual bool hasTorch() const { return true; }
+    // His hands are on something. The keys go there until he lets go of it.
+    virtual bool handling() const { return false; }
+    virtual void hands(Game&, const Input&) {}
+    virtual void overlay(const Game&, Ui&) {}
+    virtual std::string hint() const { return ""; }    // the line at the bottom, empty for none
     virtual void card(Ui&, const std::string& /*name*/, float /*shown*/) {}
     virtual void ending(Ui&, float /*age*/) {}
 };

@@ -78,8 +78,9 @@ struct Place {
     struct Shine { glm::vec3 top{0}, side{0}, floor{0}; glm::vec4 lamps{0, 0, 0, 1}; } shine;
     // The valley. When the great light is not the moon, the moon is still up there somewhere.
     glm::vec3 moon{0, 1, 0}, moonlight{0};
-    float fogThick = 1;
+    float fogThick = 1, fogLevel = 0;  // how thick it is, and the height it lies at
     glm::vec3 houseAt{0}, houseHalf{3.75f, 2.75f, 3.75f};  // the one building with an inside
+    float houseOpen = 0;             // how much of its roof has gone: 0 none, 1 all of it
     glm::vec4 window{0};             // x0, y0, x1, y1 of a pane in the plane z = windowZ
     float windowZ = 0;
 

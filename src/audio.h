@@ -12,6 +12,7 @@ enum class Sound {
     Bell, Car, Pipe, Glass, Drawer, SignOff,  // the office
     ShopBell, China, Pour, RunOut,  // the diner
     Engine, Tick, CarDoor, Door, IronDoor, Keys, KeyTurn, KeyStuck,  // the gatehouse
+    Drag, Dial,  // the post office
     Count,
 };
 

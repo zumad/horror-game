@@ -152,6 +152,7 @@ int run(const Arguments& args) {
     OfficePlace room;
     DinerPlace counter;
     GatehousePlace yard;
+    StreetPlace street;
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
     TeamPhoto team;
@@ -160,10 +161,12 @@ int run(const Arguments& args) {
         counter.build();
         if (pictures) team.build();
     });
+    std::thread uphill([&] { street.build(); });
     world.build();
     room.build();
     yard.build();
     people.join();
+    uphill.join();
     sounds.join();
     Renderer renderer;
     if (pictures) {
@@ -172,13 +175,15 @@ int run(const Arguments& args) {
         renderer.load(room, ui);
         renderer.load(counter, ui);
         renderer.load(yard, ui);
+        renderer.load(street, ui);
         team.develop(renderer, ui);
     }
     Office office(room);
     Diner diner(counter, &team);
     Gatehouse gatehouse(yard);
     WellHouse wellhouse(world);
-    Game game({office, diner, gatehouse, wellhouse}, audio, pictures ? &renderer : nullptr, settings);
+    PostOffice postoffice(street);
+    Game game({office, diner, gatehouse, wellhouse, postoffice}, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
 
     if (args.autoplay) {

@@ -12,6 +12,7 @@
 #include "diner.h"
 #include "gatehouse.h"
 #include "office.h"
+#include "postoffice.h"
 #include "wellhouse.h"
 
 struct Settings {
@@ -39,6 +40,7 @@ struct Scenes {  // in the order they are played
     Diner& diner;
     Gatehouse& gatehouse;
     WellHouse& wellhouse;
+    PostOffice& postoffice;
 };
 
 class Game {
@@ -61,6 +63,7 @@ public:
     Diner& diner() const { return scenes_.diner; }
     Gatehouse& gatehouse() const { return scenes_.gatehouse; }
     WellHouse& wellhouse() const { return scenes_.wellhouse; }
+    PostOffice& postoffice() const { return scenes_.postoffice; }
     Screen screen() const { return screen_; }
     Story& story() { return story_; }
     const Story& story() const { return story_; }
@@ -78,7 +81,7 @@ public:
     void say(const std::vector<Line>& lines, bool replace = true);
     void hush(float seconds) { lineAge_ = -seconds; }  // a pause before the next line
     bool speaking() const { return !lines_.empty(); }
-    bool looking() const { return leaning_ != nullptr; }
+    bool looking() const { return leaning_; }
     const std::string& subtitle() const;
     const Line* line() const { return lines_.empty() || lineAge_ < 0 ? nullptr : &lines_.front(); }  // being said now
     float lineAge() const { return lineAge_; }
@@ -86,7 +89,12 @@ public:
     void caption(const std::string& text, float seconds);  // a sound, for those who can't hear it
     void ask(std::vector<Choice> choices) { choices_ = std::move(choices), choice_ = 0, hot_.clear(); }
     bool choosing() const { return !choices_.empty(); }
-    void letGo() { leaning_ = nullptr; }
+    void letGo() { leaning_ = false; }
+    void show(const std::string& id);  // as if he had just used it
+    void aside(const std::string& id) { say(story_.script().asides.at(id), false); }
+    void jot(const std::string& note);
+    float lean() const { return lean_; }
+    glm::vec2 onScreen(glm::vec3 p, float width) const;  // in layout pixels
 
     void openBook(bool open);
     bool bookOpen() const { return book_; }
@@ -140,7 +148,7 @@ private:
 
     std::string aimed_, said_;
     Thing leanedOn_{};
-    const Thing* leaning_ = nullptr;
+    bool leaning_ = false;
     float lean_ = 0;
     std::string card_, lastCard_;
     float cardShown_ = 0;

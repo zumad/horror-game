@@ -21,7 +21,7 @@ struct Vertex {
     glm::vec3 n;
     glm::vec4 tint{1.0f};  // rgb multiplies the albedo, a is how wet it is
     float material = 0;
-    float bend = 0;  // how far it goes with the jaw when a mouth opens
+    float bend = 0;  // how far it goes with the jaw when a mouth opens. Below nothing: which way the grain runs
 };
 
 struct Mesh {
@@ -30,6 +30,8 @@ struct Mesh {
 
     Mesh& add(const Mesh& m, const glm::mat4& t = glm::mat4(1.0f));
     Mesh& paint(Material m, glm::vec3 tint = glm::vec3(1.0f), float wet = 0.0f);
+    enum Grain { Across, Up, Deep };  // along x, y or z
+    Mesh& grain(Grain g);
     Mesh& smooth();  // recompute normals from the triangles
 };
 

@@ -6,7 +6,8 @@ uniform vec3 uBouncePos, uBounceNormal, uBounceColor;
 uniform vec3 uLamp;                               // the gatehouse lamp, far up in the fog
 uniform vec3 uHouseAt, uHouseHalf;                // the one building with an inside: its middle, half its size
 uniform vec3 uMoonAt, uMoon;                      // toward the moon, and how much of it comes through
-uniform float uFogThick;
+uniform float uHouseOpen;                         // how much of its roof has gone
+uniform float uFogThick, uFogLevel;               // how thick it is, and the height it lies at
 uniform float uTime, uFrame, uIndoors;
 uniform sampler2DShadow uShadow;
 uniform float uTorchWide;                         // 1: a flashlight, more: a lamp with a shade
@@ -44,17 +45,19 @@ vec3 keyLight(vec3 p) {
     vec3 d = (out_ ? uSpillAt.xyz : uKeyAt.xyz) - p;
     return (out_ ? uSpillKey : uKey) * (uKeyAt.w > 1.5 ? 1.0 / (dot(d, d) + 0.15) : 1.0);
 }
+// 1 under a roof, 0 under the sky.
+float covered(vec3 p) { return inHouse(p) * (1.0 - uHouseOpen); }
 float fogDensity(vec3 p) {
     if (uRoom == 1) {  // cigarettes inside, rain outside
         if (p.z < uWindowZ) return 0.045;
         float smoke = noise(p * vec3(1.3, 2.6, 1.3) + vec3(uTime * 0.05, -uTime * 0.09, uTime * 0.03));
         return 0.030 * (0.35 + 1.3 * smoke);
     }
-    float low = exp(-max(p.y + 0.3, 0.0) * 0.45);
+    float high = p.y - uFogLevel, low = exp(-max(high + 0.3, 0.0) * 0.45);
     float drift = noise(p * vec3(0.32, 0.55, 0.32) + vec3(uTime * 0.10, -uTime * 0.02, uTime * 0.06));
     drift = 0.55 * drift + 0.45 * noise(p * vec3(1.1, 1.5, 1.1) + vec3(-uTime * 0.13, 0.0, uTime * 0.17));
     // Thin at the height of the eye, thick around the ankles.
-    float mist = exp(-max(p.y + 0.35, 0.0) * 1.5);
+    float mist = exp(-max(high + 0.35, 0.0) * 1.5);
     float outside = 0.0085 + 0.011 * low * (0.3 + 1.4 * drift) + 0.10 * mist * smoothstep(0.30, 0.85, drift);
     float inside = 0.020 * (0.3 + 1.4 * drift);
     return mix(outside * uFogThick, inside, inHouse(p));

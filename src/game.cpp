@@ -55,7 +55,7 @@ void Game::begin(Chapter& c) {
     pitch_ = -0.03f;
     height_ = p.groundAt(at_);
     stride_ = bob_ = speed_ = lean_ = 0;
-    leaning_ = nullptr;
+    leaning_ = false;
     torch_ = true;
     torchDir_ = aimDir(yaw_, pitch_);
     aimed_.clear();
@@ -114,7 +114,7 @@ void Game::update(float dt, const Input& in) {
 void Game::play(float dt, const Input& in) {
     if (in.back) {
         if (book_ && chapter_->canOpenBook()) openBook(false);
-        else {
+        else if (!chapter_->handling()) {
             screen_ = Screen::Paused;
             menuItem_ = 0;
             return;
@@ -135,6 +135,7 @@ void Game::play(float dt, const Input& in) {
 
     if (book_) notebook(in);
     else if (choosing()) hold(in);
+    else if (chapter_->handling()) chapter_->hands(*this, in);
     else {
         if (!leaning_ && !chapter_->held() && placeAge_ > 0) {
             aim();
@@ -150,7 +151,7 @@ void Game::play(float dt, const Input& in) {
         }
     }
     if (!lines_.empty() && lineAge_ > reading(lines_.front().text)) nextLine();
-    if (leaning_ && lines_.empty() && card_.empty()) leaning_ = nullptr;
+    if (leaning_ && lines_.empty() && card_.empty() && !chapter_->handling()) leaning_ = false;
 
     walk(dt, in);
     if (story_.stage() == Stage::Reasoning && !reasonHint_) reasonHint_ = true;
@@ -215,26 +216,40 @@ void Game::aim() {
 
 void Game::use() {
     const std::string id = aimed_;
-    if (chapter_->use(*this, id)) {
-        aimed_.clear();
-        return;
-    }
+    if (!chapter_->use(*this, id)) show(id);
+    aimed_.clear();
+}
+
+void Game::show(const std::string& id) {
     const size_t had = story_.notes().size();
     const auto lines = story_.examine(id);
     if (lines.empty()) return;
     const bool arriving = placeAge_ < 20 && !lines_.empty();  // the case comes first
     say(lines, !arriving);
     if (story_.notes().size() > had) noteAge_ = 0, audio_.play(Sound::Pencil, 0.55f);
-    const Thing* t = chapter_->place().thing(id);
-    if (t && t->lean) {
-        leaning_ = t;
+    std::vector<Thing> all = chapter_->place().things;
+    chapter_->targets(*this, all);
+    const auto t = std::find_if(all.begin(), all.end(), [&](const Thing& a) { return a.id == id; });
+    if (t != all.end() && t->lean) {
+        leaning_ = true;
         leanedOn_ = *t;
         audio_.play(Sound::Cloth, 0.5f, 0.9f);
         lineAge_ = -0.7f;
     }
     card_ = story_.find(id)->card;
     said_ = id;
-    aimed_.clear();
+}
+
+void Game::jot(const std::string& note) {
+    story_.note(note);
+    noteAge_ = 0;
+    audio_.play(Sound::Pencil, 0.55f);
+}
+
+vec2 Game::onScreen(vec3 p, float width) const {
+    const vec3 side = glm::normalize(glm::cross(view_.forward, vec3(0, 1, 0))), up = glm::cross(side, view_.forward), to = p - view_.eye;
+    const float by = Ui::height() / 2 / std::tan(view_.fov / 2) / std::max(glm::dot(to, view_.forward), 0.01f);
+    return {width / 2 + by * glm::dot(to, side), Ui::height() / 2 - by * glm::dot(to, up)};
 }
 
 void Game::openBook(bool open) {
@@ -358,7 +373,7 @@ std::vector<Game::Item> Game::menuItems() const {
     const char* detail[] = {"Low", "Medium", "High"};
     switch (screen_) {
         case Screen::Title: return {{"Begin", ""}, {"Choose a scene", ""}, {"Options", ""}, {"Quit", ""}};
-        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {"Back", ""}};
+        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
             return {{"Look speed", look}, {"Volume", volume}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
@@ -401,7 +416,8 @@ void Game::choose(int item, int direction) {
         if (item == 1) begin(scenes_.diner);
         if (item == 2) begin(scenes_.gatehouse);
         if (item == 3) begin(scenes_.wellhouse);
-        if (item == 4) screen_ = Screen::Title, menuItem_ = 1;
+        if (item == 4) begin(scenes_.postoffice);
+        if (item == 5) screen_ = Screen::Title, menuItem_ = 1;
     } else if (screen_ == Screen::Paused) {
         if (item == 0) screen_ = Screen::Playing;
         if (item == 1) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
@@ -451,6 +467,7 @@ void Game::draw(Renderer& r, Ui& ui, int width, int height, GLuint output) {
     drawPrompt(ui);
     if (!card_.empty()) lastCard_ = card_;
     if (cardShown_ > 0) chapter_->card(ui, lastCard_, ss(0, 1, cardShown_));
+    if (!book_) chapter_->overlay(*this, ui);
     if (bookShown_ > 0) drawBook(ui);
     if (choosing()) drawChoices(ui);
     drawSubtitle(ui);
@@ -505,7 +522,10 @@ void Game::drawPrompt(Ui& ui) {
     // Hints, only until they have been used once.
     std::string hint;
     float a = 0;
-    if (story_.stage() == Stage::Reasoning && noteAge_ > 2 && !book_ && !leaning_ && reasonHint_) {
+    if (chapter_->handling() && !book_) {
+        hint = chapter_->hint();
+        a = 0.9f;
+    } else if (story_.stage() == Stage::Reasoning && noteAge_ > 2 && !book_ && !leaning_ && reasonHint_) {
         hint = "Tab   That's enough to write it down";
         a = 0.75f + 0.25f * std::sin(clock_ * 2.2f);
     } else if (noteAge_ < 3.6f && !book_) {

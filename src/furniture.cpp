@@ -17,7 +17,8 @@ vec3 at(const mat4& m, vec3 p) { return vec3(m * glm::vec4(p, 1)); }
 }  // namespace
 
 void block(Mesh& m, vec3 lo, vec3 hi, Material mat, vec3 tint, float wet, float bevel) {
-    m.add(box(hi - lo, bevel).paint(mat, tint, wet), place((lo + hi) * 0.5f));
+    const vec3 d = hi - lo;
+    m.add(box(d, bevel).paint(mat, tint, wet).grain(d.y > 1.5f * std::max(d.x, d.z) ? Mesh::Up : d.z > 1.5f * std::max(d.x, d.y) ? Mesh::Deep : Mesh::Across), place((lo + hi) * 0.5f));
 }
 void rod(Mesh& m, std::vector<vec3> way, float r, Material mat, vec3 tint, float wet, int sides) {
     m.add(tube(way, {r}, sides).paint(mat, tint, wet));

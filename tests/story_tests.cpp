@@ -54,6 +54,36 @@ static void theOfficeIsWellFormed() {
     CHECK(s.notes().size() == 1 && !s.notes()[0].empty());
 }
 
+static void thePostOfficeAddsUp() {
+    Story s(postScript());
+    const FindingDef& f = s.script().finding;
+    CHECK(f.text.size() == f.gaps.size() + 1);
+    std::set<std::string> ids;
+    for (const auto& e : s.script().examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.lines.empty() && !e.prompt.empty());
+    }
+    for (const auto& id : f.needs) CHECK(s.find(id) && !s.find(id)->fact.empty());
+    for (const char* id : {"facing", "moved", "inside", "commission", "no-note", "no-route", "no-tally", "no-luck", "flooded", "key-first", "road"})
+        CHECK(s.script().asides.count(id) == 1);
+    // Heads per house in the order of the route, not of the Commission's list; the Hales left one of two behind.
+    CHECK((drawerNumber() == std::vector<int>{7, 9, 8, 8, 9}));
+    int gone = 1;
+    for (int n : drawerNumber()) gone += n;
+    CHECK(std::to_string(gone) == f.gaps[0].options[static_cast<size_t>(f.gaps[0].correct)]);
+    CHECK(f.gaps[1].options[static_cast<size_t>(f.gaps[1].correct)] == "the Hale place");
+    gather(s);
+    CHECK(s.stage() == Stage::Reasoning);
+    answer(s, 1, 1, 0);
+    CHECK(!s.attempt().solved);
+    answer(s, 1, 1, 1);
+    CHECK(s.attempt().solved && s.stage() == Stage::Solved);
+    s.ring();
+    s.pickUp();
+    CHECK(s.choose(0).reports && s.stage() == Stage::Called);
+    CHECK(s.leave() && !s.script().leaving.empty() && !s.script().notYet.empty());
+}
+
 static void theDinerIsWellFormed() {
     Story s(dinerScript());
     std::set<std::string> ids;
@@ -191,6 +221,7 @@ int main() {
     theScriptIsWellFormed();
     theOfficeIsWellFormed();
     theDinerIsWellFormed();
+    thePostOfficeAddsUp();
     theDinerIsMissingFour();
     theGatehouseIsWellFormed();
     theStairKeyMovedUpOne();

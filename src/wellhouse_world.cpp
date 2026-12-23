@@ -7,6 +7,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "furniture.h"
+#include "told.h"
 
 using glm::mat4;
 using glm::vec2;
@@ -689,73 +690,7 @@ void World::buildOutside() {
 // ---------------------------------------------------------------- one of the Told
 
 void World::buildFigure() {
-    // A person's height and a person's shoulders, and nothing else you could swear to.
-    auto body = [](vec3 p) {
-        const float sway = 0.03f * std::sin(p.y * 2.0f);
-        p.x -= sway;
-        float d = sdCapsule(p, {0, 0.05f, 0}, {0, 0.95f, 0.01f}, 0.27f, 0.155f);                      // skirts of mud
-        d = smin(d, sdCapsule(p, {0, 0.9f, 0}, {0, 1.33f, 0.0f}, 0.15f, 0.165f), 0.12f);              // trunk
-        d = smin(d, sdCapsule(p, {-0.17f, 1.41f, 0}, {0.17f, 1.43f, 0}, 0.085f, 0.085f), 0.12f);      // shoulders
-        for (float s : {-1.0f, 1.0f})
-            d = smin(d, sdCapsule(p, {s * 0.215f, 1.38f, 0}, {s * 0.225f, 0.78f, 0.05f}, 0.062f, 0.05f), 0.05f);
-        d = smin(d, sdCapsule(p, {0, 1.45f, 0}, {0.025f, 1.56f, 0.025f}, 0.062f, 0.06f), 0.05f);      // neck
-        const vec3 h = p - vec3(0.045f, 1.67f, 0.045f);                                              // head, tilted to listen
-        d = smin(d, (glm::length(h / vec3(0.088f, 0.122f, 0.105f)) - 1.0f) * 0.09f, 0.045f);
-        d += 0.030f * fbm(p * vec3(5, 2.2f, 5) + 4.0f, 3);         // slumped, run downward
-        d += 0.010f * fbm(p * vec3(24, 9, 24), 3);
-        return d;
-    };
-    Mesh m = surface(body, {-0.5f, -0.05f, -0.45f}, {0.5f, 1.9f, 0.5f}, 0.016f);
-    m.paint(M_SILT, vec3(0.40f, 0.37f, 0.32f), 0.35f);
-    for (Vertex& x : m.v) x.tint.a = glm::clamp(0.75f - 0.35f * x.p.y + 0.3f * fbm(x.p * 6.0f, 2), 0.0f, 1.0f);
-    const Mesh skin = m;
-
-    auto normal = [&](vec3 p) {
-        const float e = 0.004f;
-        return glm::normalize(vec3(body(p + vec3(e, 0, 0)) - body(p - vec3(e, 0, 0)), body(p + vec3(0, e, 0)) - body(p - vec3(0, e, 0)),
-                                   body(p + vec3(0, 0, e)) - body(p - vec3(0, 0, e))));
-    };
-    Rng rng(1928);
-    // Shells down the front, like buttons, and a scatter of others.
-    for (int k = 0; k < 46; ++k) {
-        vec3 p;
-        if (k < 9) {
-            p = {0.012f * noise3(vec3(k, 1, 1)), 1.36f - 0.115f * k, 0.6f};
-        } else {
-            const float a = rng.range(0, 2 * PI);
-            p = {0.6f * std::sin(a), rng.range(0.1f, 1.62f), 0.6f * std::cos(a)};
-        }
-        const vec3 dir = glm::normalize(vec3(-p.x, 0, -p.z));
-        for (int s = 0; s < 80; ++s) p += dir * (body(p) * 0.6f);
-        const vec3 n = normal(p);
-        const vec3 t = glm::normalize(glm::cross(n, std::abs(n.y) < 0.9f ? vec3(0, 1, 0) : vec3(1, 0, 0)));
-        const vec3 b = glm::cross(n, t);
-        const float spin = k < 9 ? rng.range(-0.5f, 0.5f) : rng.range(0, 6.28f), len = k < 9 ? rng.range(0.062f, 0.078f) : rng.range(0.045f, 0.095f);
-        const vec3 z = t * std::cos(spin) + b * std::sin(spin);
-        const mat4 at(glm::vec4(glm::cross(n, z), 0), glm::vec4(n, 0), glm::vec4(z, 0), glm::vec4(p - n * 0.004f - z * len * 0.5f, 1));
-        m.add(musselShell(len).paint(M_SHELL, vec3(rng.range(1.1f, 1.8f)), 0.35f), at);
-    }
-    // Weed over the head and shoulders, clinging as it hangs.
-    for (int k = 0; k < 120; ++k) {
-        const float a = rng.range(0, 2 * PI);
-        const bool head = k < 60;
-        vec3 p = head ? vec3(0.045f + 0.05f * std::sin(a), 1.80f, 0.045f + 0.05f * std::cos(a))
-                      : vec3(rng.range(-0.24f, 0.24f), 1.53f, rng.range(-0.06f, 0.06f));
-        for (int s = 0; s < 30; ++s) p.y -= std::max(body(p) * 0.6f, 0.001f);
-        std::vector<vec3> way;
-        const int steps = 7 + rng.next() % 16;
-        for (int s = 0; s < steps; ++s) {
-            way.push_back(p);
-            vec3 n = normal(p);
-            vec3 down = vec3(0.12f * noise3(vec3(k, s * 0.4f, 0)), -1, 0.12f * noise3(vec3(k, s * 0.4f, 5)));
-            if (s < 5) down += 0.5f * vec3(std::sin(a), 0, std::cos(a));
-            down -= n * glm::dot(down, n) * 0.9f;
-            p += glm::normalize(down) * 0.038f;
-            p -= normal(p) * (body(p) - 0.007f);
-        }
-        m.add(ribbon(way, rng.range(0.010f, 0.026f), glm::cross(normal(way[0]), vec3(0, 1, 0.01f)), 3000 + k).paint(M_WEED, vec3(rng.range(0.6f, 1.05f)), 0.85f));
-    }
-    figure = m;
+    figure = told({});
     // Thirty yards off; then by the corner; then behind you while you are on the telephone.
     auto facing = [](float x, float z) { return std::atan2(-x, -z); };
     figureSpots = {{-6.2f, 19.0f, facing(-6.2f, 19.0f)}, {-2.6f, 9.4f, facing(-2.6f, 9.4f)}, {0.7f, 8.3f, facing(0.7f, 8.3f)}};

@@ -52,7 +52,7 @@ void main() {
     if (g1.a < -0.5) { oColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec3 albedo = g0.rgb * g0.rgb, n = normalize(g1.xyz);
     vec3 p = worldAt(vUv, d), v = normalize(uEye - p);
-    float ao = texture(uAo, vUv).r, house = inHouse(p);
+    float ao = texture(uAo, vUv).r, house = inHouse(p), roof = covered(p);
     vec3 sum = vec3(0.0);
     bool skin = g1.a < -0.1;
     g1.a = max(g1.a, 0.0);
@@ -76,12 +76,12 @@ void main() {
     sum += albedo * uTorchColor * 0.007 / (td * td + 0.4) * max(dot(n, -q / td), 0.0) * ao;
 
     // The night: gray from above outside, next to nothing inside.
-    float up = n.y * 0.5 + 0.5, open = uRoom == 1 || uKeyAt.w > 1.5 ? 1.0 : 1.0 - house;
+    float up = n.y * 0.5 + 0.5, open = uRoom == 1 || uKeyAt.w > 1.5 ? 1.0 : 1.0 - roof;
     vec3 sky = mix(vec3(0.0075, 0.0088, 0.0106), vec3(0.021, 0.0255, 0.031), up);
     vec3 dark = vec3(0.0021, 0.0023, 0.0027);
     vec3 indoors = p - uHouseAt;
-    float doorway = house * smoothstep(-2.5, 4.0, indoors.z) * smoothstep(1.9, 0.3, abs(indoors.x)) * max(dot(n, vec3(0.0, 0.25, 0.97)), 0.0) * float(1 - uRoom);
-    sum += albedo * (mix(sky, dark, house) + vec3(0.008, 0.010, 0.013) * doorway) * ao * PI;
+    float doorway = house * smoothstep(-2.5, 4.0, indoors.z) * smoothstep(1.9, 0.3, abs(indoors.x)) * max(dot(n, vec3(0.0, 0.25, 0.97)), 0.0) * float(1 - uRoom) * (1.0 - uHouseOpen);
+    sum += albedo * (mix(sky, dark, mix(house, roof, 0.85)) + vec3(0.008, 0.010, 0.013) * doorway) * ao * PI;
     for (int i = 0; i < 6; ++i) {
         vec3 to = uGlowAt[i] - p;
         float d2 = dot(to, to);

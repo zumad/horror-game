@@ -58,9 +58,15 @@ Mesh& Mesh::add(const Mesh& m, const mat4& t) {
     const uint32_t base = static_cast<uint32_t>(v.size());
     const mat3 nm = glm::transpose(glm::inverse(mat3(t)));
     const bool flip = glm::determinant(mat3(t)) < 0;
+    float turned[3];  // the grain goes round with the wood
+    for (int k = 0; k < 3; ++k) {
+        const vec3 a = glm::abs(vec3(t[k]));
+        turned[k] = a.y > std::max(a.x, a.z) * 1.001f ? -1.0f : a.z > a.x * 1.001f ? -2.0f : 0.0f;
+    }
     for (Vertex x : m.v) {
         x.p = vec3(t * glm::vec4(x.p, 1));
         x.n = glm::normalize(nm * x.n);
+        if (x.bend <= 0 && (x.material == M_WOOD || x.material == M_VARNISH)) x.bend = turned[static_cast<int>(-x.bend)];
         v.push_back(x);
     }
     for (size_t k = 0; k + 2 < m.i.size(); k += 3) {
@@ -76,6 +82,11 @@ Mesh& Mesh::paint(Material m, vec3 tint, float wet) {
         x.material = static_cast<float>(m);
         x.tint = glm::vec4(tint, wet);
     }
+    return *this;
+}
+
+Mesh& Mesh::grain(Grain g) {
+    for (Vertex& x : v) x.bend = -static_cast<float>(g);
     return *this;
 }
 

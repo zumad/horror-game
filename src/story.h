@@ -1,6 +1,7 @@
 // The rules of the story, with no graphics in sight. The game asks this class what
 // Walt says, what is written in the notebook and what the well has been told.
 #pragma once
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -57,6 +58,7 @@ struct SceneScript {
     std::vector<Line> arrival;
     std::vector<Line> talk;  // a conversation he sits down to
     std::vector<ExamineDef> examines;
+    std::map<std::string, std::vector<Line>> asides;  // what comes to him on the way
     FindingDef finding;
     CallDef call;
     std::vector<Line> stairFlooded;
@@ -68,11 +70,15 @@ const SceneScript& officeScript();
 const SceneScript& dinerScript();
 const SceneScript& gatehouseScript();
 const SceneScript& wellhouseScript();
+const SceneScript& postScript();
 
 // The card beside the key board, as it was typed. Since then the crane key has been thrown
 // away and every key after it moved up one hook.
 const std::vector<std::string>& keyCard();
 int stairHook();  // where the key to the foot stair hangs now, counting from 1
+
+// What Peg set the cash drawer to: heads per house, in the order she walks it.
+const std::vector<int>& drawerNumber();
 
 enum class Stage {
     Searching,  // looking for facts

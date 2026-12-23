@@ -168,7 +168,8 @@ void WellHouse::update(Game& g, float dt) {
         notYetIn_ = 12;
     }
     if (stage == Stage::Left && sinceStage_ > 9.0f && !g.speaking()) {
-        g.end();
+        notes_ = g.story().notes();
+        g.begin(g.postoffice());
         return;
     }
     // What was told goes out of the notebook while Walt looks at it.
@@ -245,18 +246,4 @@ void WellHouse::card(Ui& ui, const std::string& name, float t) {
     const float nx = x + 126;
     const float w = ui.text(Face::Type, 60, nx, y + 336, "N. D", {0.42f, 0.08f, 0.08f, t}, Ink::Paper);
     ui.smeared(Face::Type, 60, nx + w, y + 336, "unning", {0.42f, 0.08f, 0.08f, t});
-}
-
-void WellHouse::ending(Ui& ui, float age) {
-    const float in = ss(0.5f, 2.5f, age), cx = ui.width() / 2;
-    ui.centered(Face::Type, 24, cx, 330, "What the water was told", alpha(kDim, in));
-    const FindingDef& f = script().finding;
-    std::string told = f.text[0];
-    for (size_t k = 0; k < f.gaps.size(); ++k) told += f.gaps[k].options[static_cast<size_t>(f.gaps[k].correct)] + f.text[k + 1];
-    float ty = 400;
-    for (const auto& row : ui.wrap(reported_ ? Face::Hand : Face::Italic, reported_ ? 60 : 40, reported_ ? told : "Nothing. Not yet.", 900)) {
-        ui.centered(reported_ ? Face::Hand : Face::Italic, reported_ ? 60 : 40, cx, ty, row, alpha(kPale, in));
-        ty += 70;
-    }
-    ui.centered(Face::Type, 24, cx, 650, "Next: Main Street", alpha(kDim, ss(2, 3.5f, age)));
 }

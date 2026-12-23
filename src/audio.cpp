@@ -204,6 +204,32 @@ Buffer stepSilt(uint32_t seed) {
         return 3.0f * low.low * (heel + 0.6f * toe) + 0.7f * body.low * (0.6f * heel + toe);
     }), 900), 0.5f);
 }
+// Something heavy and wet, pulled a yard through mud, with a stop in the middle.
+Buffer drag(uint32_t seed) {
+    Noise n(seed);
+    Filter low, body, suck, grit;
+    const float tone = n.range(0.92f, 1.08f), slip = n.range(0.75f, 0.95f);
+    return level(soften(make(2.6f, [&, tone, slip](float t) {
+        const float pull = weight(t, 0.05f, 0.35f, 0.24f) + 0.8f * weight(t, slip + 0.35f, 0.30f, 0.30f), let = weight(t, slip + 1.05f, 0.03f, 0.10f);
+        const float rough = 0.72f + 0.28f * std::sin(t * 43 + 2.5f * std::sin(t * 11));
+        low.run(n.next(), 95 * tone, 0.8f);
+        body.run(n.next(), (260 + 120 * pull) * tone, 1.1f);
+        suck.run(n.next(), (520 + 260 * std::sin(t * 7.1f)) * tone, 3.5f);
+        grit.run(n.next(), 1500, 0.8f);
+        return 2.6f * low.low * pull + 1.2f * body.band * pull * rough + 0.45f * suck.band * pull * rough + 0.10f * grit.band * pull * rough + 0.8f * suck.band * let;
+    }), 1900), 0.6f);
+}
+// A brass wheel, dropping into its notch.
+Buffer dial() {
+    Noise n(131);
+    Filter tick, body;
+    return level(make(0.12f, [&](float t) {
+        const float e = std::exp(-t * 190), late = t > 0.018f ? std::exp(-(t - 0.018f) * 130) : 0.0f;
+        tick.run(n.next(), 3100, 2.2f);
+        body.run(n.next(), 900, 3.0f);
+        return tick.band * (0.5f * e + late) + 0.9f * body.band * late + 0.10f * late * std::sin(t * 2 * 3.14159265f * 2350);
+    }), 0.4f);
+}
 Buffer splash(uint32_t seed) {
     Noise n(seed);
     Filter low, f, g;
@@ -893,6 +919,8 @@ void Audio::start(bool device) {
     m.bank(Sound::Keys) = {keys()};
     m.bank(Sound::KeyTurn) = {lock(true)};
     m.bank(Sound::KeyStuck) = {lock(false)};
+    m.bank(Sound::Drag) = {drag(140), drag(141)};
+    m.bank(Sound::Dial) = {dial()};
     if (!device) return;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32;
