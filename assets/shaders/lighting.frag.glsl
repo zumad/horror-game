@@ -79,7 +79,7 @@ void main() {
 
     // The night: gray from above outside, next to nothing inside.
     float up = n.y * 0.5 + 0.5, open = uRoom > 0 || uKeyAt.w > 1.5 ? 1.0 : 1.0 - roof, wet = under(p);
-    vec3 sky = mix(vec3(0.0075, 0.0088, 0.0106), vec3(0.021, 0.0255, 0.031), up);
+    vec3 sky = mix(vec3(0.0075, 0.0088, 0.0106), vec3(0.021, 0.0255, 0.031), up) * (1.0 + 5.5 * uDawn);
     vec3 dark = vec3(0.0021, 0.0023, 0.0027);
     vec3 deep = mix(vec3(0.0030, 0.0125, 0.0092), vec3(0.0125, 0.0480, 0.0350), up) * mix(1.0, 0.30, house) * mix(1.0, passing(p), 0.6);
     vec3 indoors = p - uHouseAt;

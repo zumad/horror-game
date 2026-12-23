@@ -6,6 +6,7 @@ uniform vec3 uBouncePos, uBounceNormal, uBounceColor;
 uniform vec3 uLamp;                               // the gatehouse lamp, far up in the fog
 uniform vec3 uHouseAt, uHouseHalf;                // the one building with an inside: its middle, half its size
 uniform vec3 uMoonAt, uMoon;                      // toward the moon, and how much of it comes through
+uniform float uDawn;                              // 0: night, 1: first light
 uniform float uHouseOpen;                         // how much of its roof has gone
 uniform float uFogThick, uFogLevel;               // how thick it is, and the height it lies at
 uniform float uTime, uFrame, uIndoors;
@@ -140,7 +141,7 @@ vec3 waterNormal(vec2 p) {
 // The gray the fog has at night, looking along a ray: brighter toward the moon and low down.
 vec3 nightFog(vec3 ray) {
     float m = max(dot(ray, uMoonAt), 0.0);
-    return vec3(0.0150, 0.0188, 0.0232) * (0.85 + 0.5 * (1.0 - smoothstep(-0.05, 0.55, ray.y)))
+    return (vec3(0.0150, 0.0188, 0.0232) + uDawn * vec3(0.105, 0.122, 0.142)) * (0.85 + 0.5 * (1.0 - smoothstep(-0.05, 0.55, ray.y)))
          + uMoon * (0.085 * pow(m, 3.0) + 0.17 * pow(m, 14.0));
 }
 // Thin cloud, with the moon somewhere behind it.
@@ -150,7 +151,11 @@ vec3 nightSky(vec3 ray) {
     float cloud = 0.55 * noise(vec3(p, uTime * 0.012)) + 0.30 * noise(vec3(p * 2.3 + 4.0, uTime * 0.02)) + 0.15 * noise(vec3(p * 5.1, uTime * 0.03));
     float gap = 1.0 - smoothstep(0.30, 0.68, cloud);
     vec3 c = vec3(0.0090, 0.0115, 0.0150) * (0.7 + 0.8 * cloud);
-    c += uMoon * (0.16 * pow(m, 6.0) + 0.9 * pow(m, 90.0)) * (0.35 + 0.9 * gap);
+    if (uDawn > 0.0) {  // lighter low down and to the east, and the cloud has an underside
+        float low = 1.0 - smoothstep(0.0, 0.55, ray.y), east = 0.5 + 0.5 * ray.x;
+        c += uDawn * mix(vec3(0.075, 0.092, 0.118), vec3(0.200, 0.205, 0.205), low * (0.45 + 0.55 * east)) * (0.72 + 0.55 * cloud);
+    }
+    c += uMoon * (1.0 - 0.8 * uDawn) * (0.16 * pow(m, 6.0) + 0.9 * pow(m, 90.0)) * (0.35 + 0.9 * gap);
     // Half of it, in its last quarter: lit from below the horizon, where the sun is on its way.
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonAt));
     vec2 disk = vec2(dot(ray, side), dot(ray, cross(uMoonAt, side))) / 0.021;

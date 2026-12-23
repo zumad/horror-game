@@ -236,7 +236,7 @@ void GatehousePlace::buildHouse() {
         for (float y : {h.lo + lift, mid - 0.02f, h.hi - 0.09f}) block(solid, {h.a + 0.05f, y, z - 0.02f}, {h.b - 0.05f, y + 0.04f, z + 0.02f}, M_PAINT, kDoorPaint * 1.8f, 0.1f);
         for (float x : {h.a + 0.05f, (h.a + h.b) / 2 - 0.012f, h.b - 0.085f}) block(solid, {x, h.lo + lift, z - 0.018f}, {x + 0.03f, h.hi - 0.05f, z + 0.018f}, M_PAINT, kDoorPaint * 1.8f, 0.1f);
     }
-    props.resize(6);
+    props.resize(Footprints + 1);
     props[FrontDoor] = boardDoor(kDoor1 - kDoor0 - 0.10f, kDoorTop - 0.05f);
     props[StairDoor] = ironDoor(kStair1 - kStair0 - 0.10f, kDoorTop - 0.05f);
 
@@ -610,8 +610,10 @@ void GatehousePlace::buildCar() {
     car = place(where, std::atan2(-0.80f, -0.60f));
     Sedan parts = sedan();
     solid.add(parts.body, car);
-    props.resize(6);
+    props.resize(Footprints + 1);
     props[Lenses] = parts.lenses;
+    props[CarDoor] = parts.door;
+    props[Footprints].add(footprints(41, vec3(0.045f, 0.036f, 0.028f)), place({-0.40f, 0.7612f, -0.20f}, -PI / 2, vec3(1.25f)));
     seat = at(car, {0.36f, 1.315f, 0.0f});
     headlights = at(car, {0, 0.86f, 2.62f});
     beside = at(car, {1.45f, 0, 0.10f});

@@ -10,9 +10,10 @@ face to change to, and hair that can float), two pictures of each face, and the 
     python make.py                                  # all of them, or name some: python make.py dot
     python make.py earl --quick --look /tmp         # keep the painted skin, and render three pictures
     python told.py                                  # the ones who stand in the mud, or name some: python told.py wife
+    python family.py                                # the last minutes: Walt, his daughter, and Earl with a mug: walt, cook, nancy, husband
     python team.py                                  # the bowling team, and their picture: python team.py picture
     python watch.py                                 # Howard's watch, with Helen in it: helen, portrait, picture
-    python album.py                                 # the girl in the wallet and the last day of Harken: h00 to h17, lastday, girl
+    python album.py                                 # the girl in the wallet, without her face and with it, and the last day of Harken: h00 to h17, lastday, girl
 
 | File | What it does |
 | --- | --- |
@@ -23,6 +24,7 @@ face to change to, and hair that can float), two pictures of each face, and the 
 | `skin.py`, `head.py` | the skin: a photograph laid on the head, and age, stubble, creases and pores painted over it |
 | `make.py`, `figure.py` | puts it all together and writes the file; `src/figure.cpp` reads it |
 | `told.py` | what the water made of people: the same bodies under silt, weed and shells, and a light one for far away |
+| `family.py` | the four who are only seen at the end. Two of them only from behind, so their skin is small |
 | `team.py`, `watch.py`, `album.py` | the photographs and the watch, rendered here once |
 | `look.py` | pictures to check the work by |
 

@@ -71,7 +71,7 @@ void Game::begin(Chapter& c) {
     gap_ = 0;
     reasonHint_ = false;
     stuck_ = 0;
-    dread_ = fade_ = flicker_ = 0;
+    dread_ = fade_ = flicker_ = shaken_ = 0;
     placeAge_ = 0;
     exposure_ = 1.6f;
     view_ = View{};
@@ -80,6 +80,11 @@ void Game::begin(Chapter& c) {
     screen_ = Screen::Playing;
     say(c.script().arrival);
     c.enter(*this);
+}
+
+void Game::stand(vec2 at) {
+    at_ = at;
+    height_ = chapter_->place().groundAt(at);
 }
 
 void Game::end() {
@@ -126,6 +131,7 @@ void Game::play(float dt, const Input& in) {
     noteAge_ += dt;
     lineAge_ += dt;
     captionLeft_ -= dt;
+    shaken_ = std::max(0.0f, shaken_ - dt / 0.6f);
     fade_ = ss(0.6f, 5.0f, placeAge_);
     if (writing()) written_ += dt * 15;
 
@@ -159,7 +165,7 @@ void Game::play(float dt, const Input& in) {
     walk(dt, in);
     if (story_.stage() == Stage::Reasoning && !reasonHint_) reasonHint_ = true;
     if (noteAge_ < 1 || book_) stuck_ = 0;
-    else if (lines_.empty() && !leaning_ && !choosing() && !chapter_->held() && !chapter_->handling() && (stuck_ += dt) > 80) stuck_ = 0, nudge();
+    else if (lines_.empty() && !leaning_ && !choosing() && !chapter_->held() && !chapter_->handling() && (stuck_ += dt) > 80) stuck_ = 0, nudging_ = nudge();
     Chapter* now = chapter_;
     chapter_->update(*this, dt);
     if (chapter_ == now && screen_ == Screen::Playing) compose(dt);
@@ -179,7 +185,7 @@ void Game::walk(float dt, const Input& in) {
         const vec2 f(-std::sin(yaw_), -std::cos(yaw_)), r(std::cos(yaw_), -std::sin(yaw_));
         const bool in_ = place.inside(vec3(at_.x, 0, at_.y));
         const float pace = in_ ? 1.35f : in.run ? 2.7f : 1.75f;
-        want = (f * m.y + r * m.x) * pace * (m.y < -0.1f ? 0.75f : 1.0f);
+        want = (f * m.y + r * m.x) * pace * chapter_->pace() * (m.y < -0.1f ? 0.75f : 1.0f);
     }
     const float moving = glm::length(want);
     speed_ = ease(speed_, moving, 7, dt);
@@ -221,6 +227,7 @@ void Game::aim() {
 
 void Game::use() {
     const std::string id = aimed_;
+    if (nudging_) lines_.clear();  // he found it himself, in the middle of saying so
     if (!chapter_->use(*this, id)) show(id);
     aimed_.clear();
 }
@@ -295,6 +302,7 @@ void Game::dread(float to, float dt) { dread_ = ease(dread_, to, 0.7f, dt); }
 
 void Game::say(const std::vector<Line>& lines, bool replace) {
     if (replace) lines_.clear();
+    nudging_ = false;
     const bool first = lines_.empty();
     lines_.insert(lines_.end(), lines.begin(), lines.end());
     if (first && !lines_.empty()) lineAge_ = -lines_.front().pause;
@@ -311,7 +319,7 @@ void Game::nextLine() {
 // Somebody is waiting for an answer.
 void Game::hold(const Input& in) {
     const int n = static_cast<int>(choices_.size());
-    if (in.up || in.left) choice_ = (choice_ + n - 1) % n;
+    if (in.up || in.left) choice_ = (std::max(choice_, 0) + n - 1) % n;
     if (in.down || in.right) choice_ = (choice_ + 1) % n;
     bool pressed = in.use;
     for (int k = 0; k < static_cast<int>(hot_.size()) && k < n; ++k)
@@ -320,7 +328,7 @@ void Game::hold(const Input& in) {
             if (in.click) choice_ = k, pressed = true;
         }
     if (in.number >= 1 && in.number <= n) choice_ = in.number - 1, pressed = true;
-    if (!pressed) return;
+    if (!pressed || choice_ < 0) return;
     const int k = choice_;
     choices_.clear();
     chapter_->chose(*this, k);
@@ -347,6 +355,7 @@ void Game::notebook(const Input& in) {
     if (!write || !story_.complete()) return;
     audio_.play(Sound::Pencil, 0.6f);
     const Attempt a = story_.attempt();
+    if (!a.solved) shaken_ = 1;
     say(a.lines);
 }
 
@@ -404,7 +413,7 @@ std::vector<Game::Item> Game::menuItems() const {
     const char* detail[] = {"Low", "Medium", "High"};
     switch (screen_) {
         case Screen::Title: return {{"Begin", ""}, {"Choose a scene", ""}, {"Options", ""}, {"Quit", ""}};
-        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {meetingScript().place, ""}, {haleScript().place, ""}, {"Back", ""}};
+        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {meetingScript().place, ""}, {haleScript().place, ""}, {tellingScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
             return {{"Look speed", look}, {"Volume", volume}, {"Rain and wind", weather}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
@@ -451,7 +460,8 @@ void Game::choose(int item, int direction) {
         if (item == 5) begin(scenes_.school);
         if (item == 6) begin(scenes_.meetinghouse);
         if (item == 7) begin(scenes_.hale);
-        if (item == 8) screen_ = Screen::Title, menuItem_ = 1;
+        if (item == 8) begin(scenes_.telling);
+        if (item == 9) screen_ = Screen::Title, menuItem_ = 1;
     } else if (screen_ == Screen::Paused) {
         if (item == 0) screen_ = Screen::Playing;
         if (item == 1) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
@@ -517,14 +527,16 @@ void Game::drawSubtitle(Ui& ui) {
     }
     if (lines_.empty() || lineAge_ < 0) return;
     const Line& l = lines_.front();
-    const float total = reading(l.text), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_);
+    const float total = reading(l.text), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_) * std::min(1.0f, 0.15f + 0.85f * l.loud);
     const Face face = l.who == Voice::Narration ? Face::Italic : Face::Serif;
     struct Speaker { const char* name; vec4 color; };
-    const Speaker speakers[] = {{"", {0.80f, 0.78f, 0.72f, 1}}, {"", {0.93f, 0.90f, 0.82f, 1}}, {"Helen: ", {0.70f, 0.78f, 0.80f, 1}}, {"Dot: ", {0.90f, 0.79f, 0.68f, 1}}, {"Earl: ", {0.74f, 0.80f, 0.70f, 1}}, {"Harry: ", {0.80f, 0.76f, 0.86f, 1}}, {"Howard: ", {0.82f, 0.80f, 0.70f, 1}}, {"Boy: ", {0.86f, 0.80f, 0.66f, 1}}, {"Girl: ", {0.76f, 0.82f, 0.86f, 1}}};
+    const Speaker speakers[] = {  // in the order of Voice
+                                {"", {0.80f, 0.78f, 0.72f, 1}}, {"", {0.93f, 0.90f, 0.82f, 1}}, {"Helen: ", {0.70f, 0.78f, 0.80f, 1}}, {"Dot: ", {0.90f, 0.79f, 0.68f, 1}}, {"Earl: ", {0.74f, 0.80f, 0.70f, 1}}, {"Harry: ", {0.80f, 0.76f, 0.86f, 1}}, {"Howard: ", {0.82f, 0.80f, 0.70f, 1}}, {"Boy: ", {0.86f, 0.80f, 0.66f, 1}}, {"Girl: ", {0.76f, 0.82f, 0.86f, 1}},
+                                {"Edith: ", {0.84f, 0.78f, 0.66f, 1}}, {"Nancy: ", {0.76f, 0.82f, 0.86f, 1}}, {"Your own voice: ", {0.66f, 0.68f, 0.66f, 1}}, {"Lorraine: ", {0.88f, 0.80f, 0.76f, 1}}, {"A child: ", {0.80f, 0.82f, 0.84f, 1}}};
     const Speaker& speaker = speakers[static_cast<size_t>(l.who)];
     const vec4 color = speaker.color;
     const float size = 36, step = 46;
-    const auto rows = ui.wrap(face, size, speaker.name + l.text, std::min(1150.0f, ui.width() - 120));
+    const auto rows = ui.wrap(face, size, chapter_->called(l.who, speaker.name) + l.text, std::min(1150.0f, ui.width() - 120));
     float y = 968 - step * static_cast<float>(rows.size() - 1);
     float widest = 0;
     for (const auto& row : rows) widest = std::max(widest, ui.measure(face, size, row));
@@ -582,7 +594,7 @@ void Game::drawPrompt(Ui& ui) {
 }
 
 void Game::drawBook(Ui& ui) {
-    const float t = ss(0, 1, bookShown_), W = 1080, H = 880, x = ui.width() / 2 - W / 2, y = 58 + (1 - t) * 1000;
+    const float t = ss(0, 1, bookShown_), W = 1080, H = 880, x = ui.width() / 2 - W / 2 + 14 * shaken_ * shaken_ * std::sin(shaken_ * 21), y = 58 + (1 - t) * 1000;
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.5f * t});
     ui.panel(Panel::Flat, x - 14, y - 6, W + 28, H + 18, {0.02f, 0.018f, 0.015f, 0.9f});
     ui.panel(Panel::Paper, x, y, W, H, {0.66f, 0.62f, 0.52f, 1});
@@ -591,7 +603,7 @@ void Game::drawBook(Ui& ui) {
     ui.text(Face::Hand, 62, x + 84, y + 78, story_.script().book, kInk, Ink::Paper);
 
     float ly = y + 130;
-    if (story_.notes().empty()) ui.text(Face::Hand, 46, x + 84, ly, "Nothing yet.", kPencil, Ink::Paper);
+    if (story_.notes().empty() && !story_.script().book.empty()) ui.text(Face::Hand, 46, x + 84, ly, "Nothing yet.", kPencil, Ink::Paper);
     for (size_t k = 0; k < story_.notes().size(); ++k) {
         std::string note = story_.notes()[k];
         const bool now = writing() && k + 1 == story_.notes().size();
@@ -682,21 +694,22 @@ void Game::drawBook(Ui& ui) {
 }
 
 void Game::drawChoices(Ui& ui) {
-    float wide = 500, step = 62;
+    const float big = choiceSize_;
+    float wide = 500 * big, step = 62 * big;
     for (const Choice& c : choices_) {
-        wide = std::max(wide, ui.measure(Face::Type, 30, "0.  " + c.label) + 30);
-        if (!c.detail.empty()) step = 90, wide = std::max(wide, 52 + ui.measure(Face::Italic, 24, c.detail) + 20);
+        wide = std::max(wide, ui.measure(Face::Type, 30 * big, "0.  " + c.label) + 30 * big);
+        if (!c.detail.empty()) step = 90 * big, wide = std::max(wide, 52 + ui.measure(Face::Italic, 24, c.detail) + 20);
     }
     const float n = static_cast<float>(choices_.size()), x = ui.width() / 2 - wide / 2;
-    float y = 830 - step * n;
-    ui.panel(Panel::Flat, x - 40, y - 60, wide + 80, step * n + (step > 62 ? 60.0f : 80.0f), {0, 0, 0, 0.55f});
+    float y = 830 - step * n + 30 * (big - 1);
+    ui.panel(Panel::Flat, x - 40, y - 60 * big, wide + 80, step * n + (step > 62 * big ? 60.0f : 80.0f) * big, {0, 0, 0, 0.55f});
     for (int k = 0; k < static_cast<int>(choices_.size()); ++k, y += step) {
         const Choice& c = choices_[static_cast<size_t>(k)];
         const bool on = k == choice_;
-        if (on) ui.panel(Panel::Flat, x - 22, y - 34, 4, c.detail.empty() ? 42.0f : 62.0f, kPale);
-        ui.text(Face::Type, 30, x, y, std::to_string(k + 1) + ".  " + c.label, on ? kPale : alpha(kDim, 0.8f));
+        if (on) ui.panel(Panel::Flat, x - 22, y - 34 * big, 4, (c.detail.empty() ? 42.0f : 62.0f) * big, kPale);
+        ui.text(Face::Type, 30 * big, x, y, std::to_string(k + 1) + ".  " + c.label, on ? kPale : alpha(kDim, 0.8f));
         if (!c.detail.empty()) ui.text(Face::Italic, 24, x + 52, y + 30, c.detail, alpha(on ? kPale : kDim, 0.75f));
-        hot_.push_back({x - 40, y - 44, wide + 80, step - 6});
+        hot_.push_back({x - 40, y - 44 * big, wide + 80, step - 6});
     }
 }
 
@@ -708,7 +721,7 @@ void Game::drawMenu(Ui& ui) {
     if (screen_ == Screen::Title) {
         ui.text(Face::Type, 82, left, 330, "What the Water", alpha(kPale, a));
         ui.text(Face::Type, 82, left, 420, "Was Told", alpha(kPale, a));
-        ui.text(Face::Type, 24, left + 4, 476, "The first eight scenes", alpha(kDim, a));
+        ui.text(Face::Type, 24, left + 4, 476, "Harken, 1957", alpha(kDim, a));
     } else if (screen_ == Screen::Ended) {
         const float cx = ui.width() / 2;
         chapter_->ending(ui, titleAge_);

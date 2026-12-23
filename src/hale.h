@@ -30,7 +30,6 @@ public:
     void card(Ui& ui, const std::string& name, float shown) override;
     bool morePages() const override { return reading_ && page_ < 1; }
     void turnPage(Game& g) override;
-    void ending(Ui& ui, float age) override;
 
     // For the self-playing test.
     int chosen() const { return at_; }

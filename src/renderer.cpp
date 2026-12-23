@@ -374,6 +374,7 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uMoonAt", w.key.w > 0 ? w.moon : vec3(w.key));
     s.set("uMoon", w.key.w > 0 ? w.moonlight : v.key);
     s.set("uFogThick", w.fogThick);
+    s.set("uDawn", v.dawn);
     s.set("uFogLevel", w.fogLevel);
     s.set("uHouseOpen", w.houseOpen);
     s.set("uHouseAt", w.houseAt);

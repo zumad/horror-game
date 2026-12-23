@@ -181,6 +181,34 @@ static void theHalePlaceIsHis() {
     }
 }
 
+static void theTellingHasThreeWaysOut() {
+    Story s(tellingScript());
+    CHECK(s.stage() == Stage::Searching);
+    s.examine("box");
+    CHECK(s.stage() == Stage::Reasoning);
+    const FindingDef& f = s.script().finding;
+    CHECK(f.gaps.size() == 1 && f.gaps[0].options.size() == 4);
+    for (int k = 0; k < 4; ++k) {  // only the name he heard in the rain
+        while (s.selected(0) != k) s.cycle(0, 1);
+        CHECK((f.gaps[0].options[static_cast<size_t>(k)] == "Nancy") == (k == 1));
+        if (k != 1) CHECK(!s.attempt().solved);
+    }
+    while (s.selected(0) != 1) s.cycle(0, 1);
+    CHECK(s.attempt().solved && s.stage() == Stage::Solved);
+    const auto& asides = s.script().asides;
+    for (const char* id : {"hired", "remember", "worked-out", "helen", "helen-tell", "helen-lie", "edith", "edith-tell", "edith-lie", "echo-wellhouse", "echo-post", "echo-school", "echo-meeting", "nancy", "voice", "pleading",
+                           "no-down", "no-box", "no-name", "no-coat", "no-stair"})
+        CHECK(asides.count(id) == 1 && !asides.at(id).empty() && !asides.at(id).front().text.empty());
+    // It starts on his story, and only he can finish the sentence: the first thing he said in the whole game.
+    const std::string began = asides.at("voice").front().text + " " + asides.at("told").front().text;
+    CHECK(officeScript().arrival.front().text == began);
+    // Each way out has its own words, and a place to say them in.
+    for (const char* id : {"told", "old-case", "dad"}) CHECK(toldScript().asides.count(id) == 1);
+    for (const char* id : {"lorraine", "what-was-she-like", "her-name-first", "she-tells-him"}) CHECK(keptScript().asides.count(id) == 1);
+    for (const char* id : {"got-out", "oh", "breakfast"}) CHECK(falseScript().asides.count(id) == 1);
+    CHECK(!toldScript().place.empty() && !keptScript().place.empty() && falseScript().place.empty());
+}
+
 static void theDinerIsWellFormed() {
     Story s(dinerScript());
     std::set<std::string> ids;
@@ -332,6 +360,7 @@ int main() {
     onlyTheWatchSaysSheIsDead();
     theBookIsAllItTakes();
     theHalePlaceIsHis();
+    theTellingHasThreeWaysOut();
     theDinerIsMissingFour();
     whatIsMissingHasAName();
     theGatehouseIsWellFormed();

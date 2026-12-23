@@ -16,6 +16,7 @@ enum class Sound {
     Chalk, Lid, DeepBell, Gasp,  // the schoolroom
     Church, Rope, Knock, Creak,  // the meetinghouse
     Feet,  // the Hale place
+    Siren,  // six o'clock, up on the dam
     Count,
 };
 

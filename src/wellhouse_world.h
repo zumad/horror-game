@@ -7,6 +7,7 @@
 #include <glm/glm.hpp>
 
 #include "place.h"
+#include "renderer.h"
 #include "valley.h"
 
 struct World : Place {
@@ -19,7 +20,15 @@ struct World : Place {
     static constexpr float kNorth = -27.0f;    // where Main Street begins
     static constexpr float kSouth = 41.6f;     // the foot of the stair
 
+    // Covered: the canvas, his coat, and what is under them. Bare and Laid: the canvas, and the coat, with nothing under them.
+    // Bundle: what a man sees of a coat with somebody in it, held against his chest. It hangs from the eye.
+    enum Prop : size_t { Covered, Bare, Laid, Sweater, BoxLid, Padlock, Papers, Brim, Bundle, Walter, OldMan, OldWoman, Wife, Bowler, Tall, Small, FarOff };
+    static constexpr size_t kFarOff = FarOff - OldMan;  // the Told again, lighter, for when they stand far off
+
     glm::vec3 phone{0};
+    glm::vec3 coat{0}, sweater{0}, papers{0};   // where they lie. Papers: the box they are in
+    glm::mat4 boxAt{1}, lidHinge{1};         // the lid turns about x, up and back
+    void asFound(View& v) const;             // everything in the room the way Pask left it
     std::vector<glm::vec3> figureSpots;  // x, z, yaw
 
     void build();

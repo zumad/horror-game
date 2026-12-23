@@ -11,14 +11,15 @@ struct DinerPlace : Place {
     static constexpr float kLot = -0.45f, kSill = 0.95f, kHead = 1.98f;             // the ground outside, the windows
     static constexpr float kDoor0 = 3.50f, kDoor1 = 4.40f, kDoorTop = 2.06f;
     static constexpr float kCounter = 0.965f, kTable = 0.745f;                      // their tops
-    enum Who { Dot, Earl, Harry };
-    enum Prop : size_t { Pot, Cup, Coffee, Stream, FrontDoor, PropCount };
+    enum Who { Dot, Earl, Harry, Husband };  // Husband: Earl again, turned round with her mug in his hands
+    enum Prop : size_t { Pot, Cup, Coffee, Stream, FrontDoor, Named, PropCount };  // Named: the mug with BETTY on it
 
     glm::mat4 stand[3];                      // where each of the three is, facing +z of their own
     glm::vec3 eyes[3];                       // between them, in their own frame, looking straight ahead
     glm::vec3 cold{0}, dotHome{0}, stool{0}; // the second cup, where Dot's feet are, Walt's stool
     glm::vec3 mugs[10], juke{0}, grill{0}, clock{0};
     glm::vec3 beside{0};                     // where he gets out of the car
+    const glm::vec3 booth{-0.55f, kLot, 5.0f};  // the telephone, out in front. Whoever uses it looks in at the windows
     bool open = false;                       // the door
 
     // How the three of them hold themselves at this moment.
@@ -54,6 +55,7 @@ private:
     void buildBooths();
     void buildRight();
     void buildOutside();
+    void buildTelephone();
     void buildPeople();
     void write(const std::string& s, glm::mat4 at, float h, glm::vec3 color) { decals.push_back({s, at, h, color}); }
 };

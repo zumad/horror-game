@@ -10,12 +10,14 @@
 #include "audio.h"
 #include "chapter.h"
 #include "diner.h"
+#include "endings.h"
 #include "gatehouse.h"
 #include "hale.h"
 #include "meetinghouse.h"
 #include "office.h"
 #include "postoffice.h"
 #include "school.h"
+#include "telling.h"
 #include "wellhouse.h"
 
 struct Settings {
@@ -47,6 +49,8 @@ struct Scenes {  // in the order they are played
     School& school;
     Meetinghouse& meetinghouse;
     Hale& hale;
+    Telling& telling;
+    Endings& endings;
 };
 
 class Game {
@@ -73,6 +77,8 @@ public:
     School& school() const { return scenes_.school; }
     Meetinghouse& meetinghouse() const { return scenes_.meetinghouse; }
     Hale& hale() const { return scenes_.hale; }
+    Telling& telling() const { return scenes_.telling; }
+    Endings& endings() const { return scenes_.endings; }
     Screen screen() const { return screen_; }
     Story& story() { return story_; }
     const Story& story() const { return story_; }
@@ -96,12 +102,14 @@ public:
     float lineAge() const { return lineAge_; }
     const std::string& card() const { return card_; }
     void caption(const std::string& text, float seconds);  // a sound, for those who can't hear it
-    void ask(std::vector<Choice> choices) { choices_ = std::move(choices), choice_ = 0, hot_.clear(); }
+    void ask(std::vector<Choice> choices, int first = 0) { choices_ = std::move(choices), choice_ = first, choiceSize_ = 1, hot_.clear(); }  // first -1: none of them is lit yet
     bool choosing() const { return !choices_.empty(); }
+    void swell(float size) { choiceSize_ = size; }  // of the choices on the screen
+    void withdraw() { choices_.clear(); }           // he has waited long enough
     void letGo() { leaning_ = false; }
     void leanOn(const Thing& t) { leaning_ = true, leanedOn_ = t; }  // without a word
     void face(float yaw, float pitch) { yaw_ = yaw, pitch_ = pitch; }
-    void stand(glm::vec2 at) { at_ = at; }  // somewhere else, while he can't see
+    void stand(glm::vec2 at);  // somewhere else, while he can't see
     void show(const std::string& id);  // as if he had just used it
     void aside(const std::string& id) { say(story_.script().asides.at(id), false); }
     void notYet();  // he will not go, and says what he still has to do here
@@ -174,14 +182,16 @@ private:
 
     std::vector<Choice> choices_;
     int choice_ = 0;
+    float choiceSize_ = 1;
 
     bool book_ = false;
-    float bookShown_ = 0, inkFade_ = 0, noteAge_ = 99;
+    float bookShown_ = 0, inkFade_ = 0, noteAge_ = 99, shaken_ = 0;
     float written_ = 0, writtenFor_ = 0;  // letters of the last note, while it is being written
     int gap_ = 0, menuItem_ = 0;
     bool reasonHint_ = false;
     bool nudge();  // says what is still missing. False when there is nothing to name
     float stuck_ = 0;  // seconds since anything new was found
+    bool nudging_ = false;  // what is being said is only a hint
 
     float clock_ = 0, titleAge_ = 0, placeAge_ = 0;
     View view_;

@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "valley.h"
+
 using glm::vec2;
 using glm::vec3;
 
@@ -1380,10 +1382,225 @@ void playHale(Player& p) {
     p.look({3, 1.0f, -20});
     p.wait(2);
     p.shot("down-the-road");
-    until("the scene never ended", 30, [&] { return g.screen() == Game::Screen::Ended; });
-    p.wait(5);
-    p.shot("end");
+    until("the scene never ended", 30, [&] { return &g.chapter() == &g.telling(); });
     std::printf("Finished in %.0f s of play\n", p.clock);
+}
+
+void playTelling(Player& p) {
+    Game& g = p.game;
+    for (int k = 0; k < 900 && &g.chapter() != &g.telling(); ++k) p.tick();
+    if (&g.chapter() != &g.telling()) p.stuck("the way back down never came");
+    Telling& t = g.telling();
+    using Act = Telling::Act;
+    using Where = Telling::Where;
+    const float began = p.clock;
+    const auto until = [&](const std::string& words, float at_most) {
+        for (float s = 0; s < at_most && g.subtitle().rfind(words, 0) != 0; s += kDt) p.tick();
+        if (g.subtitle().rfind(words, 0) != 0) p.stuck("never heard: " + words);
+        while (!g.line()) p.tick();
+    };
+    p.wait(6.5f);
+    p.shot("school-door");
+    p.look({1.0f, 1.0f, 14.5f});
+    p.shot("down");
+    for (int k = 0; k < 600 && t.where() == Where::School; ++k) {
+        Input in;
+        p.turn({0.3f, 0.8f, 16.0f}, in);
+        in.move = {0, 1};
+        p.tick(in);
+    }
+    if (t.where() != Where::Street) p.stuck("the road does not go on");
+    p.look({0.2f, 2.5f, -24});
+    p.wait(1.0f);
+    p.shot("they-look");
+    for (float z = -26; z < 28; z += 6) {
+        const vec2 before = t.small();
+        p.go({0.3f * std::sin(z), z}, 0.4f);
+        if (z < -10 && z > -20) {
+            p.look({t.small().x, g.eye().y - 0.5f, t.small().y});
+            p.shot("the-small-one");
+            p.look({3.0f, g.eye().y - 0.35f, z + 1.6f});
+            p.wait(0.4f);
+            p.shot("beside-him");
+        }
+        if (z > 0 && z < 6) p.look({0, g.eye().y - 0.8f, z + 9}), p.shot("both-sides");
+        if (z > -20 && t.small().y < before.y) p.stuck("the small one went back up the hill");
+    }
+    for (int k = 0; k < 400 && t.where() == Where::Street; ++k) {
+        Input in;
+        p.turn({0, g.eye().y - 0.2f, 34.0f}, in);
+        in.move = {0, 1};
+        p.tick(in);
+    }
+    if (t.where() != Where::Valley) p.stuck("the street never ended");
+    p.wait(1);
+    p.go({0.6f, -18.0f}, 0.4f);
+    p.look({3.0f, 1.0f, -8});
+    p.shot("the-well-house");
+    for (vec2 to : {vec2(3.5f, -12), vec2(6.5f, -7), vec2(6.5f, 6.5f), vec2(3.6f, 8.6f), vec2(0.2f, 7.4f)}) p.go(to, 0.4f);
+    p.look({0, 1.0f, 3});
+    p.shot("the-door");
+    p.go({0.05f, 4.2f}, 0.2f), p.go({0.05f, 2.4f}, 0.2f), p.go({1.4f, 1.25f}, 0.3f), p.go({1.55f, 0.4f}, 0.25f);
+    p.look(p.find("box").at);
+    p.tick();
+    if (g.aimedAt() != "box") p.stuck("cannot reach the box");
+    p.press(&Input::use);
+    p.wait(2.4f);
+    p.shot("clipping");
+    p.press(&Input::use), p.wait(0.6f), p.shot("incident");
+    p.press(&Input::use), p.wait(0.6f), p.shot("tuesday");
+    p.press(&Input::use);
+    for (int k = 0; k < 900 && !g.bookOpen(); ++k) p.tick();
+    if (!g.bookOpen()) p.stuck("the notebook did not open by itself");
+    p.wait(1);
+    p.press(&Input::down), p.press(&Input::right), p.wait(0.3f);
+    p.shot("her-name");
+    p.press(&Input::use);  // Norma, or whoever comes first
+    if (g.story().stage() == Stage::Solved) p.stuck("any name will do");
+    p.shot("no");
+    p.hush();
+    p.press(&Input::left), p.press(&Input::down), p.press(&Input::right), p.press(&Input::use);
+    if (g.story().stage() != Stage::Solved || t.act() != Act::Named) p.stuck("her name was refused");
+    for (const auto& [at, name] : {std::pair<float, const char*>{6.3f, "tape"}, {12.4f, "letter"}, {17.6f, "drawing"}, {24.8f, "photograph"}, {29.6f, "beside"}}) {
+        static float from;
+        if (std::string(name) == "tape") from = p.clock;
+        while (p.clock < from + at) p.tick();
+        p.shot(name);
+    }
+    for (int k = 0; k < 1500 && !g.choosing(); ++k) p.tick();
+    if (!g.choosing()) p.stuck("the well has nothing to ask");
+    p.wait(1.5f);
+    p.shot("helen");
+    const bool lies = p.options.answer == "false";
+    if (p.options.answer != "kept") {
+        p.press(&Input::down);
+        if (lies) p.press(&Input::down);
+        p.press(&Input::use);
+        if (t.nameTold() == lies) p.stuck("it did not take his answer");
+        p.wait(3.5f);
+        if (!lies) p.shot("swallowed");
+    }
+    until("Put it down", 60);
+    for (int k = 0; k < 900 && !g.choosing(); ++k) p.tick();
+    p.wait(1);
+    p.shot("edith");
+    for (int k = 0; k < 900 && g.choosing(); ++k) p.tick();
+    if (g.choosing()) p.stuck("it would wait for ever");
+    until("Daddy?", 90);
+    p.wait(1);
+    p.shot("nancy");
+    until("It was raining", 60);
+    for (int k = 0; k < 300 && !g.choosing(); ++k) p.tick();
+    p.wait(1);
+    p.shot("it-begins");
+    if (p.options.answer == "kept") {
+        until("Yan.", 90);
+        p.shot("counting");
+        for (int k = 0; k < 90 && t.act() != Act::Kept; ++k) p.tick();
+        if (t.act() != Act::Kept || g.speaking()) p.stuck("it went on");
+        for (int k = 0; k < 900 && t.held(); ++k) p.tick();
+        p.go({0.6f, 1.6f}, 0.25f), p.go({-1.1f, 1.5f}, 0.25f), p.go({-1.75f, 0.45f}, 0.25f);
+        p.look(p.find("her").at);
+        p.tick();
+        if (g.aimedAt() != "her") p.stuck("cannot reach her");
+        p.shot("rain");
+        p.press(&Input::use);
+        for (int k = 0; k < 600 && !t.carrying(); ++k) p.tick();
+        p.wait(2.6f);
+        p.shot("carrying");
+        p.go({0.05f, 2.0f}, 0.25f), p.go({0.05f, 4.6f}, 0.25f);
+        p.look({0, 1.6f, 20});
+        p.shot("out");
+        for (float z : {8.0f, 12.0f, 17.0f, 22.0f, 27.0f, 32.0f}) {
+            p.go({pathX(z), z}, 0.4f);
+            if (z == 17.0f) {
+                p.look({-1.5f, 1.3f, 21});
+                p.shot("turning-back");
+                p.look({0, 1.5f, 0});
+                p.shot("behind-him");
+            }
+            if (z == 27.0f) p.look({0.3f, 4, 44}), p.shot("the-dam");
+        }
+        for (int k = 0; k < 900 && &g.chapter() == &t; ++k) {
+            Input in;
+            p.turn({0.6f, 3, 44}, in);
+            in.move = {0, 1};
+            p.tick(in);
+        }
+    } else {
+        p.press(&Input::down);
+        if (lies) p.press(&Input::down);
+        p.press(&Input::use);
+        if (t.act() != (lies ? Act::False : Act::Told)) p.stuck("it did not take his answer");
+        if (lies) {
+            p.wait(1.5f), p.shot("over-the-well");
+            until("I carried you", 60), p.wait(1), p.shot("the-brim");
+            for (int k = 0; k < 1500 && g.speaking(); ++k) p.tick();
+            p.wait(4), p.shot("trembling");
+            until("All right.", 30), p.wait(1.5f), p.shot("light-back");
+            for (int k = 0; k < 300 && g.speaking(); ++k) p.tick();
+            p.wait(5), p.shot("flat");
+        } else {
+            until("There was a girl", 20), p.wait(1.5f), p.shot("his-face");
+            until("I told it all", 30), p.wait(1.3f), p.shot("telling-it");
+            until("There was a well house", 30), p.wait(1), p.shot("page");
+            p.wait(2.8f), p.shot("page-going");
+            until("There wasn't", 30), p.wait(1.6f), p.shot("nobody-there");
+            for (int k = 0; k < 600 && t.where() != Where::Street; ++k) p.tick();
+            p.wait(2), p.shot("siren"), p.wait(5.5f), p.shot("under");
+            for (int k = 0; k < 600 && t.where() != Where::Valley; ++k) p.tick();
+            p.wait(4), p.shot("no-hat");
+        }
+    }
+    for (int k = 0; k < 1500 && &g.chapter() == &t; ++k) p.tick();
+    if (&g.chapter() != &g.endings()) p.stuck("it never ended");
+    std::printf("The telling took %.0f s\n", p.clock - began);
+}
+
+void playEnding(Player& p) {
+    Game& g = p.game;
+    Endings& e = g.endings();
+    using Act = Endings::Act;
+    const float began = p.clock;
+    const auto until = [&](const std::string& words) {
+        for (int k = 0; k < 1800 && g.subtitle().rfind(words, 0) != 0; ++k) p.tick();
+        if (g.subtitle().rfind(words, 0) != 0) p.stuck("never heard: " + words);
+        while (!g.line()) p.tick();
+    };
+    if (e.act() == Act::Wallet) {
+        until("Off some old case");
+        p.wait(1.5f), p.shot("old-case");
+        p.hush();
+        p.look(p.find("phone").at);
+        for (int k = 0; k < 900 && g.chapter().prompt(g, "phone").empty(); ++k) p.tick();
+        p.wait(0.5f), p.shot("four-rings");
+        if (g.aimedAt() != "phone") p.stuck("cannot reach the telephone");
+        p.press(&Input::use);
+        until("My dad"), p.wait(0.6f), p.shot("my-dad");
+    } else if (e.act() == Act::Booth) {
+        p.wait(6), p.shot("booth");
+        p.wait(4.6f), p.shot("ambulance");
+        for (int k = 0; k < 900 && e.act() != Act::Her; ++k) p.tick();
+        until("I've got her"), p.wait(1), p.shot("got-her");
+        until("She was"), p.wait(0.4f), p.shot("she-was");
+        for (int k = 0; k < 900 && e.act() != Act::Credits; ++k) p.tick();
+        p.wait(6), p.shot("credits");
+        for (int k = 0; k < 900 && e.act() != Act::Later; ++k) p.tick();
+        p.wait(6), p.shot("later");
+    } else {
+        p.wait(2.5f), p.shot("car");
+        p.wait(5.2f), p.shot("wet-seat");
+        for (int k = 0; k < 900 && e.act() != Act::Kitchen; ++k) p.tick();
+        p.wait(3), p.shot("kitchen");
+        until("Toast."), p.wait(1), p.shot("toast");
+        until("I like toast"), p.wait(1), p.shot("i-like-toast");
+    }
+    for (int k = 0; k < 1800 && g.screen() != Game::Screen::Ended; ++k) p.tick();
+    if (g.screen() != Game::Screen::Ended) p.stuck("the ending never ended");
+    p.wait(5), p.shot("the-end");
+    p.press(&Input::use);
+    if (g.screen() != Game::Screen::Title) p.stuck("there is no way back to the title");
+    std::printf("The ending took %.0f s\n", p.clock - began);
 }
 }  // namespace
 
@@ -1393,7 +1610,12 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
     int result = 0;
     try {
         if (!options.scene || options.scene == 1) playOffice(p);
-        else {  // from the title, the way a player would
+        else if (options.scene == 10) {  // only what comes of it
+            const Telling::Act how = options.answer == "kept" ? Telling::Act::Kept : options.answer == "false" ? Telling::Act::False : Telling::Act::Told;
+            game.telling().suppose(how, how != Telling::Act::False);
+            game.endings().choose(how);
+            game.begin(game.endings());
+        } else {  // from the title, the way a player would
             p.wait(1);
             p.press(&Input::down), p.press(&Input::use);
             for (int k = 1; k < options.scene; ++k) p.press(&Input::down);
@@ -1406,6 +1628,8 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
         if (!options.scene || options.scene == 6) playSchool(p);
         if (!options.scene || options.scene == 7) playMeetinghouse(p);
         if (!options.scene || options.scene == 8) playHale(p);
+        if (!options.scene || options.scene == 9) playTelling(p);
+        if (!options.scene || options.scene >= 9) playEnding(p);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");

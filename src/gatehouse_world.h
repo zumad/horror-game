@@ -10,7 +10,7 @@ struct GatehousePlace : Place {
     static constexpr float kDoor0 = -1.55f, kDoor1 = -0.65f;                  // the front door, in the +z wall
     static constexpr float kStair0 = -1.90f, kStair1 = -1.00f;                // the door to the foot stair, -z wall
     static constexpr float kYard = -0.17f, kDesk = 0.76f, kDoorTop = 2.05f;
-    enum Prop : size_t { FrontDoor, StairDoor, Key, Receiver, Drawer, Lenses };
+    enum Prop : size_t { FrontDoor, StairDoor, Key, Receiver, Drawer, Lenses, CarDoor, Footprints };  // Footprints: on the seat of it, the last time he sees it
 
     glm::vec3 phone{0}, wallPhone{0}, hooks[6], money{0}, list{0};  // money and list with the drawer open
     glm::mat4 car{1}, cradle{1}, drawer{1};

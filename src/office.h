@@ -3,6 +3,9 @@
 #include "chapter.h"
 #include "office_world.h"
 
+// How the office looks with the lamp and the sign this bright. eye: what the eye has got used to, kept from one frame to the next.
+void officeLight(const OfficePlace& place, View& v, float lamp, float sign, float& eye, bool near, float dt);
+
 class Office : public Chapter {
 public:
     explicit Office(OfficePlace& place) : place_(place) {}

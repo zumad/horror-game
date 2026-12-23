@@ -22,8 +22,9 @@ public:
     static constexpr float height() { return 1080.0f; }
     float scale() const { return scale_; }
 
-    void panel(Panel kind, float x, float y, float w, float h, glm::vec4 color);
-    void print(const std::string& file, float x, float y, float w, float h, glm::vec4 color, Print kind = Print::Wall);
+    // clear: 1 for somebody who has worked out who is in it. Only the wallet and the drawing care.
+    void panel(Panel kind, float x, float y, float w, float h, glm::vec4 color, float clear = 0);
+    void print(const std::string& file, float x, float y, float w, float h, glm::vec4 color, Print kind = Print::Wall, float clear = 0);
     // y is the baseline. Returns the width drawn.
     float text(Face f, float size, float x, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen, float faded = 0);
     void centered(Face f, float size, float cx, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen);

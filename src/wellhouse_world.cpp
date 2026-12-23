@@ -330,45 +330,56 @@ void World::buildContents() {
         const float body = std::exp(-std::pow(o / 0.19f, 2.0f)) * ss(0.62f, 0.38f, std::abs(a));
         return 0.215f * body * (0.82f + 0.18f * std::cos(a * 5.0f + 0.6f));
     };
-    auto canvas = [&](float a, float o) {
-        const float m = mound(a, o);
-        const float edge = std::max(std::abs(a) / 0.86f, std::abs(o) / 0.5f);
-        const float folds = 0.020f * fbm(vec3(a * 3.2f, o * 7.5f, 3), 4) + 0.014f * std::abs(noise3(vec3(a * 2.0f + o * 5, o * 2.0f - a * 3, 9)));
-        return 0.018f + m + folds * (0.5f + 1.4f * ss(0.02f, 0.12f, m)) * ss(1.05f, 0.8f, edge) - 0.02f * ss(0.9f, 1.05f, edge);
-    };
-    Mesh cloth = sheet(150, 96, [&](float u, float v) {
-        const float a = (u - 0.5f) * 1.78f + 0.03f * noise3(vec3(v * 4, 1, 5)), o = (v - 0.5f) * 1.04f + 0.03f * noise3(vec3(u * 5, 2, 5));
-        return restPoint(a, o, canvas(a, o));
-    });
-    solid.add(cloth.paint(M_CANVAS, vec3(1), 0.35f));
-    // Howard's overcoat on top, collar toward the door.
-    auto coat = [&](float a, float o) {
-        return canvas(a, o) + 0.014f + 0.016f * fbm(vec3(a * 4 + 9, o * 5, 1), 3) +
-               0.014f * std::exp(-std::pow((o - 0.02f + 0.02f * std::sin(a * 6)) / 0.012f, 2.0f));
-    };
-    Mesh wool = sheet(120, 90, [&](float u, float v) {
-        const float taper = 0.30f + 0.10f * u;
-        const float a = 0.52f - u * 0.98f, o = (v - 0.5f) * 2 * taper + 0.05f * u;
-        const float lip = ss(0.0f, 0.05f, std::min(u, 1 - u)) * ss(0.0f, 0.05f, std::min(v, 1 - v));
-        return restPoint(a, o, coat(a, o) - 0.022f * (1 - lip));
-    });
-    solid.add(wool.paint(M_WOOL, vec3(1), 0.2f));
-    for (float s : {-1.0f, 1.0f}) {  // sleeves, and a turned-up collar
-        std::vector<vec3> arm;
-        for (int k = 0; k <= 14; ++k) {
-            const float t = k / 14.0f;
-            const float a = 0.42f - 0.55f * t, o = s * (0.25f + 0.17f * std::sin(t * 2.2f)) + 0.02f;
-            arm.push_back(restPoint(a, o, coat(a, o) + 0.022f));
+    // Howard's overcoat on top of the canvas, collar toward the door. Once over somebody, and once over nobody.
+    const auto cover = [&](float full, bool canvas_, bool coat_) {
+        Mesh all;
+        const auto canvas = [&](float a, float o) {
+            const float m = full * mound(a, o);
+            const float edge = std::max(std::abs(a) / 0.86f, std::abs(o) / 0.5f);
+            const float folds = 0.020f * fbm(vec3(a * 3.2f, o * 7.5f, 3), 4) + 0.014f * std::abs(noise3(vec3(a * 2.0f + o * 5, o * 2.0f - a * 3, 9)));
+            return 0.018f + m + folds * (0.5f + 1.4f * ss(0.02f, 0.12f, m)) * ss(1.05f, 0.8f, edge) - 0.02f * ss(0.9f, 1.05f, edge);
+        };
+        if (canvas_) {
+            Mesh cloth = sheet(150, 96, [&](float u, float v) {
+                const float a = (u - 0.5f) * 1.78f + 0.03f * noise3(vec3(v * 4, 1, 5)), o = (v - 0.5f) * 1.04f + 0.03f * noise3(vec3(u * 5, 2, 5));
+                return restPoint(a, o, canvas(a, o));
+            });
+            all.add(cloth.paint(M_CANVAS, vec3(1), 0.35f));
         }
-        Mesh m = tube(arm, {0.062f, 0.066f, 0.064f, 0.062f, 0.06f, 0.058f, 0.057f, 0.056f, 0.055f, 0.054f, 0.053f, 0.052f, 0.051f, 0.05f, 0.05f}, 14);
-        for (Vertex& x : m.v) x.p.y = std::max(x.p.y - 0.018f + 0.012f * fbm(x.p * 14.0f, 2), 0.012f);
-        solid.add(m.smooth().paint(M_WOOL, vec3(0.94f), 0.2f));
-    }
-    Mesh collar = sheet(40, 10, [&](float u, float v) {
-        const float o = (u - 0.5f) * 0.36f, a = 0.50f - 0.09f * v + 0.05f * std::cos(o * 9);
-        return restPoint(a, o, coat(a, o) + 0.012f + 0.035f * std::sin(v * PI) + 0.006f * noise3(vec3(u * 8, v * 3, 4)));
-    });
-    solid.add(collar.paint(M_WOOL, vec3(0.8f), 0.1f));
+        if (!coat_) return all;
+        const auto coat = [&](float a, float o) {
+            return canvas(a, o) + 0.014f + 0.016f * fbm(vec3(a * 4 + 9, o * 5, 1), 3) +
+                   0.014f * std::exp(-std::pow((o - 0.02f + 0.02f * std::sin(a * 6)) / 0.012f, 2.0f));
+        };
+        Mesh wool = sheet(120, 90, [&](float u, float v) {
+            const float taper = 0.30f + 0.10f * u;
+            const float a = 0.52f - u * 0.98f, o = (v - 0.5f) * 2 * taper + 0.05f * u;
+            const float lip = ss(0.0f, 0.05f, std::min(u, 1 - u)) * ss(0.0f, 0.05f, std::min(v, 1 - v));
+            return restPoint(a, o, coat(a, o) - 0.022f * (1 - lip));
+        });
+        all.add(wool.paint(M_WOOL, vec3(1), 0.2f));
+        for (float s : {-1.0f, 1.0f}) {  // sleeves, and a turned-up collar
+            std::vector<vec3> arm;
+            for (int k = 0; k <= 14; ++k) {
+                const float t = k / 14.0f;
+                const float a = 0.42f - 0.55f * t, o = s * (0.25f + 0.17f * std::sin(t * 2.2f)) + 0.02f;
+                arm.push_back(restPoint(a, o, coat(a, o) + 0.022f));
+            }
+            Mesh m = tube(arm, {0.062f, 0.066f, 0.064f, 0.062f, 0.06f, 0.058f, 0.057f, 0.056f, 0.055f, 0.054f, 0.053f, 0.052f, 0.051f, 0.05f, 0.05f}, 14);
+            for (Vertex& x : m.v) x.p.y = std::max(x.p.y - 0.018f + 0.012f * fbm(x.p * 14.0f, 2), 0.012f);
+            all.add(m.smooth().paint(M_WOOL, vec3(0.94f), 0.2f));
+        }
+        Mesh collar = sheet(40, 10, [&](float u, float v) {
+            const float o = (u - 0.5f) * 0.36f, a = 0.50f - 0.09f * v + 0.05f * std::cos(o * 9);
+            return restPoint(a, o, coat(a, o) + 0.012f + 0.035f * std::sin(v * PI) + 0.006f * noise3(vec3(u * 8, v * 3, 4)));
+        });
+        all.add(collar.paint(M_WOOL, vec3(0.8f), 0.1f));
+        return all;
+    };
+    props[Covered] = cover(1, true, true);
+    props[Bare] = cover(0, true, false);
+    props[Laid] = cover(0, false, true);
+    coat = restPoint(0, 0, 0.2f);
     const vec3 rest = restPoint(0, 0, 0);
     for (float a : {-0.6f, -0.2f, 0.2f, 0.6f}) {
         const vec3 p = restPoint(a, 0.0f, 0);
@@ -421,6 +432,7 @@ void World::buildContents() {
     // Blue sweater, folded on the curb.
     const float sa = 0.62f;
     const vec3 swe = polar(sa, 0.775f, 0.645f);
+    sweater = swe + vec3(0, 0.05f, 0);
     {
         Mesh s = surface([](vec3 p) {
             float d = 1;
@@ -435,8 +447,8 @@ void World::buildContents() {
             d = smin(d, ring, 0.008f);
             return d + 0.0016f * noise3(p * 60.0f);
         }, {-0.15f, -0.012f, -0.13f}, {0.15f, 0.105f, 0.13f}, 0.0042f);
-        solid.add(s.paint(M_KNIT, vec3(1), 0.0f), place(swe, sa + 0.18f));
-        solid.add(sheet(6, 3, [](float u, float v) { return vec3(0.012f + u * 0.04f, 0.0825f + 0.002f * std::sin(u * 3), -0.006f - v * 0.014f); })
+        props[Sweater].add(s.paint(M_KNIT, vec3(1), 0.0f), place(swe, sa + 0.18f));
+        props[Sweater].add(sheet(6, 3, [](float u, float v) { return vec3(0.012f + u * 0.04f, 0.0825f + 0.002f * std::sin(u * 3), -0.006f - v * 0.014f); })
                       .paint(M_CANVAS, vec3(2.2f, 2.1f, 1.9f)), place(swe, sa + 0.18f));
     }
 
@@ -465,18 +477,32 @@ void World::buildContents() {
     // The document box and its padlock.
     const vec3 bx = polar(PI * 0.46f, 2.35f);
     {
+        const vec3 drab(0.20f, 0.23f, 0.19f);
         Mesh b;
-        b.add(box({0.46f, 0.2f, 0.31f}, 0.012f).paint(M_PAINT, vec3(0.20f, 0.23f, 0.19f), 0.2f), place({0, 0.1f, 0}));
-        b.add(box({0.475f, 0.045f, 0.325f}, 0.01f).paint(M_PAINT, vec3(0.23f, 0.26f, 0.21f), 0.2f), place({0, 0.222f, 0}));
-        b.add(box({0.05f, 0.07f, 0.012f}, 0.004f).paint(M_IRON, vec3(0.9f)), place({0, 0.185f, 0.163f}));
-        b.add(box({0.046f, 0.05f, 0.02f}, 0.006f).paint(M_LEAD, vec3(1.8f, 1.5f, 0.9f)), place({0, 0.125f, 0.178f}));
-        b.add(tube({{-0.014f, 0.148f, 0.178f}, {-0.014f, 0.172f, 0.178f}, {-0.008f, 0.182f, 0.178f}, {0.008f, 0.182f, 0.178f}, {0.014f, 0.172f, 0.178f}, {0.014f, 0.148f, 0.178f}}, {0.0035f}, 8).paint(M_LEAD, vec3(1.9f)));
-        std::vector<vec3> grip;
-        for (int k = 0; k <= 10; ++k) grip.push_back({0.06f * std::cos(k * PI / 10), 0.245f + 0.03f * std::sin(k * PI / 10), 0});
-        b.add(tube(grip, {0.005f}, 8).paint(M_IRON));
+        b.add(::box({0.46f, 0.012f, 0.31f}, 0.004f).paint(M_PAINT, drab, 0.2f), place({0, 0.006f, 0}));
+        for (float s : {-1.0f, 1.0f}) {
+            b.add(::box({0.46f, 0.2f, 0.008f}, 0.003f).paint(M_PAINT, drab, 0.2f), place({0, 0.1f, s * 0.151f}));
+            b.add(::box({0.008f, 0.2f, 0.31f}, 0.003f).paint(M_PAINT, drab, 0.2f), place({s * 0.226f, 0.1f, 0}));
+        }
         const float hy = silt.height({bx.x, bx.z});
         const mat4 at = place({bx.x, hy - 0.006f, bx.z}, PI * 0.46f + PI + 0.16f);
         solid.add(b, at);
+        boxAt = at;
+        papers = bx + vec3(0, 0.14f, 0);
+        // The lid, about its hinge at the back, and the lock that Pask put on it.
+        const vec3 back(0, 0.200f, -0.158f);
+        lidHinge = at * place(back);
+        Mesh& l = props[BoxLid];
+        l.add(::box({0.475f, 0.045f, 0.325f}, 0.01f).paint(M_PAINT, vec3(0.23f, 0.26f, 0.21f), 0.2f), place(vec3(0, 0.222f, 0) - back));
+        l.add(::box({0.05f, 0.07f, 0.012f}, 0.004f).paint(M_IRON, vec3(0.9f)), place(vec3(0, 0.185f, 0.163f) - back));
+        std::vector<vec3> grip;
+        for (int k = 0; k <= 10; ++k) grip.push_back(vec3(0.06f * std::cos(k * PI / 10), 0.245f + 0.03f * std::sin(k * PI / 10), 0) - back);
+        l.add(tube(grip, {0.005f}, 8).paint(M_IRON));
+        Mesh& p = props[Padlock];  // in the box's own space
+        p.add(::box({0.046f, 0.05f, 0.02f}, 0.006f).paint(M_LEAD, vec3(1.8f, 1.5f, 0.9f)), place({0, 0.125f, 0.178f}));
+        p.add(tube({{-0.014f, 0.148f, 0.178f}, {-0.014f, 0.172f, 0.178f}, {-0.008f, 0.182f, 0.178f}, {0.008f, 0.182f, 0.178f}, {0.014f, 0.172f, 0.178f}, {0.014f, 0.148f, 0.178f}}, {0.0035f}, 8).paint(M_LEAD, vec3(1.9f)));
+        for (int k = 0; k < 3; ++k)
+            props[Papers].add(sheet(8, 8, [&](float u, float v) { return vec3((u - 0.5f) * 0.20f, 0.030f + 0.012f * k + 0.010f * std::sin(u * 3 + k) * v, (0.5f - v) * 0.26f); }).paint(M_PAPER, vec3(0.95f - 0.08f * k, 0.90f - 0.10f * k, 0.78f - 0.14f * k)), place({-0.05f + 0.05f * k, 0, 0}, 0.12f * k));
         Decal d;
         d.text = "H. PASK";
         d.transform = at * place({-0.165f, 0.035f, 0.1565f});
@@ -519,7 +545,7 @@ void World::buildOutside() {
         return vec3(x, y, 44.6f + y * 0.16f + 0.05f * noise3(vec3(x * 0.4f, y * 0.4f, 0)));
     }).paint(M_CONCRETE, vec3(1), 0.55f));
     for (int k = 0; k < 24; ++k)
-        solid.add(box({260, 0.07f, 0.12f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place({0, 1.0f + k * 1.8f, 44.55f + (1.0f + k * 1.8f) * 0.16f}));
+        solid.add(::box({260, 0.07f, 0.12f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place({0, 1.0f + k * 1.8f, 44.55f + (1.0f + k * 1.8f) * 0.16f}));
     stairTop = damStair(solid, {0, 0, 0}, groundAt({2.4f, 42.5f}), true);
 
     // Howard's telephone line.
@@ -652,12 +678,55 @@ void World::buildFigure() {
     figure = told("well").mesh;
     // Thirty yards off; then by the corner; then behind you while you are on the telephone.
     auto facing = [](float x, float z) { return std::atan2(-x, -z); };
+    const std::pair<size_t, const char*> names[] = {{OldMan, "oldman"}, {OldWoman, "oldwoman"}, {Wife, "wife"}, {Bowler, "bowler"}, {Tall, "tall"}, {Small, "small"}};
+    for (const auto& [who, name] : names) {
+        props[who] = told(name).mesh;
+        props[who + kFarOff] = told(std::string(name) + "-far").mesh;
+    }
+    props[Walter] = told("walt").mesh;  // no hat
+    people.push_back(Figure::load("walt"));
+    // The water in the well, if it should ever come up as far as this.
+    props[Brim] = sheet(120, 40, [](float u, float v) {
+        const vec3 p = polar(u * 2 * PI, v * 0.635f);
+        return p + vec3(0, 0.0045f * noise3(p * 9.0f) + 0.0022f * noise3(p * 21.0f + 4.0f), 0);
+    }).paint(M_ENAMEL, vec3(0.012f, 0.014f, 0.015f), 1.0f);
+    // A coat against his chest, from above: the shoulder of it, the folds, and a sleeve that has come loose.
+    Mesh wool = sheet(110, 70, [](float u, float v) {
+        const float x = (u - 0.5f) * 1.10f, a = (v - 0.12f) * 2.5f;
+        const float round = 0.150f + 0.030f * std::cos(x * 5.0f) + 0.030f * ss(0.15f, 0.45f, x);
+        vec3 p(x, round * std::cos(a) - 0.05f * x * x, -round * 1.15f * std::sin(a));
+        const vec3 q(x * 3.4f, a * 2.2f, 2);
+        return p * (1.0f + 0.14f * fbm(q, 4)) + vec3(0, 0.020f * std::abs(noise3(vec3(x * 7 + a * 3, a * 2, 8))), 0);
+    });
+    props[Bundle].add(wool.paint(M_WOOL, vec3(1), 0.25f));
+    std::vector<vec3> arm;
+    for (int k = 0; k <= 12; ++k) {
+        const float t = k / 12.0f;
+        arm.push_back({-0.20f - 0.10f * t, 0.12f - 0.30f * t * t, -0.13f - 0.13f * std::sin(t * 2.0f)});
+    }
+    Mesh sleeve = tube(arm, {0.055f, 0.058f, 0.060f, 0.058f, 0.056f, 0.055f, 0.053f, 0.052f, 0.050f, 0.049f, 0.049f, 0.050f, 0.051f}, 18);
+    for (Vertex& x : sleeve.v) x.p += x.n * 0.012f * fbm(x.p * 16.0f, 3);
+    props[Bundle].add(sleeve.smooth().paint(M_WOOL, vec3(0.92f), 0.25f));
+    Mesh lapel = sheet(40, 12, [](float u, float v) {
+        const float x = 0.12f + 0.30f * u;
+        return vec3(x, 0.160f - 0.05f * x + 0.026f * std::sin(v * PI) + 0.008f * noise3(vec3(u * 6, v * 3, 1)), 0.02f - 0.10f * v - 0.05f * u);
+    });
+    props[Bundle].add(lapel.paint(M_WOOL, vec3(0.78f), 0.15f));
+
     figureSpots = {{-6.2f, 19.0f, facing(-6.2f, 19.0f)}, {-2.6f, 9.4f, facing(-2.6f, 9.4f)}, {0.7f, 8.3f, facing(0.7f, 8.3f)}};
 }
 
 // ---------------------------------------------------------------- queries
 
+void World::asFound(View& v) const {
+    v.props.push_back({Covered, mat4(1)});
+    v.props.push_back({Sweater, mat4(1)});
+    v.props.push_back({BoxLid, lidHinge});
+    v.props.push_back({Padlock, boxAt});
+}
+
 void World::build() {
+    props.resize(FarOff + kFarOff);
     start = {0.6f, 0, 40.4f};
     key = vec4(glm::normalize(vec3(0.55f, 0.385f, -0.77f)), 0);  // last quarter, up since midnight
     const vec3 middle(0, 0, -4);

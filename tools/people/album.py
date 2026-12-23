@@ -1,10 +1,10 @@
-"""The two older photographs: a girl at school in 1950, and everybody in Harken on the last day of it, 1928.
+"""The two older photographs: a girl at school in 1956, and everybody in Harken on the last day of it, 1928.
 
     python album.py [names] [girl] [lastday] [--quick]
 
 The people are made like the ones in make.py, only smaller: nobody in the second picture is more than a few
 fingers high. Names are h00 to h17, eighteen people who each stand in it twice, the second time the other way
-round, in another coat and another hat. Writes assets/people/girl.jpg and assets/people/lastday.jpg.
+round, in another coat and another hat. Writes assets/people/girl.jpg, the same as nancy.jpg with her face in it, and assets/people/lastday.jpg.
 """
 import math
 import os
@@ -521,17 +521,22 @@ def girl(quick):
 
     def on(fig, scalp, m, rng_):
         bob(fig, scalp, m, rng_, brown, fine=5)
-        return dict(brow=(0.06, 0.038, 0.024), lash=(0.02, 0.014, 0.010), lashes=(100, 0.65, 0.00024), hairs=220, long=0.0058)
+        return dict(brow=(0.13, 0.085, 0.055), lash=(0.03, 0.020, 0.014), lashes=(90, 0.60, 0.00020), hairs=130, long=0.0050)
     barber.CUT["girl"] = on
-    build("girl", "female", 7, quick, sweater, cast.smile(0.55, squint=0.15), told.standing(neck=0.12, head=-0.02, tilt=-0.05, twist=0.05, out=0.05))
+    build("girl", "female", 7, quick, sweater, {**cast.smile(1.02, open=0.10, teeth=0.70, squint=1.25), "browDownLeft": 0.42, "browDownRight": 0.34, "browInnerUp": 0.0, "noseSneerLeft": 0.16, "noseSneerRight": 0.10, "chin/chin-cleft-incr": 0.35, "chin/chin-prominent-incr": 0.25}, told.standing(neck=0.12, head=-0.02, tilt=-0.05, twist=0.05, out=0.05))
     made = np.load(f"{make.CACHE}/girl.npz", allow_pickle=True)
     eyes = made["eyes"]
     WIDE, HIGH = 846, 1152
     scene = stage(48, WIDE, HIGH, (0.9, 0.95, 1.0), 0.20)
-    look.show("girl", list(made["parts"]))
+    parts = list(made["parts"])
+    for part in parts:  # the front tooth she lost that summer
+        if part["name"] == "upper-teeth":
+            x, z = part["points"][:, 0], part["points"][:, 2]
+            part["tint"] = part["tint"] * (1 - 0.94 * step(0.0002, 0.0008, x) * step(0.0082, 0.0076, x) * (z > z.max() - 0.012))[:, None]
+    look.show("girl", parts)
     look.show(None, [dict(name="cloth", material=CLOTH, points=np.array([[-2, -1, -0.9], [2, -1, -0.9], [2, 3, -0.9], [-2, 3, -0.9]], float), tris=np.array([[0, 1, 2], [0, 2, 3]]),
                           normals=np.tile([0, 0, 1.0], (4, 1)), uv=np.zeros((4, 2)), tint=np.full((4, 3), 0.20))])
-    look.lamp(eyes + [-0.75, 0.65, 1.15], eyes + [0, -0.05, 0], 15, 0.45, (1, 1, 1))
+    look.lamp(eyes + [-0.75, 0.65, 1.15], eyes + [0, -0.05, 0], 17, 0.16, (1, 1, 1))  # the sun, in her eyes
     look.lamp(eyes + [0.9, 0.1, 0.9], eyes, 4, 0.8, (1, 1, 1))
     look.lamp(eyes + [0.45, 0.65, -0.6], eyes + [0, 0.05, 0], 8, 0.2, (1, 1, 1))
     look.lamp(eyes + [0, -0.1, -0.35], eyes + [0, 0.1, -1.2], 4, 0.3, (1, 1, 1))
@@ -541,7 +546,9 @@ def girl(quick):
     bpy.ops.render.render(write_still=True)
     grey = plate(raw, (0.22, 0.60, 0.18), 1950, soft=0.6, glow=0.12)
     grey = 0.06 + 0.88 * grey * (0.45 + 0.55 * grey * (3 - 2 * grey) / np.maximum(grey, 1e-3)).clip(0, 1.3)
-    # The face. There is light on it, and that is all: what the game gets is already smeared, and it smears it again.
+    # Her face, for the one time he can see it.
+    Image.fromarray(np.uint8(np.clip(grey, 0, 1) * 255)).save(f"{make.OUT}/nancy.jpg", quality=88)
+    # And for all the others. There is light on it, and that is all: what the game gets is already smeared, and it smears it again.
     y, x = np.mgrid[0:HIGH, 0:WIDE].astype(np.float32)
     middle = (WIDE / 2, HIGH * 0.435)
     d = np.hypot((x - middle[0]) / 128, (y - middle[1]) / 176)

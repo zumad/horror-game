@@ -37,6 +37,7 @@ public:
     // Things that move, and so are not in the place's own list.
     virtual void targets(const Game&, std::vector<Thing>&) const {}
     virtual bool held() const { return false; }        // may look, may not walk
+    virtual float pace() const { return 1; }           // slower, with something in his arms
     virtual bool canOpenBook() const { return true; }
     virtual bool hasTorch() const { return true; }
     // His hands are on something. The keys go there until he lets go of it.
@@ -49,4 +50,5 @@ public:
     virtual void turnPage(Game&) {}
     virtual std::string missing(const Game&) const { return ""; }  // the aside that says what to do next, empty to go by what the finding needs
     virtual void ending(Ui&, float /*age*/) {}
+    virtual std::string called(Voice, const std::string& name) const { return name; }  // who the words under the picture say is talking
 };

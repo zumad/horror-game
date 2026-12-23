@@ -250,6 +250,7 @@ void Gatehouse::light(Game& g, View& v, float dt) {
     for (int k = 1; k <= 5; ++k)
         if (k != key_) v.props.push_back({P::Key, glm::translate(mat4(1), place_.hooks[k - 1])});
     if (!(state_ == State::Call || state_ == State::Pause || state_ == State::Closing)) v.props.push_back({P::Receiver, place_.cradle});
+    v.props.push_back({P::CarDoor, place_.car});
     if (headlights_ > 0.05f) v.props.push_back({P::Lenses, place_.car});
 }
 

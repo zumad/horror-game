@@ -728,6 +728,18 @@ void SchoolPlace::buildOutside() {
 // ---------------------------------------------------------------- what moves
 
 void SchoolPlace::buildLoose() {
+    if (!high_) {  // what has come up through the floor by the end of the night, as deep as his ankles, and out over the step
+        const auto level = [](float x, float z) {
+            const float ripple = 0.0016f * noise3(vec3(x * 5, z * 5, 2)) + 0.0009f * noise3(vec3(x * 17, z * 17, 4));
+            return glm::mix(0.075f, -0.012f, ss(kFront - 0.10f, kFront + 0.30f, z)) - 0.16f * ss(kFront + 1.10f, kFront + 1.35f, z) + ripple;
+        };
+        props[Pool].add(sheet(150, 120, [&](float u, float v) { const float x = glm::mix(-kX, kX, v), z = glm::mix(kBack, kFront - 0.02f, u); return vec3(x, level(x, z), z); }));
+        props[Pool].add(sheet(60, 40, [&](float u, float v) {
+            const float z = glm::mix(kFront - 0.02f, kFront + 2.0f, u), x = (v - 0.5f) * 2 * (kDoorHalf + 0.25f * ss(kFront + 0.3f, kFront + 1.3f, z) * (1 + 0.5f * noise3(vec3(z * 3, v * 2, 1))));
+            return vec3(x, level(x, z), z);
+        }));
+        props[Pool].smooth().paint(M_ENAMEL, vec3(0.010f, 0.012f, 0.012f), 1);
+    }
     props[Lid] = deskLid();
     props[HaleLid] = props[Lid];
     // Two strokes down, two up, and then somebody stopped him.

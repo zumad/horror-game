@@ -114,6 +114,36 @@ void telephone(Mesh& set, Mesh& receiver) {
     set = m;
 }
 
+Mesh footprints(uint32_t seed, vec3 tint, float wet) {
+    Mesh m;
+    Rng rng(seed);
+    // What is wet, told apart by how far a point is from any of it. The edges have run a little.
+    const auto print = [&](vec2 at, float turn, bool shod) {
+        const float out = shod ? -1.0f : 1.0f;  // the left is the one with the sandal
+        const auto off = [=](vec2 p) {
+            const auto oval = [&](vec2 c, vec2 r) { return (glm::length((p - c) / r) - 1) * std::min(r.x, r.y); };
+            float d = std::min(oval({0, 0.062f}, {0.019f, 0.022f}), oval({0.002f * out, -0.030f}, {0.027f, 0.030f}));
+            if (shod) return std::min(oval({0, -0.022f}, {0.030f, 0.054f}), oval({0, 0.066f}, {0.024f, 0.026f}));
+            d = std::min(d, oval({0.013f * out, 0.018f}, {0.009f, 0.040f}));  // the outside edge of it. The arch stays dry
+            for (int k = 0; k < 5; ++k) d = std::min(d, oval({(-0.020f + 0.0105f * k) * out, -0.074f + 0.0022f * k * k}, vec2(k ? 0.0048f : 0.0082f, k ? 0.0058f : 0.0095f)));
+            return d;
+        };
+        constexpr int nx = 44, nz = 92;
+        Mesh s = sheet(nz, nx, [&](float u, float v) { return vec3((v - 0.5f) * 0.10f, 0, (u - 0.5f) * 0.22f); });
+        std::vector<uint32_t> kept;
+        for (size_t k = 0; k < s.i.size(); k += 3) {
+            const vec3 c = (s.v[s.i[k]].p + s.v[s.i[k + 1]].p + s.v[s.i[k + 2]].p) / 3.0f;
+            if (off({c.x, c.z}) + 0.0030f * noise3(vec3(c.x * 160, c.z * 160, static_cast<float>(seed))) < 0.0015f) kept.insert(kept.end(), {s.i[k], s.i[k + 1], s.i[k + 2]});
+        }
+        s.i = std::move(kept);
+        m.add(s, place({at.x, 0, at.y}, turn));
+    };
+    print({-0.052f, 0.085f}, 0.10f, true);
+    print({0.050f, -0.085f}, -0.08f, false);
+    for (int k = 0; k < 7; ++k) m.add(lathe({{0.0f, 0.0002f}, {1.0f, 0.0f}}, 12), place({rng.range(-0.13f, 0.13f), 0, rng.range(-0.18f, 0.20f)}, 0, vec3(rng.range(0.003f, 0.009f), 1, rng.range(0.003f, 0.009f))));
+    return m.paint(M_ENAMEL, tint, wet);
+}
+
 void fieldTelephone(Mesh& t, Mesh& receiver) {
     t.add(box({0.21f, 0.22f, 0.10f}, 0.014f).paint(M_CANVAS, vec3(0.130f, 0.155f, 0.085f), 0.15f), place({0, 0.11f, 0.02f}));
     t.add(box({0.215f, 0.075f, 0.108f}, 0.012f).paint(M_CANVAS, vec3(0.105f, 0.128f, 0.070f), 0.15f), place({0, 0.2f, 0.022f}));
@@ -193,7 +223,12 @@ Sedan sedan() {
         return std::max(body, -std::max(door - 0.012f, 0.84f - ax));
     };
     const vec3 paint(0.016f, 0.021f, 0.024f);
-    c.body = surface(sdf, {-1.0f, 0.30f, -2.5f}, {1.0f, 1.70f, 2.5f}, 0.034f).paint(M_ENAMEL, paint, 0.7f);
+    const auto opening = [](vec3 p) { return std::max({p.x + 0.50f, std::abs(p.z - 0.175f) - 0.445f, 0.42f - p.y, p.y - 1.475f}); };
+    c.body = surface([&](vec3 p) { return std::max(sdf(p), -opening(p)); }, {-1.0f, 0.30f, -2.5f}, {1.0f, 1.70f, 2.5f}, 0.034f).paint(M_ENAMEL, paint, 0.7f);
+    c.door = surface([&](vec3 p) { return std::max(sdf(p), opening(p) + 0.004f); }, {-1.0f, 0.36f, -0.34f}, {-0.45f, 1.54f, 0.69f}, 0.030f).paint(M_ENAMEL, paint, 0.7f);
+    block(c.door, {-0.815f, 0.50f, -0.22f}, {-0.795f, 1.03f, 0.57f}, M_CANVAS, vec3(0.30f, 0.27f, 0.23f), 0, 0.008f);  // its inside: cloth, a crank, a handle
+    rod(c.door, {{-0.79f, 0.82f, 0.30f}, {-0.765f, 0.82f, 0.30f}, {-0.76f, 0.74f, 0.33f}}, 0.007f, M_ENAMEL, kChrome, 0.4f);
+    rod(c.door, {{-0.79f, 0.92f, 0.44f}, {-0.768f, 0.92f, 0.44f}, {-0.766f, 0.92f, 0.36f}}, 0.007f, M_ENAMEL, kChrome, 0.4f);
     Mesh& m = c.body;
     for (float s : {-1.0f, 1.0f}) {
         for (float z : {1.46f, -1.46f}) {
@@ -201,8 +236,10 @@ Sedan sedan() {
             m.add(lathe({{0.0f, 0.06f}, {0.21f, 0.06f}, {0.225f, 0.085f}, {0.31f, 0.095f}, {0.355f, 0.06f}, {0.360f, 0.0f}, {0.355f, -0.06f}, {0.30f, -0.09f}, {0.0f, -0.09f}}, 30).paint(M_LEATHER, vec3(0.10f), 0.3f), hub);
             m.add(lathe({{0.0f, 0.105f}, {0.05f, 0.102f}, {0.085f, 0.088f}, {0.12f, 0.085f}, {0.205f, 0.070f}, {0.215f, 0.058f}}, 26).paint(M_ENAMEL, kChrome * 0.7f, 0.4f), hub);
         }
-        rod(m, {{s * 0.905f, 0.80f, 2.05f}, {s * 0.915f, 0.80f, 0.5f}, {s * 0.915f, 0.80f, -1.9f}}, 0.012f, M_ENAMEL, kChrome, 0.5f);
-        rod(m, {{s * 0.905f, 0.95f, -0.20f}, {s * 0.935f, 0.955f, -0.19f}, {s * 0.935f, 0.955f, -0.06f}, {s * 0.905f, 0.95f, -0.05f}}, 0.010f, M_ENAMEL, kChrome, 0.5f);
+        const auto strip = [&](Mesh& to, float a, float b) { rod(to, {{s * (a > 1 ? 0.905f : 0.915f), 0.80f, a}, {s * 0.915f, 0.80f, std::min(0.5f, (a + b) / 2)}, {s * 0.915f, 0.80f, b}}, 0.012f, M_ENAMEL, kChrome, 0.5f); };
+        if (s > 0) strip(m, 2.05f, -1.9f);
+        else strip(m, 2.05f, 0.64f), strip(c.door, 0.605f, -0.255f), strip(m, -0.285f, -1.9f);
+        rod(s > 0 ? m : c.door, {{s * 0.905f, 0.95f, -0.20f}, {s * 0.935f, 0.955f, -0.19f}, {s * 0.935f, 0.955f, -0.06f}, {s * 0.905f, 0.95f, -0.05f}}, 0.010f, M_ENAMEL, kChrome, 0.5f);
         // Lamps, front and back.
         const mat4 lamp = place({s * 0.70f, 0.80f, 2.36f}, 0, vec3(1), PI / 2);
         m.add(lathe({{0.098f, 0.055f}, {0.112f, 0.050f}, {0.118f, 0.030f}, {0.118f, -0.06f}}, 28).paint(M_ENAMEL, kChrome, 0.5f), lamp);

@@ -56,6 +56,19 @@ Mesh fork(Material m, vec3 tint) {  // lies along z, tines toward -z
 Mesh knife(Material m, vec3 tint) {
     return sheet(14, 2, [](float u, float v) { return vec3((v - 0.5f) * (u < 0.5f ? 0.012f : 0.020f * std::sqrt(std::max(0.02f, 1 - std::pow(2 * u - 1, 6.0f)))), 0.0035f, 0.10f - 0.21f * u); }).paint(m, tint);
 }
+// The five letters somebody painted on hers, in a square of one by one.
+std::vector<std::vector<vec2>> strokes(char c) {
+    switch (c) {
+        case 'B': return {{{0, 0}, {0, 1}, {0.7f, 0.95f}, {0.75f, 0.6f}, {0, 0.52f}, {0.85f, 0.42f}, {0.85f, 0.08f}, {0, 0}}};
+        case 'E': return {{{0.8f, 1}, {0, 1}, {0, 0}, {0.8f, 0}}, {{0, 0.5f}, {0.65f, 0.5f}}};
+        case 'T': return {{{0, 1}, {0.9f, 1}}, {{0.45f, 1}, {0.45f, 0}}};
+        default: return {{{0, 1}, {0.42f, 0.5f}, {0.42f, 0}}, {{0.42f, 0.5f}, {0.9f, 1}}};
+    }
+}
+vec3 around_(float x, float y) {  // on the side of a mug, facing +z
+    const float a = x / 0.0408f;
+    return {0.0408f * std::sin(a), y, 0.0408f * std::cos(a)};
+}
 Mesh onion() { return lathe({{0.0f, 0.034f}, {0.016f, 0.031f}, {0.030f, 0.018f}, {0.033f, 0.004f}, {0.030f, 0.0f}}, 20).paint(M_ENAMEL, vec3(0.62f, 0.50f, 0.30f)); }  // half an onion
 }  // namespace
 
@@ -410,6 +423,13 @@ void DinerPlace::buildBack() {
         for (size_t j = 0; j < name.size(); ++j)  // letter by letter down its side
             write(name.substr(j, 1), upright * place({-0.039f + (0.092f - step * static_cast<float>(name.size())) / 2 + step * static_cast<float>(j), -0.47f * tall, 0.0418f}), tall, colors[k]);
     }
+    props[Named] = mug();  // hers, once somebody has taken it down
+    for (int k = 0; k < 5; ++k)
+        for (const auto& s : strokes("BETTY"[k])) {
+            std::vector<vec3> way;
+            for (vec2 q : s) way.push_back(around_(-0.034f + 0.0148f * k + 0.0118f * q.x, 0.040f + 0.0165f * q.y));
+            rod(props[Named], way, 0.0012f, M_ENAMEL, colors[0], 0, 5);
+        }
     things.push_back({"mugs", (mugs[4] + mugs[5]) * 0.5f, 0.55f, 3.4f, {1.50f, 1.66f, -0.62f}, true, true});
     // The way through to the kitchen.
     block(solid, {2.95f, 0, kBack}, {3.70f, 2.05f, kBack + 0.02f}, M_STEEL, vec3(0.8f), 0, 0.004f);
@@ -583,7 +603,8 @@ void DinerPlace::buildPeople() {
     stand[Dot] = place(dotHome);
     stand[Earl] = place({kStools[4], 0, kStoolZ}, PI);
     stand[Harry] = place({-4.95f, 0, 1.60f}, PI / 2);
-    for (const char* name : {"dot", "earl", "harry"}) people.push_back(Figure::load(name));
+    for (const char* name : {"dot", "earl", "harry", "husband"}) people.push_back(Figure::load(name));
+    people[Husband].name = "earl";  // and the same skin
     for (size_t k = 0; k < 3; ++k) {
         const auto eye = [&](const char* name) { return people[k].bones[static_cast<size_t>(people[k].bone(name))].at; };
         eyes[k] = (eye("eye_l") + eye("eye_r")) * 0.5f;
@@ -714,11 +735,13 @@ void DinerPlace::buildOutside() {
 
     // The Ford, nose to the windows.
     const mat4 car = place({7.3f, kLot - 0.01f, 7.6f}, PI + 0.36f);
-    solid.add(sedan().body, car);
+    const Sedan ford = sedan();
+    solid.add(ford.body, car);
+    solid.add(ford.door, car);
     decals.push_back({"MASS 57", car * place({-0.095f, 0.565f, -2.605f}, PI) * place({-0.19f, 0.02f, 0.0f}), 0.030f, vec3(0.5f)});
     for (float z : {-1.7f, -0.6f, 0.6f, 1.75f}) { const vec3 p = at(car, {0, 0, z}); pillars.push_back({p.x, p.z, 0.94f}); }
     beside = at(car, {1.45f, 0, 0.10f});
-    // Somebody's pickup, that has not moved this week.
+    buildTelephone();
     // Poles along the road, their wires going on into the fog.
     std::vector<vec3> tops;
     for (int k = -3; k < 4; ++k) {
@@ -742,6 +765,66 @@ void DinerPlace::buildOutside() {
     blocks.push_back({kDoor1 - 0.05f, kFront, 30, wall});
     blocks.push_back({-kX, kBack, 2.74f, kCounter1 + 0.02f});
     for (float s : {-1.0f, 1.0f}) pillars.push_back({mid + s * 0.80f, wall + 0.95f, 0.03f});
+}
+
+// The telephone outside: three walls, a roof with its own lamp, and the way in on the side of the lot.
+void DinerPlace::buildTelephone() {
+    const vec3 paint(0.33f, 0.045f, 0.035f), steel(0.62f, 0.63f, 0.62f), black(0.014f);
+    const mat4 box_ = place(booth);
+    Mesh m;
+    const float r = 0.43f, high = 2.12f;
+    for (float x : {-r, r})
+        for (float z : {-r, r}) block(m, {x - 0.028f, 0, z - 0.028f}, {x + 0.028f, high, z + 0.028f}, M_ENAMEL, paint, 0.4f, 0.006f);
+    block(m, {-r - 0.05f, -0.06f, -r - 0.05f}, {r + 0.05f, 0.02f, r + 0.05f}, M_CONCRETE, vec3(0.7f), 0.7f, 0.01f);
+    block(m, {-r - 0.06f, high, -r - 0.06f}, {r + 0.06f, high + 0.26f, r + 0.06f}, M_ENAMEL, paint, 0.4f, 0.02f);
+    block(m, {-r, high - 0.01f, -r}, {r, high, r}, M_ENAMEL, vec3(0.45f, 0.43f, 0.36f));
+    m.add(lathe({{0.0f, 0.022f}, {0.07f, 0.018f}, {0.09f, 0.0f}}, 24).paint(M_GLOW, vec3(1.0f, 0.86f, 0.62f), 0.16f), place({0, high - 0.012f, 0.02f}, 0, kOne, PI));
+    // Panels as high as a hip, a rail at the chest, and bars where the glass was.
+    const auto wall = [&](const mat4& side) {
+        Mesh w;
+        block(w, {-r, 0.10f, -0.012f}, {r, 0.78f, 0.012f}, M_ENAMEL, paint * 0.9f, 0.3f);
+        for (float y : {0.10f, 0.78f, 1.44f, high - 0.07f}) block(w, {-r, y - 0.022f, -0.020f}, {r, y + 0.022f, 0.020f}, M_ENAMEL, paint, 0.4f, 0.004f);
+        return m.add(w, side);
+    };
+    wall(place({0, 0, -r})), wall(place({-r, 0, 0}, PI / 2)), wall(place({r, 0, 0}, PI / 2));
+    for (float s : {-1.0f, 1.0f}) block(m, {s * (r - 0.03f) - 0.012f, 0.05f, r - 0.30f}, {s * (r - 0.03f) + 0.012f, high - 0.05f, r}, M_ENAMEL, paint * 0.8f, 0.4f, 0.004f);  // the door, folded back both ways
+    // The telephone, on a board, to the left of whoever is in here.
+    const mat4 set = place({-0.205f, 1.44f, -r + 0.055f}, 0.30f);
+    m.add(box({0.30f, 0.62f, 0.02f}, 0.004f).paint(M_STEEL, steel), set * place({0, 0.02f, -0.03f}));
+    m.add(box({0.195f, 0.34f, 0.13f}, 0.012f).paint(M_ENAMEL, black, 0.5f), set * place({0, -0.075f, 0.045f}));
+    m.add(box({0.190f, 0.145f, 0.124f}, 0.012f).paint(M_ENAMEL, black, 0.5f), set * place({0, 0.169f, 0.042f}));
+    m.add(box({0.150f, 0.058f, 0.008f}, 0.003f).paint(M_CHROME, vec3(0.34f), 0.6f), set * place({0, 0.196f, 0.106f}));
+    for (float x : {-0.050f, -0.004f, 0.046f}) m.add(box({0.0028f, 0.017f + 0.006f * (x > 0), 0.004f}).paint(M_VOID), set * place({x, 0.196f, 0.110f}));
+    m.add(box({0.118f, 0.044f, 0.003f}).paint(M_PAPER, vec3(0.62f, 0.58f, 0.46f), 0.5f), set * place({0, 0.130f, 0.1045f}));
+    for (int k = 0; k < 4; ++k) m.add(box({0.096f - 0.018f * (k % 3), 0.0022f, 0.001f}).paint(M_PAPER, vec3(0.10f)), set * place({-0.004f, 0.144f - 0.009f * k, 0.1064f}));
+    const mat4 dial = set * place({0, -0.03f, 0.112f}, 0, kOne, PI / 2 - 0.12f);
+    m.add(lathe({{0.0f, 0.006f}, {0.044f, 0.006f}, {0.048f, 0.0f}}, 32).paint(M_ENAMEL, vec3(0.03f), 0.3f), dial);
+    m.add(lathe({{0.0f, 0.0105f}, {0.017f, 0.0105f}, {0.019f, 0.006f}}, 20).paint(M_PAPER, vec3(0.72f, 0.70f, 0.60f)), dial);
+    for (int k = 0; k < 10; ++k) {
+        const float a = 0.6f + k * 0.50f;
+        m.add(lathe({{0.0f, 0.0078f}, {0.0062f, 0.0078f}, {0.0068f, 0.006f}}, 12).paint(M_PAPER, vec3(0.62f)), dial * place({0.0335f * std::cos(a), 0, 0.0335f * std::sin(a)}));
+    }
+    m.add(box({0.07f, 0.035f, 0.012f}, 0.004f).paint(M_CHROME, vec3(0.8f)), set * place({0.045f, -0.185f, 0.114f}));  // where the change comes back
+    // Its hook is empty, and the cord goes up to somebody's ear.
+    rod(m, {at(set, {-0.098f, 0.16f, 0.05f}), at(set, {-0.135f, 0.165f, 0.05f}), at(set, {-0.150f, 0.185f, 0.05f})}, 0.006f, M_CHROME, vec3(0.8f));
+    std::vector<vec3> cord;
+    for (int k = 0; k <= 20; ++k) {
+        const float t = k / 20.0f;
+        cord.push_back(glm::mix(at(set, {-0.06f, -0.235f, 0.05f}), vec3(-0.17f, 1.30f, 0.34f), t) - vec3(0, 0.46f * std::sin(PI * t) * (1 - 0.25f * t), 0));
+    }
+    rod(m, cord, 0.0046f, M_LEATHER, vec3(0.20f), 0.2f, 7);
+    // A shelf, and what is left of the book.
+    block(m, {-0.05f, 0.98f, -r + 0.02f}, {r - 0.03f, 1.0f, -r + 0.24f}, M_STEEL, steel * 0.8f, 0, 0.003f);
+    m.add(papers(9, 77, vec3(0.80f, 0.74f, 0.52f)), place({0.20f, 1.0f, -r + 0.13f}, 0.12f, {0.9f, 2.2f, 0.7f}));
+    m.add(papers(3, 78, vec3(0.70f, 0.66f, 0.55f)), place({0.10f, 0.022f, 0.12f}, 1.1f));
+    for (int k = 0; k < 4; ++k) m.add(cigarette(true, 90 + static_cast<uint32_t>(k)), place({-0.2f + 0.13f * k, 0.026f, 0.1f * std::sin(k * 2.3f)}, k * 1.9f));
+    solid.add(m, box_);
+    for (int k = 0; k < 4; ++k) {  // its name, on every side of the roof
+        const mat4 side = box_ * glm::rotate(mat4(1), k * PI / 2, vec3(0, 1, 0)) * place({0, high + 0.13f, r + 0.062f});
+        solid.add(box({0.86f, 0.15f, 0.006f}).paint(M_ENAMEL, vec3(0.60f, 0.58f, 0.48f), 0.2f), side);
+        write("TELEPHONE", side * place({-0.335f, -0.036f, 0.006f}), 0.100f, vec3(0.035f, 0.05f, 0.12f));
+    }
+    pillars.push_back({booth.x, booth.z, 0.56f});
 }
 
 vec2 DinerPlace::walk(vec2 from, vec2 to, float r) const {

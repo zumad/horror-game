@@ -38,6 +38,7 @@ struct View {
     float pass = 100;     // where something wide is on its way across the light, meters
     float wet = 0;        // 1: the eye is in it
     float rain = 0;       // falling out of doors, 1: as hard as it gets
+    float dawn = 0;       // 1: first light, gray and from everywhere
     float time = 0;
     float exposure = 1.6f, fade = 1, dread = 0, gamma = 1, grain = 0.035f;
 };

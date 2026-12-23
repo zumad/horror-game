@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "game.h"
+#include "keepsakes.h"
 #include "util.h"
 
 using glm::vec2;
@@ -169,49 +170,41 @@ void Office::update(Game& g, float dt) {
     g.dread(0, dt);
 }
 
-void Office::light(Game& g, View& v, float dt) {
-    v.torchPos = place_.bulb;
-    v.torchDir = place_.bulbAim;
-    v.torchHit = {1, place_.bulb, {0, 1, 0}, vec3(0)};  // what it throws back is in the room already
+void officeLight(const OfficePlace& place, View& v, float lamp, float sign, float& eye, bool near, float dt) {
+    v.torchPos = place.bulb;
+    v.torchDir = place.bulbAim;
+    v.torchHit = {1, place.bulb, {0, 1, 0}, vec3(0)};  // what it throws back is in the room already
     v.torchWide = 2;
-    v.torchTint = place_.lampLight / 9.5f;
-    v.torch = lamp_ < 0.01f ? 0.0f : lamp_;
-    v.steady = vec3(0.35f + 2.25f * lamp_);  // a room gives back more than the light alone, to an eye that has sat in it since six
-    v.key = vec3(1.0f, 0.185f, 0.085f) * (0.55f * sign_);
+    v.torchTint = place.lampLight / 9.5f;
+    v.torch = lamp < 0.01f ? 0.0f : lamp;
+    v.steady = vec3(0.35f + 2.25f * lamp);  // a room gives back more than the light alone, to an eye that has sat in it since six
+    v.key = vec3(1.0f, 0.185f, 0.085f) * (0.55f * sign);
     // The eye opens in the corners, where neither the sign nor the lamp reaches.
     const float aside = 1 - ss(0.45f, 0.85f, std::abs(v.forward.z) / std::max(0.05f, glm::length(vec2(v.forward.x, v.forward.z))));
-    const float want = g.looking() ? 2.3f : 3.0f + 0.7f * aside * ss(-0.65f, -0.35f, v.forward.y);
-    v.exposure = eye_ = ease(eye_, want, 1.6f, dt);
+    const float want = near ? 2.3f : 3.0f + 0.7f * aside * ss(-0.65f, -0.35f, v.forward.y);
+    v.exposure = eye = ease(eye, want, 1.6f, dt);
     v.water = -9;
-    v.figure = {place_.hatAt.x, place_.hatAt.z, 2.6f};
+    v.figure = {place.hatAt.x, place.hatAt.z, 2.6f};
+    v.figureY = place.hatAt.y;
     v.props.clear();
+}
+
+void Office::light(Game& g, View& v, float dt) {
+    officeLight(place_, v, lamp_, sign_, eye_, g.looking(), dt);
     const bool off = state_ == State::Call || state_ == State::Asking || state_ == State::Closing;  // it is at his ear
     if (!off) v.props.push_back({0, place_.cradle});
-    v.figureY = state_ == State::Leaving ? -100.0f : place_.hatAt.y;
+    if (state_ == State::Leaving) v.figureY = -100.0f;
 }
 
 void Office::card(Ui& ui, const std::string& name, float t) {
     const float cx = ui.width() / 2, lift = (1 - t) * 60;
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.55f * t});
     if (name == "letter") {
-        const float w = 800, h = 700, x = cx - w / 2, y = 130 + lift;
-        ui.panel(Panel::Paper, x, y, w, h, {0.70f, 0.67f, 0.60f, t});
-        const vec4 blue(0.10f, 0.13f, 0.30f, t);
-        const char* rows[] = {"Walt.", "She'd be nine on Thursday. I'm taking", "flowers out to the water. You don't have", "to come. I know you'll say you don't know",
-                              "who I mean. I just can't be the only one", "who"};
-        float ly = y + 104;
-        for (const char* row : rows) ui.text(Face::Hand, 50, x + 76, ly, row, blue, Ink::Paper), ly += 66;
-        const float after = x + 76 + ui.measure(Face::Hand, 50, "who ") + 12;
-        ui.smeared(Face::Hand, 50, after, ly - 66, "remembers her. You used to carry", blue);
-        ui.smeared(Face::Hand, 50, x + 76, ly, "her up the stairs asleep in her coat", blue);
-        ui.smeared(Face::Hand, 50, x + 76, ly + 66, "and now you ask me whose it is.", blue);
-        ui.smeared(Face::Hand, 50, x + 420, ly + 150, "Lorraine", blue);
+        keepsakes::letter(ui, lift, t, 0);
     } else if (name == "photo") {
-        const float w = 470, h = 640, x = cx - w / 2;
-        ui.print("assets/people/girl.jpg", x, 160 + lift, w, h, {1, 1, 1, t}, Print::Wallet);
+        keepsakes::photo(ui, cx - 235, 160 + lift, 640, t, 0);
     } else if (name == "drawing") {
-        const float w = 940, h = 690, x = cx - w / 2;
-        ui.panel(Panel::Crayon, x, 140 + lift, w, h, {1, 1, 1, t});
+        keepsakes::drawing(ui, lift, t, 0);
     } else if (name == "citation") {
         const float w = 900, h = 640, x = cx - w / 2, y = 150 + lift;
         ui.panel(Panel::Flat, x - 34, y - 34, w + 68, h + 68, {0.035f, 0.025f, 0.018f, t});

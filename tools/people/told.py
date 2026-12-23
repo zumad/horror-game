@@ -103,6 +103,9 @@ WHO = {
                  stand=standing(lean=0.03, spine=(0.08, 0.20, 0.34), neck=0.62, head=0.46, tilt=0.12, arms=(0.06, 0.06))),
     "small": dict(shape=human.macro("male", 7, weight=0.45), tall=1.17, worn=0.15, wears=("shirt", "short trousers"), shells=34, weeds=130, seed=19,
                   stand=standing(neck=0.20, head=0.10, tilt=0.20, arms=(0.05, 0.02), out=0.10)),
+    # The last of them, who had come down to look for somebody. The years have not been at him yet.
+    "walt": dict(shape=human.macro("male", 50, muscle=0.52, weight=0.46, height=0.62), tall=1.80, worn=0.0, wears=("jacket", "frock", "trousers"), shells=26, weeds=90, seed=41,
+                 stand=standing(neck=0.26, head=0.20, tilt=0.13, arms=(0.08, 0.05), out=0.07)),
     # The congregation. These turn their heads, so they have bones, and there are so many that each is made of less.
     "pew-man": dict(shape=human.macro("male", 52, muscle=0.46, weight=0.48, height=0.55), tall=1.76, worn=0.55, wears=("jacket", "trousers"), shells=26, weeds=120, seed=23,
                     fine=(26000, 5600), turns=True, stand=seated(hands=KNEES)),
@@ -564,7 +567,7 @@ def build(name):
     it.weeds(fig)
     it.shells(fig)
     print(name, "points, triangles, bytes:", *fig.save(f"{make.OUT}/told-{name}.fig"), flush=True)
-    if name != "well":  # the same one, for when it stands far off
+    if name not in ("well", "walt"):  # the same one, for when it stands far off
         fig = F.Figure()
         it.bones(fig)
         it.points, it.tris = lighter(it.points, it.tris, it.who.get("fine", FINE)[1] / len(it.tris))

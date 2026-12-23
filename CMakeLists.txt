@@ -49,12 +49,12 @@ add_custom_command(OUTPUT ${EMBEDDED} ${EMBEDDED_RC}
   DEPENDS ${ASSETS} ${BLOBS} cmake/embed.cmake VERBATIM)
 
 # Story rules: no graphics, no window, unit tested on its own.
-add_library(story STATIC src/story.cpp src/office_script.cpp src/diner_script.cpp src/gatehouse_script.cpp src/wellhouse_script.cpp src/post_script.cpp src/school_script.cpp src/meeting_script.cpp src/hale_script.cpp)
+add_library(story STATIC src/story.cpp src/office_script.cpp src/diner_script.cpp src/gatehouse_script.cpp src/wellhouse_script.cpp src/post_script.cpp src/school_script.cpp src/meeting_script.cpp src/hale_script.cpp src/telling_script.cpp)
 target_include_directories(story PUBLIC src)
 
 add_executable(water WIN32
-  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/place.cpp src/lightfield.cpp src/furniture.cpp src/clutter.cpp src/office_world.cpp src/gatehouse_world.cpp src/diner_world.cpp src/wellhouse_world.cpp src/valley.cpp src/scenery.cpp src/ruins.cpp src/told.cpp src/street_world.cpp src/postoffice.cpp src/school_world.cpp src/meeting_world.cpp src/hale_world.cpp
-  src/renderer.cpp src/ui.cpp src/audio.cpp src/game.cpp src/office.cpp src/diner.cpp src/gatehouse.cpp src/wellhouse.cpp src/school.cpp src/meetinghouse.cpp src/hale.cpp src/autoplay.cpp src/figure.cpp ${EMBEDDED} ${EMBEDDED_RC})
+  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/place.cpp src/lightfield.cpp src/furniture.cpp src/clutter.cpp src/office_world.cpp src/gatehouse_world.cpp src/diner_world.cpp src/wellhouse_world.cpp src/valley.cpp src/scenery.cpp src/ruins.cpp src/told.cpp src/street_world.cpp src/postoffice.cpp src/school_world.cpp src/meeting_world.cpp src/hale_world.cpp src/kitchen_world.cpp
+  src/renderer.cpp src/ui.cpp src/audio.cpp src/game.cpp src/office.cpp src/diner.cpp src/gatehouse.cpp src/wellhouse.cpp src/school.cpp src/meetinghouse.cpp src/hale.cpp src/keepsakes.cpp src/telling.cpp src/endings.cpp src/autoplay.cpp src/figure.cpp ${EMBEDDED} ${EMBEDDED_RC})
 set_target_properties(water PROPERTIES OUTPUT_NAME WhatTheWaterWasTold)
 target_link_libraries(water PRIVATE story third_party glfw)
 if(MSVC)

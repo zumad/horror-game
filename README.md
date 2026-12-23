@@ -4,13 +4,15 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-Eight scenes can be played so far, about fifty-five minutes together. In the office the telephone rings and
+It can be played from the first telephone call to the end, in about an hour, and there are three ends.
+In the office the telephone rings and
 Walt Dunning takes the case. At the diner in New Harken three people tell him nobody is missing. At the
 gatehouse on the dam he goes through the missing man's desk. In the well house he finds out what kind of
 case it is. On Main Street, or what the water left of it, he is not the only one standing around. In the
 schoolroom somebody is waiting for him, and the water comes back. In the meetinghouse there is a bell that
 brings it and sends it away again, and a chest that only opens when it is there. At the Hale place there is
-a fire lit, supper on the table, and a child's box that opens for the right three numbers.
+a fire lit, supper on the table, and a child's box that opens for the right three numbers. Then he goes back
+down to the well, and this time it wants to hear something only he can tell it.
 
 ![The office](docs/office.jpg)
 
@@ -33,6 +35,8 @@ a fire lit, supper on the table, and a child's box that opens for the right thre
 ![The meetinghouse, with the lake in it](docs/meeting.jpg)
 
 ![The Hale place](docs/hale.jpg)
+
+![The telling](docs/telling.jpg)
 
 ## Play
 
@@ -70,6 +74,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 ```
 
 `--scene 2` plays only the second scene, `--hold-back` gives the other answers on the telephone,
+`--answer told`, `kept` or `false` is what it says to the well at the end, `--scene 10` plays only what comes of that,
 `--only inside,porch` takes only the pictures with those names, `--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
 ## How it is put together
@@ -79,7 +84,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/*_script.cpp` | every word of each scene |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
-| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*`, `src/meeting_world.*`, `src/hale_world.*` | the places, modelled in code. The school and the meetinghouse are there twice: as ruins, and as they were |
+| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*`, `src/meeting_world.*`, `src/hale_world.*`, `src/kitchen_world.*` | the places, modelled in code. The school and the meetinghouse are there twice: as ruins, and as they were |
 | `src/furniture.*`, `src/clutter.*` | what more than one place has: chairs, telephones, trees; ashtrays, crates, peeling paint, rags |
 | `src/lightfield.*`, `assets/light/` | the light in the rooms, worked out beforehand (see below) |
 | `src/valley.*` | the valley every outdoor scene stands in: hills, woods, the lake bed, the dam, the town on the ridge |
@@ -88,7 +93,9 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/figure.*`, `src/told.*` | those people in the game: they stand, breathe, blink, look and talk |
 | `src/geometry.*` | the tools they are modelled with |
 | `src/chapter.h` | what a scene is: a place, its words, and what happens there |
-| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*`, `src/meetinghouse.*`, `src/hale.*` | what happens in each scene |
+| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*`, `src/meetinghouse.*`, `src/hale.*`, `src/telling.*` | what happens in each scene |
+| `src/endings.*` | the three ways it ends |
+| `src/keepsakes.*` | the four things with her in them, blurred until he knows her name |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
@@ -102,7 +109,7 @@ A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` th
 
 ## Light in the rooms
 
-The office, the diner, the gatehouse, the Hale place, and the schoolroom and meetinghouse when the lake is in them,
+The office, the diner, the gatehouse, the Hale place, the kitchen, and the schoolroom and meetinghouse when the lake is in them,
 are lit by their lamps, and by everything their lamps shine on. That takes minutes to work out, so it is done once and kept in `assets/light/`, a value for every
 point of the room. Dirt is laid on at the same time, where it gathers: a place says where in `lay()`.
 After changing the shape or color of anything in one of them, work it out again:

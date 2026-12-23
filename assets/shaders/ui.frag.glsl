@@ -19,7 +19,7 @@ float blob(vec2 p, vec2 at, vec2 r) { return length((p - at) / r); }
 // The picture comes from tools/people/album.py, and is smeared there already. Here the eye slides off to one side.
 vec3 wallet(vec2 p) {  // 470 by 640
     vec2 f = p - vec2(235.0, 278.0);
-    float d = length(f / vec2(76.0, 102.0)), lost = smoothstep(1.12, 0.60, d);
+    float d = length(f / vec2(76.0, 102.0)), lost = smoothstep(1.12, 0.60, d) * (1.0 - uFadeInk);
     float slide = 34.0 * (noise(vec2(f.y * 0.021, uTime * 0.16)) - 0.5) * lost;
     float grey = 0.0, sum = 0.0;
     for (int k = -5; k <= 5; ++k) {
@@ -72,20 +72,47 @@ vec3 drawing(vec2 p) {  // 940 by 690
     if (p.y > 492.0 + 14.0 * noise(vec2(p.x * 0.02, 1.0)) && p.y < 545.0 + 12.0 * noise(vec2(p.x * 0.03, 5.0)) && p.x > 40.0 && p.x < 900.0) c = crayon(c, green, scribble(p, 12.0, 0.25), 5.0, p);
     float wave = 566.0 + 10.0 * sin(p.x * 0.045) + 8.0 * noise(vec2(p.x * 0.02, 9.0));
     if (p.y > wave && p.y < 648.0 + 10.0 * noise(vec2(p.x * 0.04, 3.0)) && p.x > 34.0 && p.x < 912.0) c = crayon(c, blue, abs(mod(p.y + 7.0 * sin(p.x * 0.045) + 4.0 * noise(p * 0.03), 13.0) - 6.5), 5.5, p);
-    // Three people. He knows there are three. That is all he knows.
+    // Three people. He knows there are three. That is all he knows, until he knows the rest.
+    float known = uFadeInk;
     for (int k = 0; k < 3; ++k) {
         float size = k == 0 ? 1.0 : k == 1 ? 0.90 : 0.55;
         vec2 foot = vec2(k == 0 ? 520.0 : k == 1 ? 716.0 : 622.0, 506.0);
         vec2 u = (p - foot) / size;
         float drag = noise(vec2(u.y * 0.022 + float(k) * 9.0, uTime * 0.10)) - 0.5, slip = noise(vec2(u.y * 0.05, uTime * 0.13 + float(k) * 4.0)) - 0.5;
-        u.x += 120.0 * drag * smoothstep(0.0, -90.0, u.y) + 34.0 * slip;
-        float head = abs(length((u - vec2(0.0, -236.0)) / vec2(1.7, 1.0)) - 28.0);
+        u.x += (120.0 * drag * smoothstep(0.0, -90.0, u.y) + 34.0 * slip) * (1.0 - known);
+        float head = abs(length((u - vec2(0.0, -236.0)) / vec2(mix(1.7, 1.0, known), 1.0)) - 28.0);
         float body = min(seg(u, vec2(0.0, -206.0), vec2(0.0, -96.0)), min(seg(u, vec2(0.0, -96.0), vec2(-30.0, 0.0)), seg(u, vec2(0.0, -96.0), vec2(30.0, 0.0))));
         body = min(body, seg(u, vec2(-58.0, -150.0), vec2(58.0, -156.0)));
         float mark = min(head, body) * size;
         vec3 wax = k == 0 ? black : k == 1 ? red : blue;
-        c = mix(c, wax, 0.55 * smoothstep(30.0, 2.0, mark) * (0.55 + 0.45 * noise(vec2(p.x * 0.012, p.y * 0.35))));
-        c = mix(c, vec3(0.74, 0.69, 0.60), 0.35 * smoothstep(36.0, 8.0, mark) * smoothstep(0.45, 0.8, noise(vec2(p.x * 0.02 + uTime * 0.05, p.y * 0.16))));
+        vec3 smudged = c;
+        smudged = mix(smudged, wax, 0.55 * smoothstep(30.0, 2.0, mark) * (0.55 + 0.45 * noise(vec2(p.x * 0.012, p.y * 0.35))));
+        smudged = mix(smudged, vec3(0.74, 0.69, 0.60), 0.35 * smoothstep(36.0, 8.0, mark) * smoothstep(0.45, 0.8, noise(vec2(p.x * 0.02 + uTime * 0.05, p.y * 0.16))));
+        if (known <= 0.0) { c = smudged; continue; }
+        vec2 w = u + 5.0 * vec2(noise(u * 0.03 + float(k) * 5.0) - 0.5, noise(u * 0.03 + 9.0 + float(k)) - 0.5);
+        vec3 drawn = c;
+        float eyes = min(length(w - vec2(-10.0, -242.0)), length(w - vec2(10.0, -242.0))) - 1.5;
+        float smile = max(abs(length(w - vec2(0.0, -238.0)) - 15.0), (-226.0 - w.y) * 2.0);
+        if (k == 0) {  // his hat
+            drawn = crayon(drawn, black, seg(w, vec2(-46.0, -262.0), vec2(46.0, -264.0)) * size, 7.0, p);
+            if (max(abs(w.x) - 26.0, abs(w.y + 280.0) - 17.0) < 0.0) drawn = crayon(drawn, black, scribble(p, 11.0, 0.4), 5.0, p);
+        }
+        if (k > 0) {  // skirts, and hair
+            float skirt = max(abs(w.x) - 18.0 - 0.45 * (w.y + 150.0), max(-150.0 - w.y, w.y + 62.0));
+            if (skirt < 0.0) drawn = crayon(drawn, wax, scribble(p, 11.0, k == 1 ? 0.3 : -0.5), 5.0, p);
+            float hair = min(seg(w, vec2(-30.0, -248.0), vec2(-35.0, k == 1 ? -190.0 : -215.0)), seg(w, vec2(30.0, -248.0), vec2(35.0, k == 1 ? -190.0 : -215.0)));
+            drawn = crayon(drawn, brown, min(hair, max(abs(length(w - vec2(0.0, -238.0)) - 33.0), w.y + 246.0)) * size, 7.0, p);
+        }
+        drawn = crayon(drawn, wax, min(min(head, body), min(eyes, smile)) * size, 5.5, p);
+        c = mix(smudged, drawn, known);
+    }
+    if (known > 0.0) {  // and a dog
+        vec2 u = q - vec2(818.0, 498.0);
+        float dog = min(seg(u, vec2(-48.0, -46.0), vec2(34.0, -46.0)), min(seg(u, vec2(-48.0, -28.0), vec2(34.0, -28.0)), min(seg(u, vec2(34.0, -46.0), vec2(34.0, -28.0)), seg(u, vec2(-48.0, -46.0), vec2(-48.0, -28.0)))));
+        for (int k = 0; k < 4; ++k) dog = min(dog, seg(u, vec2(-44.0 + 25.0 * float(k), -28.0), vec2(-46.0 + 26.0 * float(k), 4.0)));
+        dog = min(dog, min(abs(length(u - vec2(-62.0, -62.0)) - 17.0), min(seg(u, vec2(-50.0, -76.0), vec2(-42.0, -92.0)), seg(u, vec2(-72.0, -76.0), vec2(-80.0, -92.0)))));
+        dog = min(dog, min(seg(u, vec2(34.0, -46.0), vec2(56.0, -74.0)), length(u - vec2(-67.0, -65.0)) - 1.5));
+        c = mix(c, crayon(c, brown, dog, 6.0, p), known);
     }
     return c;
 }

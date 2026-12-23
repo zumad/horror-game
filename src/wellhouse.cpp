@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "game.h"
+#include "keepsakes.h"
 #include "util.h"
 
 using glm::vec2;
@@ -40,6 +41,7 @@ void WellHouse::titleView(View& v, float clock) const {
     v.figure = vec3(-6.4f, -9.5f, 0.6f);
     v.figureY = world_.groundAt({-6.4f, -9.5f});
     v.exposure = 2.9f;
+    world_.asFound(v);
 }
 
 void WellHouse::step(Game& g, vec2 foot, bool left) {
@@ -214,6 +216,8 @@ void WellHouse::light(Game&, View& v, float) {
     v.figure = figure_;
     v.figureY = world_.groundAt({figure_.x, figure_.y}) - 0.03f;
     v.water = water_;
+    v.props.clear();
+    world_.asFound(v);
     {   // The one thing out here that is not part of the ground.
         const vec3 to = vec3(figure_.x, v.figureY + 1.1f, figure_.y) - v.torchPos;
         const float along = glm::dot(vec2(to.x, to.z), glm::normalize(vec2(v.torchDir.x, v.torchDir.z)));
@@ -237,13 +241,5 @@ void WellHouse::card(Ui& ui, const std::string& name, float t) {
         return;
     }
     // The maker's label can be read. The name tape sewn under it cannot, and that is not the ink's fault.
-    const float x = cx - 380, y = 270 + lift;
-    ui.panel(Panel::Cloth, x, y, 760, 430, {0.20f, 0.30f, 0.42f, t});
-    ui.panel(Panel::Cloth, x + 190, y + 60, 380, 150, {0.72f, 0.70f, 0.64f, t});
-    ui.centered(Face::Type, 54, cx, y + 124, "Orlon", {0.10f, 0.13f, 0.30f, t}, Ink::Paper);
-    ui.centered(Face::Type, 24, cx, y + 170, "Machine wash warm", {0.10f, 0.13f, 0.30f, t}, Ink::Paper);
-    ui.panel(Panel::Cloth, x + 90, y + 262, 580, 104, {0.80f, 0.78f, 0.71f, t});
-    const float nx = x + 126;
-    const float w = ui.text(Face::Type, 60, nx, y + 336, "N. D", {0.42f, 0.08f, 0.08f, t}, Ink::Paper);
-    ui.smeared(Face::Type, 60, nx + w, y + 336, "unning", {0.42f, 0.08f, 0.08f, t});
+    keepsakes::tape(ui, lift, t, 0);
 }

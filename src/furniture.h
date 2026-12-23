@@ -20,5 +20,11 @@ void fieldTelephone(Mesh& set, Mesh& receiver);
 Mesh coat();  // on a hook at the origin, 1.12 long
 Mesh conifer(float tall, float wide, Rng& rng, bool near = false);  // near: somebody will stand under it
 // A black Ford of 1949, nose at +z, wheels on y = 0. The lenses are only drawn when it is awake.
-struct Sedan { Mesh body, lenses; };
+// The passenger's door is a piece of its own, shut where it is.
+struct Sedan {
+    Mesh body, lenses, door;
+    static constexpr glm::vec3 kHinge{-0.88f, 0, 0.62f};  // it turns about this, by a positive angle
+};
 Sedan sedan();
+// Where two small feet have stood, one in a sandal and one bare: wet, toes toward -z, the left one behind. Flat on y = 0.
+Mesh footprints(uint32_t seed, glm::vec3 tint, float wet = 1);

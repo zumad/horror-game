@@ -833,6 +833,28 @@ Buffer church() {
         return (x * std::min(1.0f, t * 700) + 1.3f * tongue.band + 0.9f * shell.band) * std::min(1.0f, (12 - t) / 3.0f);
     }), 0.72f);
 }
+// A motor siren on the dam, a long way up in the fog: it takes its time to get there, and longer to come down.
+Buffer siren() {
+    Noise n(175);
+    Filter fog, horn;
+    float a = 0, b = 0;
+    const float length = 17;
+    Buffer dry = make(length, [&](float t) {
+        const float up = 1 - std::exp(-t * 0.75f), down = std::exp(-std::max(0.0f, t - 9.0f) * 0.42f), hz = 430 * up * down;
+        a = std::fmod(a + hz / kRateF, 1.0f), b = std::fmod(b + hz * 1.2f / kRateF, 1.0f);  // two rows of holes in the drum
+        const float tone = std::tanh(1.8f * std::sin(2 * kPi * a)) + 0.75f * std::tanh(1.8f * std::sin(2 * kPi * b)) + 0.05f * n.next();
+        horn.run(tone, 620, 1.1f);
+        const float reach = 700 + 260 * std::sin(t * 0.9f);  // the wind takes some of it
+        fog.run(horn.band + 0.25f * tone, reach, 0.7f);
+        return fog.low * std::min(1.0f, hz / 190) * (0.86f + 0.14f * std::sin(t * 1.7f + 1));
+    });
+    Buffer out(dry);  // the other side of the valley says it again
+    for (const auto& [late, much] : {std::pair{0.43f, 0.45f}, std::pair{0.97f, 0.34f}, std::pair{1.61f, 0.20f}}) {
+        const size_t by = static_cast<size_t>(late * kRateF);
+        for (size_t i = by; i < out.size(); ++i) out[i] += much * dry[i - by];
+    }
+    return level(std::move(out), 0.55f);
+}
 // Wood or hemp with weight on it, letting go a little at a time.
 Buffer strain(uint32_t seed, float length, float from, float to, float body, float fuzz) {
     Noise n(seed);
@@ -1156,6 +1178,7 @@ void Audio::start(bool device) {
     m.bank(Sound::DeepBell) = {deepBell()};
     m.bank(Sound::Gasp) = {gasp()};
     m.bank(Sound::Church) = {church()};
+    m.bank(Sound::Siren) = {siren()};
     m.bank(Sound::Rope) = {strain(155, 0.9f, 60, 34, 620, 0.8f), strain(156, 1.1f, 44, 66, 560, 0.8f)};
     m.bank(Sound::Knock) = {knock(157), knock(158)};
     m.bank(Sound::Feet) = {feet(172), feet(173), feet(174)};

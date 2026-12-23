@@ -6,13 +6,14 @@
 #include <string>
 #include <vector>
 
-enum class Voice { Narration, Walt, Helen, Dot, Earl, Harry, Howard, Boy, Girl };
+enum class Voice { Narration, Walt, Helen, Dot, Earl, Harry, Howard, Boy, Girl, Edith, Nancy, Echo, Lorraine, Child };
 
 struct Line {
     Voice who;
     std::string text;
     float pause = 0;       // seconds of nothing before it
     std::string cue = {};  // something that happens in the room as it is said
+    float loud = 1;        // less, when it comes from a long way down
 };
 
 // Something Walt can look at. The first look records its fact in the notebook.
@@ -77,6 +78,10 @@ const SceneScript& postScript();
 const SceneScript& schoolScript();
 const SceneScript& meetingScript();
 const SceneScript& haleScript();
+const SceneScript& tellingScript();
+const SceneScript& toldScript();   // and where it leaves him
+const SceneScript& keptScript();
+const SceneScript& falseScript();
 
 // The card beside the key board, as it was typed. Since then the crane key has been thrown
 // away and every key after it moved up one hook.

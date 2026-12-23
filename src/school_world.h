@@ -19,7 +19,7 @@ struct SchoolPlace : Place {
     static constexpr float kLidY = 0.735f, kLidZ = -0.13f;    // the hinge, from the middle of a desk
     static constexpr float kFlooded = -1.02f;                 // how high the street is under water afterward
 
-    enum Prop : size_t { Door, Receiver, WatchLid, Lid, HaleLid, Flame, Dust, Dust2, Hat, Chalk, Letters };
+    enum Prop : size_t { Door, Receiver, WatchLid, Lid, HaleLid, Flame, Dust, Dust2, Hat, Chalk, Pool, Letters };
     enum Desk { Annie, Joan, Tom, Hale, William, Peter };     // front row from the window, then the back row
 
     explicit SchoolPlace(bool high) : high_(high) {}

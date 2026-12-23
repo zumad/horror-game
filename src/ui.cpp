@@ -113,18 +113,18 @@ static void quad(std::vector<V>& out, vec2 a, vec2 b, vec2 ua, vec2 ub, vec4 c) 
     for (int k : {0, 1, 2, 0, 2, 3}) out.push_back(v[k]);
 }
 
-void Ui::print(const std::string& file, float x, float y, float w, float h, vec4 color, Print kind) {
+void Ui::print(const std::string& file, float x, float y, float w, float h, vec4 color, Print kind, float clear) {
     GLuint& photograph = prints_[file];
     if (!photograph) photograph = picture(file);
     std::vector<Vert> v;
     quad(v, {x, y}, {x + w, y + h}, {0, 0}, {1, 1}, color);
-    quads(v, photograph, static_cast<int>(kind), 0, {x, y, w, h});
+    quads(v, photograph, static_cast<int>(kind), clear, {x, y, w, h});
 }
 
-void Ui::panel(Panel kind, float x, float y, float w, float h, vec4 color) {
+void Ui::panel(Panel kind, float x, float y, float w, float h, vec4 color, float clear) {
     std::vector<Vert> v;
     quad(v, {x, y}, {x + w, y + h}, {0, 0}, {1, 1}, color);
-    quads(v, 0, static_cast<int>(kind), 0, {x, y, w, h});
+    quads(v, 0, static_cast<int>(kind), clear, {x, y, w, h});
 }
 
 std::vector<Ui::Vert> Ui::layout(Face f, float size, float x, float y, const std::string& s, vec4 color, float& advance) {

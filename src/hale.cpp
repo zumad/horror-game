@@ -223,7 +223,7 @@ void Hale::update(Game& g, float dt) {
     if (gone_) {
         sinceGone_ += dt;
         if (sinceGone_ > 12.0f) {
-            g.end();
+            g.begin(g.telling());
             return;
         }
     }
@@ -362,25 +362,4 @@ void Hale::card(Ui& ui, const std::string& name, float t) {
         ui.text(Face::Hand, 76, x + 238, y + 270, "Hale", blue, Ink::Paper);
         ui.text(Face::Type, 28, x + 80, y + 356, "aged 7, signed for by the driver", ink, Ink::Paper);
     }
-}
-
-void Hale::ending(Ui& ui, float age) {
-    const float in = ss(0.5f, 2.5f, age), cx = ui.width() / 2;
-    const auto told = [](const FindingDef& f) {
-        std::string s = f.text[0];
-        for (size_t k = 0; k < f.gaps.size(); ++k) s += f.gaps[k].options[static_cast<size_t>(f.gaps[k].correct)] + f.text[k + 1];
-        return s;
-    };
-    std::vector<std::string> all;
-    if (well_) all.push_back(told(wellhouseScript().finding));
-    if (post_) all.push_back(told(postScript().finding));
-    all.push_back("Helen Pask is dead.");
-    if (told_) all.push_back(told(meetingScript().finding));
-    ui.centered(Face::Type, 24, cx, 190, "What the water was told", alpha(kDim, in));
-    float y = 262;
-    for (const std::string& s : all) {
-        for (const auto& row : ui.wrap(Face::Hand, 50, s, 1000)) ui.centered(Face::Hand, 50, cx, y, row, alpha(kPale, in)), y += 54;
-        y += 26;
-    }
-    ui.centered(Face::Type, 24, cx, 745, "Next: the telling", alpha(kDim, ss(2, 3.5f, age)));
 }
