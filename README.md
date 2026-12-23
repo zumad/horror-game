@@ -4,10 +4,13 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-Two scenes can be played so far, about ten to fifteen minutes together. In the office the telephone
-rings and Walt Dunning takes the case. In the well house he finds out what kind of case it is.
+Three scenes can be played so far, about fifteen to twenty minutes together. In the office the telephone
+rings and Walt Dunning takes the case. At the gatehouse on the dam he goes through the missing man's desk.
+In the well house he finds out what kind of case it is.
 
 ![The office](docs/office.jpg)
+
+![The gatehouse](docs/gatehouse.jpg)
 
 ![What is left of Harken](docs/harken.jpg)
 
@@ -44,25 +47,26 @@ from Linux, add `-DCMAKE_TOOLCHAIN_FILE=cmake/mingw.cmake`.
 
 ```
 ctest --test-dir build -C Release           # the rules of the case
-WhatTheWaterWasTold --autoplay              # plays both scenes by itself, fails if it cannot finish
+WhatTheWaterWasTold --autoplay              # plays every scene by itself, fails if it cannot finish
 WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 ```
 
-`--hold-back` gives the other answers on the telephone, `--sound file.wav` records what is heard,
-`--windowed --stats` prints frame times.
+`--scene 2` plays only the second scene, `--hold-back` gives the other answers on the telephone,
+`--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
 ## How it is put together
 
 | | |
 |---|---|
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
-| `src/office_script.cpp`, `src/wellhouse_script.cpp` | every word of each scene |
+| `src/*_script.cpp` | every word of each scene |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
-| `src/office_world.*`, `src/wellhouse_world.*` | the two places, modelled in code |
+| `src/office_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*` | the three places, modelled in code |
+| `src/furniture.*` | what more than one place has: chairs, telephones, trees |
 | `src/scenery.cpp` | what is left of the town around the well house, near and far |
 | `src/geometry.*` | the tools they are modelled with |
 | `src/chapter.h` | what a scene is: a place, its words, and what happens there |
-| `src/office.*`, `src/wellhouse.*` | what happens in each scene |
+| `src/office.*`, `src/gatehouse.*`, `src/wellhouse.*` | what happens in each scene |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*` | every sound, synthesized at start-up |

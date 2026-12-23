@@ -62,7 +62,13 @@ struct SceneScript {
 };
 
 const SceneScript& officeScript();
+const SceneScript& gatehouseScript();
 const SceneScript& wellhouseScript();
+
+// The card beside the key board, as it was typed. Since then the crane key has been thrown
+// away and every key after it moved up one hook.
+const std::vector<std::string>& keyCard();
+int stairHook();  // where the key to the foot stair hangs now, counting from 1
 
 enum class Stage {
     Searching,  // looking for facts

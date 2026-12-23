@@ -7,9 +7,10 @@
 #include <glm/glm.hpp>
 
 enum class Sound {
-    StepMud, StepSilt, StepSplash, StepWood,  // each has four variants, picked at random
+    StepMud, StepSilt, StepSplash, StepWood, StepStone,  // each has four variants, picked at random
     Drip, Groan, Click, Page, Pencil, Ring, PickUp, HangUp, Laugh, Swell, Cloth, Metal,
     Bell, Car, Pipe, Glass, Drawer, SignOff,  // the office
+    Engine, Tick, CarDoor, Door, IronDoor, Keys, KeyTurn, KeyStuck,  // the gatehouse
     Count,
 };
 

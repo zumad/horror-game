@@ -27,10 +27,9 @@ struct Player {
         game.update(kDt, in);
         clock += kDt;
         std::vector<float> block(2 * static_cast<size_t>(Audio::kRate / 30));
-        if (!options.sound.empty()) {
-            audio.render(block.data(), Audio::kRate / 30);
-            heard.insert(heard.end(), block.begin(), block.end());
-        }
+        audio.render(block.data(), Audio::kRate / 30);
+        if (!std::isfinite(block[0] + block.back())) stuck("the sound broke");
+        if (!options.sound.empty()) heard.insert(heard.end(), block.begin(), block.end());
         if (game.subtitle() != lastLine) {
             lastLine = game.subtitle();
             if (!lastLine.empty()) std::printf("%6.1fs  %s\n", clock, lastLine.c_str());
@@ -129,6 +128,13 @@ void playOffice(Player& p) {
     using State = Office::State;
     p.wait(6);
     p.shot("title");
+    p.press(&Input::down);
+    p.press(&Input::use);  // Choose a scene
+    if (g.screen() != Game::Screen::Scenes) p.stuck("the title has no scenes to choose from");
+    p.wait(0.3f);
+    p.shot("scenes");
+    p.press(&Input::back);
+    p.press(&Input::up);
     p.press(&Input::use);  // Begin
     p.wait(6);
     p.shot("rain");
@@ -196,8 +202,129 @@ void playOffice(Player& p) {
     p.wait(1.9f);
     p.shot("sign-out");
     for (int k = 0; k < 600 && &g.chapter() == static_cast<Chapter*>(&o); ++k) p.tick();
-    if (&g.chapter() != static_cast<Chapter*>(&g.wellhouse())) p.stuck("the office never ended");
+    if (&g.chapter() != static_cast<Chapter*>(&g.gatehouse())) p.stuck("the office never ended");
     std::printf("The office took %.0f s\n", p.clock);
+}
+
+void playGatehouse(Player& p) {
+    Game& g = p.game;
+    Gatehouse& h = g.gatehouse();
+    using State = Gatehouse::State;
+    const float began = p.clock;
+    p.wait(4);
+    p.shot("headlights");
+    p.wait(5.5f);
+    p.shot("engine-off");
+    for (int k = 0; k < 900 && h.state() != State::Looking; ++k) p.tick();
+    p.look({-1.1f, 1.8f, 2.5f});
+    p.wait(2.5f);
+    p.shot("yard");
+
+    // Round the front of the car to the passenger side, and across to the door.
+    for (const vec2 to : {vec2(1.6f, 6.3f), vec2(2.1f, 3.9f), vec2(4.3f, 4.1f), vec2(5.1f, 4.9f)}) p.go(to, 0.3f);
+    p.examine("sandal", true);
+    p.go({6.2f, 4.2f}, 0.3f);
+    p.look({40, 1.6f, 5});
+    p.shot("dam-road");
+    for (const vec2 to : {vec2(4.3f, 4.0f), vec2(1.2f, 4.4f), vec2(-0.2f, 4.0f)}) p.go(to, 0.3f);
+    p.examine("milk", true);
+    p.go({-1.1f, 3.8f}, 0.2f);
+    p.look({-1.1f, 1.05f, 2.42f});
+    p.tick();
+    if (g.aimedAt() != "frontdoor") p.stuck("cannot reach the front door");
+    p.press(&Input::use);
+    p.wait(1.6f);
+    p.shot("front-door");
+    p.go({-1.1f, 1.5f}, 0.2f);
+    p.look({0.8f, 1.2f, -2.2f});
+    p.wait(1);
+    p.shot("inside");
+
+    p.go({-0.3f, 0.9f});
+    p.go({-1.2f, 0.4f});
+    p.examine("wallphone", true);
+    p.go({-1.2f, -0.9f});
+    p.examine("card", true);
+    p.look({-1.45f, 1.05f, -2.24f});
+    p.press(&Input::use);
+    if (!g.speaking()) p.stuck("the iron door said nothing");
+    p.hush();
+    p.go({-0.1f, -0.95f}, 0.2f);
+    p.examine("newspaper", true);
+    p.examine("log", true);
+    p.go({0.0f, -0.2f}, 0.2f);
+    p.go({1.15f, -0.6f}, 0.2f);
+    p.look(h.place().thing("phone")->at);
+    p.examine("phone", true);
+    std::vector<Thing> more;
+    h.targets(g, more);
+    for (const Thing& t : more)
+        if (t.id == "drawer") p.look(t.at);
+    p.tick();
+    if (g.aimedAt() != "drawer") p.stuck("cannot reach the drawer");
+    p.press(&Input::use);
+    p.wait(1);
+    p.shot("drawer");
+    p.examine("money", true);
+    p.examine("list", true);
+    p.go({1.3f, -0.3f}, 0.2f);
+    p.examine("map", true);
+    p.go({1.2f, 0.6f}, 0.2f);
+    p.examine("photo", true);
+    p.examine("coffee", true);
+
+    // The key the card asks for, and then the one the log asks for.
+    p.go({-0.2f, 0.5f}, 0.3f);
+    for (const int hook : {4, stairHook()}) {
+        p.go({-1.3f, -1.05f}, 0.2f);
+        more.clear();
+        h.targets(g, more);
+        for (const Thing& t : more)
+            if (t.id == "hook" + std::to_string(hook)) p.look(t.at);
+        p.wait(0.3f);
+        p.shot("hook");
+        if (g.aimedAt() != "hook" + std::to_string(hook)) p.stuck("cannot reach the key");
+        p.press(&Input::use);
+        if (h.carrying() != hook) p.stuck("the key stayed where it was");
+        p.look({-1.45f, 1.05f, -2.24f});
+        p.press(&Input::use);
+        if (h.state() == State::Open || !g.speaking()) p.stuck("the iron door should have stayed shut");
+        p.shot("wrong-key");
+        p.hush();
+    }
+    if (h.state() != State::Ringing) p.stuck("the green telephone never rang");
+    p.go({-0.2f, -0.2f}, 0.2f);
+    p.go({1.15f, -0.6f}, 0.2f);
+    p.look(h.place().thing("phone")->at);
+    p.wait(0.5f);
+    p.shot("green-phone");
+    p.press(&Input::use);
+    if (h.state() != State::Call) p.stuck("could not answer the green telephone");
+    p.look({0.7f, 1.6f, -2.3f});
+    for (int k = 0; k < 1500 && h.state() != State::Pause; ++k) p.tick();
+    p.wait(1.8f);
+    p.shot("water");
+    for (int k = 0; k < 1500 && h.state() != State::Open; ++k) p.tick();
+    if (h.state() != State::Open) p.stuck("Helen never hung up");
+    p.go({-0.2f, -0.2f}, 0.2f);
+    p.go({-1.3f, -1.05f}, 0.2f);
+    p.look({-1.45f, 1.05f, -2.24f});
+    p.tick();
+    p.press(&Input::use);
+    p.wait(3.6f);
+    p.look({-1.45f, 0.9f, -4});
+    p.shot("foot-stair");
+    p.go({-1.45f, -2.4f}, 0.2f);
+    p.look({-1.45f, -6, -16});
+    p.shot("steps");
+    for (int k = 0; k < 900 && &g.chapter() == static_cast<Chapter*>(&h); ++k) {
+        Input in;
+        p.turn({-1.45f, -8, -18}, in);
+        in.move.y = 1;
+        p.tick(in);
+    }
+    if (&g.chapter() != static_cast<Chapter*>(&g.wellhouse())) p.stuck("the foot stair goes nowhere");
+    std::printf("The gatehouse took %.0f s\n", p.clock - began);
 }
 
 void playWellHouse(Player& p) {
@@ -337,8 +464,15 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
     Player p{game, audio, options, picture, {}, {}, 0, 0};
     int result = 0;
     try {
-        playOffice(p);
-        playWellHouse(p);
+        if (!options.scene || options.scene == 1) playOffice(p);
+        else {  // from the title, the way a player would
+            p.wait(1);
+            p.press(&Input::down), p.press(&Input::use);
+            for (int k = 1; k < options.scene; ++k) p.press(&Input::down);
+            p.press(&Input::use);
+        }
+        if (!options.scene || options.scene == 2) playGatehouse(p);
+        if (!options.scene || options.scene == 3) playWellHouse(p);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");

@@ -6,6 +6,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "furniture.h"
 #include "wellhouse_world.h"
 
 using glm::mat4;
@@ -453,12 +454,8 @@ void World::buildScenery() {
         const float y = broadGround({x, z});
         if (y < 19.0f + 3.0f * noise3(vec3(x * 0.05f, z * 0.05f, 7)) || (x < -96 && x > -112 && rng.f() < 0.6f)) continue;
         const float tall = rng.range(5.5f, 11.0f), wide = tall * rng.range(0.17f, 0.25f);
-        Mesh tree;
-        for (int s = 0; s < 5; ++s) {
-            const float a = s / 5.0f, base = tall * (0.10f + 0.80f * a), r = wide * (1.05f - a);
-            tree.add(lathe({{0.0f, tall * 0.30f * (1.1f - 0.6f * a)}, {r * 0.45f, tall * 0.07f}, {r, -tall * 0.03f}, {0.0f, tall * 0.02f}}, 7), place({0, base, 0}, rng.range(0, 6)));
-        }
-        solid.add(tree.paint(M_WEED, vec3(0.30f, 0.42f, 0.30f), 0.2f), place({x, y - 0.3f, z}, rng.range(0, 6), vec3(1), rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f)));
+        const Mesh tree = conifer(tall, wide, rng);
+        solid.add(tree, place({x, y - 0.3f, z}, rng.range(0, 6), vec3(1), rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f)));
     }
 
     // The crest of the dam, and the gatehouse with its one lamp.

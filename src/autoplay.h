@@ -8,6 +8,7 @@
 
 struct AutoplayOptions {
     bool holdBack = false;     // answer both telephones with the other choice
+    int scene = 0;             // only this one, 0 for all of them
     std::string shots;         // folder for pictures, empty for none
     std::string sound;         // a .wav of everything heard, empty for none
 };

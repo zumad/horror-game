@@ -82,6 +82,7 @@ Arguments parse(int argc, char** argv) {
         const auto next = [&] { return k + 1 < argc ? std::string(argv[++k]) : std::string(); };
         if (s == "--autoplay") a.autoplay = true;
         else if (s == "--hold-back") a.auto_.holdBack = true;
+        else if (s == "--scene") a.auto_.scene = std::atoi(next().c_str());
         else if (s == "--shots") a.auto_.shots = next();
         else if (s == "--sound") a.auto_.sound = next();
         else if (s == "--windowed") a.windowed = true;
@@ -148,10 +149,12 @@ int run(const Arguments& args) {
     // The places and the sounds are made from scratch at every start, side by side.
     World world;
     OfficePlace room;
+    GatehousePlace yard;
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
     world.build();
     room.build();
+    yard.build();
     sounds.join();
     Renderer renderer;
     const bool pictures = !args.autoplay || !args.auto_.shots.empty();
@@ -159,10 +162,12 @@ int run(const Arguments& args) {
         renderer.init(args.autoplay ? 512 : 1024);
         renderer.load(world, ui);
         renderer.load(room, ui);
+        renderer.load(yard, ui);
     }
     Office office(room);
+    Gatehouse gatehouse(yard);
     WellHouse wellhouse(world);
-    Game game(office, wellhouse, audio, pictures ? &renderer : nullptr, settings);
+    Game game({office, gatehouse, wellhouse}, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
 
     if (args.autoplay) {

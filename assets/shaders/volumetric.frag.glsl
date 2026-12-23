@@ -34,8 +34,9 @@ void main() {
             light += uKey * (0.04 + 0.60 * phase(dot(ray, toKey(p)), 0.45)) * keyTap(p);
         } else {
             light = mix(nightFog(ray), vec3(0.00030, 0.00034, 0.0004), house);
-            // Moonlight comes down between things.
-            light += (1.0 - house) * uKey * (0.05 + 0.50 * phase(dot(ray, uKeyAt.xyz), 0.55)) * (keyTap(p) - 0.55);
+            // Moonlight comes down between things. A lamp stands in its own fog.
+            if (uKeyAt.w < 0.5) light += (1.0 - house) * uKey * (0.05 + 0.50 * phase(dot(ray, uKeyAt.xyz), 0.55)) * (keyTap(p) - 0.55);
+            else light += uKey * keyFalloff(p) * (0.03 + 0.45 * phase(dot(ray, toKey(p)), 0.45)) * keyTap(p);
         }
         light = max(light, vec3(0.0));
         vec3 toLamp = uLamp - p;

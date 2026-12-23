@@ -52,6 +52,29 @@ static void theOfficeIsWellFormed() {
     CHECK(s.notes().size() == 1 && !s.notes()[0].empty());
 }
 
+static void theGatehouseIsWellFormed() {
+    Story s(gatehouseScript());
+    std::set<std::string> ids;
+    size_t facts = 0;
+    for (const auto& e : s.script().examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.lines.empty() && !e.prompt.empty());
+        CHECK(!s.examine(e.id).empty());
+        facts += !e.fact.empty();
+    }
+    CHECK(s.notes().size() == facts && facts > 0);
+    CHECK(s.stage() == Stage::Searching && s.findingState() == FindingState::Hidden);
+    CHECK(s.script().call.choices.empty());  // she does the talking
+    CHECK(!s.script().call.opening.empty() && !s.script().call.closing.empty() && !s.script().notYet.empty());
+}
+
+static void theStairKeyMovedUpOne() {
+    const auto& card = keyCard();
+    CHECK(card.size() == 6);
+    CHECK(card[3] == "Foot stair");  // what the card says: hook 4
+    CHECK(stairHook() == 3);         // where it is, with the crane key gone
+}
+
 static void theSentenceOpensOnlyWithEveryFact() {
     Story s(wellhouseScript());
     const auto& needs = s.script().finding.needs;
@@ -127,6 +150,8 @@ static void whatIsToldIsLost() {
 int main() {
     theScriptIsWellFormed();
     theOfficeIsWellFormed();
+    theGatehouseIsWellFormed();
+    theStairKeyMovedUpOne();
     theSentenceOpensOnlyWithEveryFact();
     lookingTwiceNotesOnce();
     everyWrongSentenceIsRefusedAndTheRightOneIsNot();

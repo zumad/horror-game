@@ -40,9 +40,9 @@ std::string Chapter::prompt(const Game& g, const std::string& id) const {
     return def ? def->prompt : "";
 }
 
-Game::Game(Office& office, WellHouse& wellhouse, Audio& audio, Renderer* renderer, Settings& settings)
-    : office_(office), wellhouse_(wellhouse), chapter_(&office), audio_(audio), renderer_(renderer), settings_(settings), story_(office.script()) {
-    begin(office_);
+Game::Game(Scenes scenes, Audio& audio, Renderer* renderer, Settings& settings)
+    : scenes_(scenes), chapter_(&scenes.office), audio_(audio), renderer_(renderer), settings_(settings), story_(scenes.office.script()) {
+    begin(scenes_.office);
     screen_ = Screen::Title;
 }
 
@@ -98,9 +98,9 @@ void Game::update(float dt, const Input& in) {
     titleAge_ += dt;
     if (screen_ == Screen::Playing) play(dt, in);
     else menu(in);
-    if (screen_ == Screen::Title || screen_ == Screen::Ended || (screen_ == Screen::Options && optionsFrom_ == Screen::Title)) {
+    if (atTitle() || screen_ == Screen::Ended) {
         view_ = View{};
-        wellhouse_.titleView(view_, clock_);
+        scenes_.wellhouse.titleView(view_, clock_);
         view_.time = clock_;
         view_.fade = ss(0, 3, titleAge_) * (screen_ == Screen::Ended ? 0.0f : 1.0f);
         Ambience a;
@@ -356,7 +356,8 @@ std::vector<Game::Item> Game::menuItems() const {
     std::snprintf(bright, sizeof bright, "%.1f", settings_.brightness);
     const char* detail[] = {"Low", "Medium", "High"};
     switch (screen_) {
-        case Screen::Title: return {{"Begin", ""}, {"Go straight to the well house", ""}, {"Options", ""}, {"Quit", ""}};
+        case Screen::Title: return {{"Begin", ""}, {"Choose a scene", ""}, {"Options", ""}, {"Quit", ""}};
+        case Screen::Scenes: return {{officeScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
             return {{"Look speed", look}, {"Volume", volume}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
@@ -381,7 +382,7 @@ void Game::menu(const Input& in) {
     else if (in.use) choose(menuItem_, 1);
     else if (in.back) {
         if (screen_ == Screen::Paused) screen_ = Screen::Playing;
-        else if (screen_ == Screen::Options) choose(n - 1, 1);
+        else if (screen_ == Screen::Options || screen_ == Screen::Scenes) choose(n - 1, 1);
     }
 }
 
@@ -390,10 +391,15 @@ void Game::choose(int item, int direction) {
     if (screen_ != Screen::Options && direction != 1) return;
     audio_.play(Sound::Click, 0.35f, 1.3f);
     if (screen_ == Screen::Title) {
-        if (item == 0) begin(office_);
-        if (item == 1) begin(wellhouse_);
+        if (item == 0) begin(scenes_.office);
+        if (item == 1) screen_ = Screen::Scenes, menuItem_ = 0;
         if (item == 2) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
         if (item == 3) quit_ = true;
+    } else if (screen_ == Screen::Scenes) {
+        if (item == 0) begin(scenes_.office);
+        if (item == 1) begin(scenes_.gatehouse);
+        if (item == 2) begin(scenes_.wellhouse);
+        if (item == 3) screen_ = Screen::Title, menuItem_ = 1;
     } else if (screen_ == Screen::Paused) {
         if (item == 0) screen_ = Screen::Playing;
         if (item == 1) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
@@ -435,8 +441,10 @@ void Game::draw(Renderer& r, Ui& ui, int width, int height, GLuint output) {
     const float cx = ui.width() / 2;
     if (placeAge_ < 6.5f) {
         const float a = ss(0.4f, 1.4f, placeAge_) * ss(6.2f, 5.0f, placeAge_);
-        ui.centered(Face::Type, 44, cx, 520, story_.script().place, alpha(kPale, a));
-        ui.centered(Face::Type, 24, cx, 572, story_.script().time, alpha(kDim, a));
+        for (float d : {2.0f, 0.0f}) {
+            ui.centered(Face::Type, 44, cx + d, 520 + d, story_.script().place, d > 0 ? vec4(0, 0, 0, 0.8f * a) : alpha(kPale, a));
+            ui.centered(Face::Type, 24, cx + d, 572 + d, story_.script().time, d > 0 ? vec4(0, 0, 0, 0.8f * a) : alpha(kPale, a));
+        }
     }
     drawPrompt(ui);
     if (!card_.empty()) lastCard_ = card_;
@@ -633,7 +641,7 @@ void Game::drawMenu(Ui& ui) {
     if (screen_ == Screen::Title) {
         ui.text(Face::Type, 82, left, 330, "What the Water", alpha(kPale, a));
         ui.text(Face::Type, 82, left, 420, "Was Told", alpha(kPale, a));
-        ui.text(Face::Type, 24, left + 4, 476, "The office and the well house", alpha(kDim, a));
+        ui.text(Face::Type, 24, left + 4, 476, "The first three scenes", alpha(kDim, a));
     } else if (screen_ == Screen::Ended) {
         const float cx = ui.width() / 2;
         chapter_->ending(ui, titleAge_);
@@ -643,7 +651,7 @@ void Game::drawMenu(Ui& ui) {
         return;
     } else {
         y = 380;
-        ui.text(Face::Type, 46, left, 270, screen_ == Screen::Paused ? "Paused" : "Options", kPale);
+        ui.text(Face::Type, 46, left, 270, screen_ == Screen::Paused ? "Paused" : screen_ == Screen::Scenes ? "Choose a scene" : "Options", kPale);
     }
     const auto items = menuItems();
     for (int k = 0; k < static_cast<int>(items.size()); ++k, y += 62) {

@@ -10,7 +10,7 @@
 
 enum class Face { Type, Hand, Serif, Italic };
 enum class Ink { Screen, Paper };                       // how letters sit on what is behind them
-enum class Panel { Flat = 0, Paper = 4, Cloth = 5, Lead = 6, Photo = 7, Crayon = 8, Pencil = 9 };
+enum class Panel { Flat = 0, Paper = 4, Cloth = 5, Lead = 6, Photo = 7, Crayon = 8, Pencil = 9, Map = 10, Group = 11 };
 
 class Ui {
 public:

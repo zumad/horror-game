@@ -52,7 +52,10 @@ Buffer make(float seconds, const std::function<float(float)>& f) {
 }
 Buffer level(Buffer b, float peak) {
     float most = 1e-6f;
-    for (float x : b) most = std::max(most, std::abs(x));
+    for (float& x : b) {
+        if (!std::isfinite(x)) x = 0;  // one bad sample would live in the echo for good
+        most = std::max(most, std::abs(x));
+    }
     const size_t tail = std::min<size_t>(b.size(), 480);
     for (float& x : b) x *= peak / most;
     for (size_t i = 0; i < tail; ++i) b[b.size() - 1 - i] *= static_cast<float>(i) / tail;
@@ -229,6 +232,19 @@ Buffer stepWood(uint32_t seed) {
         return 2.6f * low.low * (heel + 0.5f * toe) + 0.6f * body.low * (heel + 0.8f * toe) + 0.9f * board.band + groan;
     }), 1000), 0.5f);
 }
+// The same shoe on poured concrete, with a little grit under it.
+Buffer stepStone(uint32_t seed) {
+    Noise n(seed);
+    Filter low, body, grit;
+    const float tone = n.range(0.90f, 1.12f);
+    return level(soften(make(0.45f, [&, tone](float t) {
+        const float heel = weight(t, 0.0f, 0.014f, 0.034f), toe = weight(t, 0.12f, 0.026f, 0.036f);
+        low.run(n.next(), 125 * tone, 1.1f);
+        body.run(n.next(), 430 * tone, 0.8f);
+        grit.run(n.next(), 1250 * tone, 0.9f);
+        return 2.2f * low.low * (heel + 0.5f * toe) + 0.8f * body.low * (0.8f * heel + toe) + 0.16f * grit.band * toe;
+    }), 1250), 0.5f);
+}
 Buffer drip(uint32_t seed) {
     Noise n(seed);
     const float base = n.range(700, 1300);
@@ -385,6 +401,89 @@ Buffer signOff() {  // a relay somewhere, and then the tubes letting go
         f.run(std::exp(-(ph - std::floor(ph)) * 8) * buzz + 0.9f * n.next() * (std::exp(-t * 70) + (t > 0.5f ? std::exp(-(t - 0.5f) * 60) : 0.0f)), 1100, 1.1f);
         return f.band + 0.7f * std::sin(2 * kPi * 82 * t) * (t > 0.5f ? std::exp(-(t - 0.5f) * 14) : 0.0f);
     }), 0.4f);
+}
+// A flathead eight, idling eight seconds, and then the key.
+Buffer engine() {
+    Noise n(48);
+    Filter pipe, body, rattle;
+    float ph = 0, hz = 34, hit = 0;
+    int last = -1;
+    return level(soften(make(9.6f, [&](float t) {
+        const float off = std::max(0.0f, t - 8.0f);
+        hz = off > 0 ? 34 * std::exp(-off * 1.9f) : 34 + 1.1f * std::sin(t * 2.1f) + 0.7f * std::sin(t * 5.3f);
+        ph += hz / kRateF;
+        const int beat = static_cast<int>(ph);
+        if (beat != last) last = beat, hit = (beat % 8 == 3 ? 0.55f : 1.0f) * n.range(0.8f, 1.1f);  // one of them is tired
+        const float x = ph - std::floor(ph), puff = hit * std::exp(-x * 7) * std::min(1.0f, x * 30);
+        pipe.run(puff - 0.12f, 82, 2.2f);
+        body.run(puff * (1 + 0.6f * n.next()), 210, 1.4f);
+        rattle.run(puff * n.next(), 780, 2.5f);
+        const float gone = off > 0 ? std::exp(-std::max(0.0f, off - 0.75f) * 9) : 1.0f;
+        return (0.45f * pipe.low + 1.5f * body.band + 0.55f * rattle.band) * std::min(1.0f, t / 0.9f) * gone;
+    }), 1500), 0.36f);
+}
+Buffer tick(uint32_t seed) {  // hot iron, thinking it over
+    Noise n(seed);
+    const float hz = n.range(1500, 2300);
+    return level(soften(make(0.22f, [&, hz](float t) {
+        return (std::sin(2 * kPi * hz * t) * std::exp(-t * 90) + 0.6f * std::sin(2 * kPi * hz * 1.63f * t) * std::exp(-t * 130)) * std::min(1.0f, t * 1500);
+    }), 2600), 0.16f);
+}
+Buffer carDoor() {
+    Noise n(52);
+    Filter latch, hinge, body, tin;
+    float ph = 0;
+    return level(soften(make(2.6f, [&](float t) {
+        const float open = weight(t, 0.0f, 0.006f, 0.030f), creak = weight(t, 0.10f, 0.20f, 0.12f), shut = weight(t, 1.55f, 0.007f, 0.070f), after = weight(t, 1.59f, 0.01f, 0.11f);
+        latch.run(n.next() * open, 900, 2.5f);
+        ph += (185 + 60 * std::sin(t * 6)) / kRateF;
+        hinge.run((2 * (ph - std::floor(ph)) - 1) * creak, 640, 4);
+        body.run(n.next(), 85, 1.4f);
+        tin.run(n.next() * after, 330, 3);
+        return 1.1f * latch.band + 0.10f * hinge.band + 5.0f * body.low * shut + 0.9f * tin.band + 0.5f * std::sin(2 * kPi * 62 * t) * shut;
+    }), 1700), 0.55f);
+}
+// Wood on old hinges, or iron: how fast it sticks and lets go is the whole difference.
+Buffer hinges(uint32_t seed, float seconds, float hz, float tone, float heavy) {
+    Noise n(seed);
+    Filter a, b, c, low;
+    float ph = 0;
+    return level(soften(make(seconds + 0.6f, [&, seconds, hz, tone, heavy](float t) {
+        const float u = t / seconds, e = u < 1 ? std::pow(std::max(0.0f, std::sin(kPi * u)), 0.7f) * (0.5f + 0.5f * std::sin(u * 17 + 3 * std::sin(u * 7))) : 0.0f;
+        ph += hz * (0.55f + 0.8f * std::sin(kPi * std::min(u, 1.0f)) + 0.05f * n.next()) / kRateF;
+        const float x = ph - std::floor(ph), stick = (x < 0.06f ? 1.0f : 0.0f) * e;
+        a.run(stick, 410 * tone, 9);
+        b.run(stick, 730 * tone, 12);
+        c.run(stick, 1210 * tone, 10);
+        const float latch = weight(t, 0.0f, 0.006f, 0.030f), stop = weight(t, seconds, 0.02f, 0.10f);
+        low.run(n.next(), 120, 1.8f);
+        return 0.8f * a.band + 0.6f * b.band + 0.3f * c.band + low.low * (1.5f * latch + heavy * stop) + heavy * 0.12f * low.low * e;
+    }), 2200), 0.34f);
+}
+Buffer keys() {  // one key, coming off a brass hook
+    Noise n(56);
+    Buffer out(static_cast<size_t>(0.7f * kRateF), 0.0f);
+    for (float at : {0.02f, 0.075f, 0.16f, 0.21f, 0.33f}) {
+        const float gain = n.range(0.3f, 1.0f), hz = n.range(2100, 3300);
+        for (size_t i = static_cast<size_t>(at * kRateF); i < out.size(); ++i) {
+            const float t = static_cast<float>(i) / kRateF - at;
+            out[i] += gain * (std::sin(2 * kPi * hz * t) + 0.5f * std::sin(2 * kPi * hz * 1.51f * t)) * std::exp(-t * 32) * std::min(1.0f, t * 1500);
+        }
+    }
+    return level(soften(out, 4200), 0.16f);
+}
+Buffer lock(bool turns) {  // in, and then either round or not
+    Noise n(57);
+    Filter in, plate, bolt;
+    return level(soften(make(1.1f, [&, turns](float t) {
+        float push = weight(t, 0.02f, 0.02f, 0.035f) + 0.6f * weight(t, 0.12f, 0.01f, 0.02f), twist = 0;
+        if (turns) twist = weight(t, 0.52f, 0.006f, 0.05f);
+        else for (float at : {0.42f, 0.55f, 0.66f}) twist += 0.45f * weight(t, at, 0.005f, 0.022f);
+        in.run(n.next(), 1500, 1.6f);
+        plate.run(n.next(), 520, 4);
+        bolt.run(n.next(), 150, 2.2f);
+        return 0.35f * in.band * push + 0.8f * plate.band * (0.4f * push + twist) + (turns ? 2.6f : 0.5f) * bolt.low * twist;
+    }), 2600), 0.36f);
 }
 Buffer clunk(uint32_t seed, float tone) {
     Noise n(seed);
@@ -617,6 +716,8 @@ void Audio::start(bool device) {
         m.bank(Sound::StepSplash).push_back(splash(70 + k));
         m.bank(Sound::Drip).push_back(drip(80 + k));
         m.bank(Sound::StepWood).push_back(stepWood(100 + k));
+        m.bank(Sound::StepStone).push_back(stepStone(110 + k));
+        m.bank(Sound::Tick).push_back(tick(120 + k));
     }
     m.bank(Sound::Groan) = {groan(90), groan(91)};
     m.bank(Sound::Click) = {click()};
@@ -635,6 +736,13 @@ void Audio::start(bool device) {
     m.bank(Sound::Glass) = {glass()};
     m.bank(Sound::Drawer) = {drawer()};
     m.bank(Sound::SignOff) = {signOff()};
+    m.bank(Sound::Engine) = {engine()};
+    m.bank(Sound::CarDoor) = {carDoor()};
+    m.bank(Sound::Door) = {hinges(53, 1.5f, 52, 1.0f, 0.6f)};
+    m.bank(Sound::IronDoor) = {hinges(54, 2.4f, 27, 0.62f, 1.6f)};
+    m.bank(Sound::Keys) = {keys()};
+    m.bank(Sound::KeyTurn) = {lock(true)};
+    m.bank(Sound::KeyStuck) = {lock(false)};
     if (!device) return;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32;

@@ -63,10 +63,15 @@ struct Place {
     std::vector<glm::vec4> lights;   // far windows: x, y, z, how red
     std::vector<Glow> glows;         // soft light with no shadows, at most six
 
-    // The one great light, with shadows that never move. w = 0: a direction, 1: a position.
+    // The one great light, with shadows that never move. w = 0: a direction,
+    // 1: a position far off, 2: a position close by.
     glm::vec4 key{0, 1, 0, 0};
     glm::mat4 keyView{1};
     int keySize = 4096;
+    // The valley. When the great light is not the moon, the moon is still up there somewhere.
+    glm::vec3 moon{0, 1, 0}, moonlight{0};
+    float fogThick = 1;
+    glm::vec3 houseAt{0}, houseHalf{3.75f, 2.75f, 3.75f};  // the one building with an inside
     glm::vec4 window{0};             // x0, y0, x1, y1 of a pane in the plane z = windowZ
     float windowZ = 0;
 

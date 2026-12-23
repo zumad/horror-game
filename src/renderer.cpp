@@ -271,6 +271,11 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uRoom", w.air == Place::Air::Room ? 1 : 0);
     s.set("uKeyAt", w.key);
     s.set("uKey", v.key);
+    s.set("uMoonAt", w.key.w > 0 ? w.moon : vec3(w.key));
+    s.set("uMoon", w.key.w > 0 ? w.moonlight : v.key);
+    s.set("uFogThick", w.fogThick);
+    s.set("uHouseAt", w.houseAt);
+    s.set("uHouseHalf", w.houseHalf);
     s.set("uWindow", w.window);
     s.set("uWindowZ", w.windowZ);
     for (size_t k = 0; k < 6; ++k) {

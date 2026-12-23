@@ -6,6 +6,8 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "furniture.h"
+
 using glm::mat4;
 using glm::vec2;
 using glm::vec3;
@@ -590,15 +592,7 @@ void World::buildOutside() {
         const mat4 at = place(foot + vec3(0, 1.12f, 0.09f), 0.25f);
         Mesh t;
         t.add(stoneBlock({0.36f, 0.03f, 0.24f}, 0.3f, 0.004f, 5, 6).paint(M_WOOD, vec3(1.1f), 0.3f), place({0, -0.016f, 0.03f}));
-        t.add(box({0.21f, 0.22f, 0.10f}, 0.014f).paint(M_LEATHER, vec3(0.75f), 0.15f), place({0, 0.11f, 0.02f}));
-        t.add(box({0.215f, 0.075f, 0.108f}, 0.012f).paint(M_LEATHER, vec3(0.62f), 0.15f), place({0, 0.2f, 0.022f}));
-        t.add(box({0.024f, 0.045f, 0.006f}, 0.002f).paint(M_LEAD, vec3(1.6f, 1.4f, 0.9f)), place({0, 0.158f, 0.078f}));
-        // Handset across the top, crank at the side, strap over the pole.
-        t.add(tube({{-0.085f, 0.268f, 0.02f}, {-0.04f, 0.285f, 0.02f}, {0.04f, 0.285f, 0.02f}, {0.085f, 0.268f, 0.02f}}, {0.012f, 0.0135f, 0.0135f, 0.012f}, 10).paint(M_PAINT, vec3(0.03f)));
-        for (float s : {-1.0f, 1.0f})
-            t.add(lathe({{0.0f, 0.0f}, {0.026f, 0.002f}, {0.029f, 0.012f}, {0.02f, 0.03f}, {0.012f, 0.036f}}, 16).paint(M_PAINT, vec3(0.03f)), place({s * 0.088f, 0.24f, 0.02f}, 0, vec3(1), 0, -s * 0.2f));
-        t.add(tube({{0.105f, 0.09f, 0.02f}, {0.125f, 0.09f, 0.02f}, {0.128f, 0.13f, 0.02f}, {0.150f, 0.13f, 0.02f}}, {0.005f, 0.005f, 0.005f, 0.008f}, 8).paint(M_LEAD, vec3(1.3f)));
-        t.add(tube({{-0.1f, 0.2f, 0.0f}, {-0.07f, 0.36f, -0.05f}, {0.0f, 0.42f, -0.075f}, {0.07f, 0.36f, -0.05f}, {0.1f, 0.2f, 0.0f}}, {0.006f}, 6).paint(M_LEATHER, vec3(0.6f)));
+        fieldTelephone(t, t);
         std::vector<vec3> lead;
         for (int k = 0; k <= 10; ++k) lead.push_back({0.02f + 0.02f * std::sin(k * 0.9f), 0.02f + k * 0.056f, -0.075f});
         t.add(tube(lead, {0.003f}, 5).paint(M_LEATHER, vec3(0.3f)));

@@ -9,6 +9,7 @@
 
 #include "audio.h"
 #include "chapter.h"
+#include "gatehouse.h"
 #include "office.h"
 #include "wellhouse.h"
 
@@ -32,11 +33,17 @@ struct Input {
     bool cursorMoved = false, click = false;
 };
 
+struct Scenes {  // in the order they are played
+    Office& office;
+    Gatehouse& gatehouse;
+    WellHouse& wellhouse;
+};
+
 class Game {
 public:
-    enum class Screen { Title, Options, Playing, Paused, Ended };
+    enum class Screen { Title, Scenes, Options, Playing, Paused, Ended };
 
-    Game(Office& office, WellHouse& wellhouse, Audio& audio, Renderer* renderer, Settings& settings);
+    Game(Scenes scenes, Audio& audio, Renderer* renderer, Settings& settings);
     void update(float dt, const Input& in);
     void draw(Renderer& r, Ui& ui, int width, int height, GLuint output);
 
@@ -48,8 +55,9 @@ public:
     void begin(Chapter& c);
     void end();  // the last scene there is, so far
     Chapter& chapter() const { return *chapter_; }
-    Office& office() const { return office_; }
-    WellHouse& wellhouse() const { return wellhouse_; }
+    Office& office() const { return scenes_.office; }
+    Gatehouse& gatehouse() const { return scenes_.gatehouse; }
+    WellHouse& wellhouse() const { return scenes_.wellhouse; }
     Screen screen() const { return screen_; }
     Story& story() { return story_; }
     const Story& story() const { return story_; }
@@ -102,6 +110,7 @@ private:
     void menu(const Input& in);
     std::vector<Item> menuItems() const;
     void choose(int item, int direction);
+    bool atTitle() const { return screen_ == Screen::Title || screen_ == Screen::Scenes || (screen_ == Screen::Options && optionsFrom_ == Screen::Title); }
 
     void drawSubtitle(Ui& ui);
     void drawPrompt(Ui& ui);
@@ -109,8 +118,7 @@ private:
     void drawChoices(Ui& ui);
     void drawMenu(Ui& ui);
 
-    Office& office_;
-    WellHouse& wellhouse_;
+    Scenes scenes_;
     Chapter* chapter_;
     Audio& audio_;
     Renderer* renderer_;
