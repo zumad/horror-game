@@ -15,6 +15,7 @@ enum class Sound {
     Drag, Dial,  // the post office
     Chalk, Lid, DeepBell, Gasp,  // the schoolroom
     Church, Rope, Knock, Creak,  // the meetinghouse
+    Feet,  // the Hale place
     Count,
 };
 
@@ -22,6 +23,7 @@ enum class Sound {
 struct Ambience {
     float wind = 0, drone = 0, well = 0, line = 0, water = 0, rain = 0, buzz = 0;
     float juke = 0, grill = 0, wall = 0;  // the diner, and how much wall there is between
+    float hearth = 0;  // a fire indoors
     float room = 0;  // 0 open air, 1 the stone room's echo
     float under = 0;  // 1: his ears are under water
 };
@@ -32,6 +34,7 @@ enum class Heard {
     Self,    // his own voice, out loud
     Wire,    // on the telephone
     There,   // from where they are
+    Behind,  // the same, with a wall in between
 };
 
 class Audio {

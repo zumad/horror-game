@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-enum class Voice { Narration, Walt, Helen, Dot, Earl, Harry, Howard };
+enum class Voice { Narration, Walt, Helen, Dot, Earl, Harry, Howard, Boy, Girl };
 
 struct Line {
     Voice who;
@@ -23,7 +23,7 @@ std::string voiceName(const Line& line);
 struct ExamineDef {
     std::string id;
     std::string prompt;
-    std::vector<Line> lines;
+    std::vector<Line> lines;  // may be empty when there is a card to read
     std::string fact;  // notebook entry, empty when there is none
     std::string card;  // close-up drawing to show with it, empty when there is none
 };
@@ -83,6 +83,7 @@ const SceneScript& wellhouseScript();
 const SceneScript& postScript();
 const SceneScript& schoolScript();
 const SceneScript& meetingScript();
+const SceneScript& haleScript();
 const std::vector<const SceneScript*>& allScripts();  // in the order they are played
 
 // The card beside the key board, as it was typed. Since then the crane key has been thrown

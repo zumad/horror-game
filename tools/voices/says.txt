@@ -3,3 +3,5 @@ walt-e-d-to-b | E. D. to B. D. Nineteen forty-one.
 walt-h-pask-padlocked | H. Pask. Padlocked.
 walt-n-d-something-i | N. D... something. I need glasses.
 walt-mr-pask-your-wifes | Mr. Pask? Your wife's been asking for...
+walt-tige | Tyke.
+walt-hello-tige | Hello, Tyke.

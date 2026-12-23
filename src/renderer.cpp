@@ -464,6 +464,7 @@ void Renderer::draw(const View& v, GLuint output) {
     gbuffer_.set("uViewProj", viewProj_);
     gbuffer_.set("uModel", mat4(1));
     gbuffer_.set("uEye", v.eye);
+    gbuffer_.set("uTime", v.time);
     gbuffer_.set("uJaw", vec4(0));
     gbuffer_.set("uGround", 0);
     gbuffer_.bind("uColors", 0, colors_, GL_TEXTURE_2D_ARRAY);
@@ -561,6 +562,7 @@ void Renderer::draw(const View& v, GLuint output) {
     fogApply_.use();
     frameUniforms(fogApply_, v);
     fogApply_.set("uLevel", v.water);
+    fogApply_.set("uRain", v.rain);
     fogApply_.bind("uScene", 0, scene_.color[0]);
     fogApply_.bind("uFog", 1, fog_.color[0]);
     fogApply_.bind("uDepth", 2, g_.depth);

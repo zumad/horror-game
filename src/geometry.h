@@ -16,7 +16,9 @@ enum Material : int {
     M_GLOW = M_COUNT,  // gives light; tint.a over 0.5 follows the place's great light
     M_FACE, M_STRAND, M_EYE,  // on figures only (tools/people): painted skin, strips of hair, and eyes
     M_TILE, M_VINYL, M_LAMINATE, M_STEEL,  // four more layers
-    M_END
+    M_END,
+    M_FLAME = M_END,  // a card with a fire on it, x and y in meters from the middle of its foot
+    // no more layers after this
 };
 constexpr int kLayers = M_COUNT + M_END - M_TILE;
 constexpr int layerOf(int material) { return material < M_TILE ? material : material - M_TILE + M_COUNT; }

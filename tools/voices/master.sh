@@ -11,4 +11,7 @@ find "$1" -name '*.wav' -print0 | xargs -0 -P 4 -I{} sh -c '
   gain=$(awk "BEGIN { g = -21 - ($2); if (g > 24) g = 24; print g }")
   ffmpeg -v error -y -i "$1" -af "highpass=f=65,volume=${gain}dB,alimiter=limit=0.71:level=false,afade=t=in:d=0.008,areverse,afade=t=in:d=0.05,areverse" -ac 1 -ar 24000 -b:a 56k -map_metadata -1 "$OUT/$n.mp3"
 ' _ {}
+# In the meetinghouse the voice on the wire says back what he said in the well house, so it is the same take, cut short.
+said="$1/walt-all-right-all-right-93342843.wav"
+[ ! -f "$said" ] || ffmpeg -v error -y -i "$said" -t 1.55 -af "highpass=f=65,volume=3dB,alimiter=limit=0.71:level=false,afade=t=out:st=1.45:d=0.1" -ac 1 -ar 24000 -b:a 56k -map_metadata -1 "$OUT/walt-all-right-all-right-7da2d273.mp3"
 ls "$OUT" | wc -l

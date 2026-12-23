@@ -99,3 +99,14 @@ still  helen-you-worked-out-something
 still  helen-is-that-right-is
 still  helen-you-had-a-mother
 still  helen-and-when-you-find
+low    vo-it-was-warm-in
+low    vo-it-was-still-warm
+low    vo-there-were-lamps-lit
+low    vo-the-top-one-came
+low    vo-there-was-something-hard
+low    vo-not-yet-i-couldnt
+kind   walt-hello-tige
+kind   walt-where-did-i-get
+low    walt-walter-hale-aged-seven
+low    walt-the-home-gave-me
+kind   walt-i-remember-thinking-it

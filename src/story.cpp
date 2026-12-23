@@ -8,7 +8,7 @@
 
 std::string voiceName(const Line& line) {
     if (std::none_of(line.text.begin(), line.text.end(), [](unsigned char c) { return std::isalnum(c); })) return "";
-    const char* who[] = {"vo", "walt", "helen", "dot", "earl", "harry", "howard"};
+    const char* who[] = {"vo", "walt", "helen", "dot", "earl", "harry", "howard", "boy", "girl"};
     uint32_t hash = 2166136261u;  // FNV-1a
     for (unsigned char c : line.text) hash = (hash ^ c) * 16777619u;
     std::string name = who[static_cast<size_t>(line.who)];
@@ -30,7 +30,7 @@ std::string voiceName(const Line& line) {
 }
 
 const std::vector<const SceneScript*>& allScripts() {
-    static const std::vector<const SceneScript*> all = {&officeScript(), &dinerScript(), &gatehouseScript(), &wellhouseScript(), &postScript(), &schoolScript(), &meetingScript()};
+    static const std::vector<const SceneScript*> all = {&officeScript(), &dinerScript(), &gatehouseScript(), &wellhouseScript(), &postScript(), &schoolScript(), &meetingScript(), &haleScript()};
     return all;
 }
 

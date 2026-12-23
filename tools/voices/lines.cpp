@@ -4,7 +4,7 @@
 #include "story.h"
 
 int main() {
-    const char* who[] = {"vo", "walt", "helen", "dot", "earl", "harry", "howard"};
+    const char* who[] = {"vo", "walt", "helen", "dot", "earl", "harry", "howard", "boy", "girl"};
     for (size_t k = 0; k < allScripts().size(); ++k)
         for (const Line& l : spokenLines(*allScripts()[k]))
             std::printf("%zu\t%s\t%s\t%s\n", k + 1, voiceName(l).c_str(), who[static_cast<size_t>(l.who)], l.text.c_str());

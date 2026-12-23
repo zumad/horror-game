@@ -38,5 +38,15 @@
       "blank": {"how": "Pleasant, sunny and vacant, greeting a stranger, with nobody behind the words.", "says": "Good morning. Isn't it nice out? Do come in and sit down, there's plenty of room."},
       "broken": {"how": "Waking up into grief. Halting, breathless and hoarse, close to tears, in a hurry to say it before he loses it again.", "says": "I meant to go home. I did, I had my coat on. And then I thought, just another minute, just until I've told somebody."}
     }
+  },
+  "boy": {
+    "speaks": ["boy"],
+    "voice": "A boy of seven, American, 1920s New England farm child. Clear, light, high voice with a little breath in it. Plain and matter-of-fact, never cute, never a cartoon.",
+    "moods": {"playing": {"how": "Pleased, in the middle of a game of hide-and-seek outdoors, telling another child the rules.", "says": "You have to count all the way to ten. No looking. And then you come and find me."}}
+  },
+  "girl": {
+    "speaks": ["girl"],
+    "voice": "A girl of seven, American, 1950s Boston child. Small, clear, slightly husky voice. Natural and quiet, never cute, never a cartoon.",
+    "moods": {"tired": {"how": "Tired and a little lonely at the end of a long day outdoors, but polite about it.", "says": "I don't want to play this one any more. Is it nearly time to go home? It's getting cold."}}
   }
 }

@@ -125,7 +125,7 @@ void Game::voice() {
     if (screen_ != Screen::Playing) return audio_.hush();
     if (begun_ || lines_.empty() || lineAge_ < 0) return;
     const Line& l = lines_.front();
-    const Heard how = l.cue == "wire" ? Heard::Wire : l.who == Voice::Narration ? Heard::Inside : l.who == Voice::Walt ? Heard::Self : l.who == Voice::Helen ? Heard::Wire : Heard::There;
+    const Heard how = l.cue == "wire" ? Heard::Wire : l.who == Voice::Narration ? Heard::Inside : l.who == Voice::Walt ? Heard::Self : l.who == Voice::Helen ? Heard::Wire : l.who == Voice::Boy || l.who == Voice::Girl ? Heard::Behind : Heard::There;
     voiced_ = audio_.speak(voiceName(l), how, chapter_->mouthOf(l.who));
     begun_ = true;
 }
@@ -259,9 +259,10 @@ void Game::use() {
 void Game::show(const std::string& id) {
     const size_t had = story_.notes().size();
     const auto lines = story_.examine(id);
-    if (lines.empty()) return;
+    const ExamineDef* def = story_.find(id);
+    if (!def || (lines.empty() && def->card.empty())) return;
     const bool arriving = placeAge_ < 20 && !lines_.empty();  // the case comes first
-    say(lines, !arriving);
+    if (!lines.empty()) say(lines, !arriving);
     if (story_.notes().size() > had) noteAge_ = 0, audio_.play(Sound::Pencil, 0.55f);
     std::vector<Thing> all = chapter_->place().things;
     chapter_->targets(*this, all);
@@ -272,7 +273,7 @@ void Game::show(const std::string& id) {
         audio_.play(Sound::Cloth, 0.5f, 0.9f);
         lineAge_ = -0.7f;
     }
-    card_ = story_.find(id)->card;
+    card_ = def->card;
     said_ = id;
 }
 
@@ -438,7 +439,7 @@ std::vector<Game::Item> Game::menuItems() const {
     const char* detail[] = {"Low", "Medium", "High"};
     switch (screen_) {
         case Screen::Title: return {{"Begin", ""}, {"Choose a scene", ""}, {"Options", ""}, {"Quit", ""}};
-        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {meetingScript().place, ""}, {"Back", ""}};
+        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {meetingScript().place, ""}, {haleScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
             return {{"Look speed", look}, {"Volume", volume}, {"Voices", voices}, {"Rain and wind", weather}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
@@ -484,7 +485,8 @@ void Game::choose(int item, int direction) {
         if (item == 4) begin(scenes_.postoffice);
         if (item == 5) begin(scenes_.school);
         if (item == 6) begin(scenes_.meetinghouse);
-        if (item == 7) screen_ = Screen::Title, menuItem_ = 1;
+        if (item == 7) begin(scenes_.hale);
+        if (item == 8) screen_ = Screen::Title, menuItem_ = 1;
     } else if (screen_ == Screen::Paused) {
         if (item == 0) screen_ = Screen::Playing;
         if (item == 1) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
@@ -554,7 +556,7 @@ void Game::drawSubtitle(Ui& ui) {
     const float total = lineTime(), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_);
     const Face face = l.who == Voice::Narration ? Face::Italic : Face::Serif;
     struct Speaker { const char* name; vec4 color; };
-    const Speaker speakers[] = {{"", {0.80f, 0.78f, 0.72f, 1}}, {"", {0.93f, 0.90f, 0.82f, 1}}, {"Helen: ", {0.70f, 0.78f, 0.80f, 1}}, {"Dot: ", {0.90f, 0.79f, 0.68f, 1}}, {"Earl: ", {0.74f, 0.80f, 0.70f, 1}}, {"Harry: ", {0.80f, 0.76f, 0.86f, 1}}, {"Howard: ", {0.82f, 0.80f, 0.70f, 1}}};
+    const Speaker speakers[] = {{"", {0.80f, 0.78f, 0.72f, 1}}, {"", {0.93f, 0.90f, 0.82f, 1}}, {"Helen: ", {0.70f, 0.78f, 0.80f, 1}}, {"Dot: ", {0.90f, 0.79f, 0.68f, 1}}, {"Earl: ", {0.74f, 0.80f, 0.70f, 1}}, {"Harry: ", {0.80f, 0.76f, 0.86f, 1}}, {"Howard: ", {0.82f, 0.80f, 0.70f, 1}}, {"Boy: ", {0.86f, 0.80f, 0.66f, 1}}, {"Girl: ", {0.76f, 0.82f, 0.86f, 1}}};
     const Speaker& speaker = speakers[static_cast<size_t>(l.who)];
     const vec4 color = speaker.color;
     const float size = 36, step = 46;
@@ -742,7 +744,7 @@ void Game::drawMenu(Ui& ui) {
     if (screen_ == Screen::Title) {
         ui.text(Face::Type, 82, left, 330, "What the Water", alpha(kPale, a));
         ui.text(Face::Type, 82, left, 420, "Was Told", alpha(kPale, a));
-        ui.text(Face::Type, 24, left + 4, 476, "The first seven scenes", alpha(kDim, a));
+        ui.text(Face::Type, 24, left + 4, 476, "The first eight scenes", alpha(kDim, a));
     } else if (screen_ == Screen::Ended) {
         const float cx = ui.width() / 2;
         chapter_->ending(ui, titleAge_);

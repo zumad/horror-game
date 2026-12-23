@@ -1268,8 +1268,121 @@ void playMeetinghouse(Player& p) {
     }
     if (g.story().stage() != Stage::Left) p.stuck("cannot get to the Hale place");
     p.shot("leaving");
-    for (int k = 0; k < 900 && g.screen() != Game::Screen::Ended; ++k) p.tick();
-    if (g.screen() != Game::Screen::Ended) p.stuck("the scene never ended");
+    for (int k = 0; k < 900 && &g.chapter() == &m; ++k) p.tick();
+    if (&g.chapter() != &g.hale()) p.stuck("the Hale place never came");
+}
+
+void playHale(Player& p) {
+    Game& g = p.game;
+    Hale& h = g.hale();
+    const auto until = [&](const char* what, float seconds, auto&& done) {
+        for (float t = 0; t < seconds; t += kDt) {
+            if (done()) return;
+            p.tick();
+        }
+        p.stuck(what);
+    };
+    const auto stand = [&](const std::string& id, vec2 at) { p.go(at, 0.10f), p.examine(id, true); };
+    const auto peg = [&](int number) {
+        for (int k = 0; k < 10 && h.chosen() != number - 1; ++k) p.press(&Input::right);
+        p.press(&Input::use);
+    };
+    p.wait(6);
+    p.shot("warm");
+    p.hush();
+    stand("door", {0.0f, 1.55f});
+    stand("plates", {0.45f, 0.70f});
+    p.examine("bread");
+    stand("sampler", {-1.75f, 0.45f});
+    p.wait(0.4f);
+    stand("window", {-1.55f, 1.10f});
+    stand("marks", {-0.10f, 1.30f});
+    stand("collar", {0.70f, 1.40f});
+    p.go({0.10f, 0.90f}, 0.15f);
+    stand("chair", {-0.10f, 0.05f});
+    stand("fire", {0.15f, -0.85f});
+    p.shot("hearth");
+    p.press(&Input::book);
+    p.wait(0.6f);
+    p.shot("notebook-before");
+    p.press(&Input::book);
+
+    // The box, by the door first, the way anybody would.
+    p.go({0.10f, 0.40f}, 0.15f);
+    p.go({-1.70f, 0.40f}, 0.15f);
+    stand("bed", {-1.75f, -0.45f});
+    p.wait(0.6f);
+    p.look(p.find("box").at);
+    p.tick();
+    if (g.aimedAt() != "box") p.stuck("cannot reach the box, only " + g.aimedAt());
+    p.shot("under-the-pillow");
+    p.press(&Input::use);
+    if (!h.handling()) p.stuck("he would not take up the box");
+    p.wait(1.4f);
+    p.shot("pegs");
+    peg(5), peg(6);
+    p.wait(0.3f);
+    p.shot("two-pegs");
+    peg(7);
+    p.wait(0.5f);
+    if (h.open() || !g.speaking()) p.stuck("the wrong order was not refused");
+    p.wait(1.5f);
+    p.press(&Input::back);
+    p.wait(1);
+    if (h.handling()) p.stuck("cannot let go of the box");
+    p.hush();
+    p.look(p.find("box").at);
+    p.tick();
+    p.press(&Input::use);
+    p.wait(1.4f);
+    peg(6), peg(5), peg(7);
+    until("the box did not open", 4, [&] { return h.open() && !h.handling(); });
+    p.shot("open");
+    p.wait(1.2f);
+    p.look(p.find("letter").at);
+    p.tick();
+    if (g.aimedAt() != "letter") p.stuck("cannot reach the letter");
+    p.press(&Input::use);
+    p.wait(1.2f);
+    if (g.card() != "letter") p.stuck("he never read it");
+    for (const char* page : {"letter-1", "letter-2"}) p.shot(page), p.press(&Input::use), p.wait(0.6f);
+    if (!g.card().empty()) p.stuck("the letter has more pages than two");
+    if (g.story().stage() != Stage::Reasoning) p.stuck("the letter did not count");
+
+    p.press(&Input::book);
+    p.wait(0.6f);
+    p.press(&Input::down);  // Warren: wrong
+    p.press(&Input::right), p.press(&Input::down), p.press(&Input::down), p.press(&Input::down);
+    p.press(&Input::right), p.press(&Input::use);
+    if (g.story().stage() != Stage::Reasoning || !g.speaking()) p.stuck("a wrong sentence was not refused");
+    p.wait(1);
+    p.press(&Input::right), p.press(&Input::down);
+    p.wait(0.3f);
+    p.shot("sentence");
+    p.press(&Input::left), p.press(&Input::use);
+    if (g.story().stage() != Stage::Solved) p.stuck("the right sentence was refused");
+    p.wait(1);
+    if (g.bookOpen()) p.press(&Input::book);
+    until("the register never cleared", 40, [&] { return g.card() == "register"; });
+    p.wait(1.0f);
+    p.shot("register-1");
+    p.wait(3.5f);
+    p.shot("register-2");
+    p.hush();
+    if (!g.card().empty()) p.stuck("he would not put the register away");
+    until("the children never came", 12, [&] { return g.speaking(); });
+    p.wait(1);
+    p.shot("children");
+    until("the lamp never went out", 30, [&] { return h.held(); });
+    p.wait(1.2f);
+    p.shot("lamp-out");
+    until("the house never went", 10, [&] { return h.outside(); });
+    p.wait(3.5f);
+    p.shot("doorstep");
+    p.look({3, 1.0f, -20});
+    p.wait(2);
+    p.shot("down-the-road");
+    until("the scene never ended", 30, [&] { return g.screen() == Game::Screen::Ended; });
     p.wait(5);
     p.shot("end");
     std::printf("Finished in %.0f s of play\n", p.clock);
@@ -1298,6 +1411,7 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
         if (!options.scene || options.scene == 5) playPostOffice(p);
         if (!options.scene || options.scene == 6) playSchool(p);
         if (!options.scene || options.scene == 7) playMeetinghouse(p);
+        if (!options.scene || options.scene == 8) playHale(p);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");
