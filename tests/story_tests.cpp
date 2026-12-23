@@ -148,6 +148,39 @@ static void theBookIsAllItTakes() {
     CHECK(s.leave() && !s.script().leaving.empty() && !s.script().notYet.empty());
 }
 
+static void theHalePlaceIsHis() {
+    Story s(haleScript());
+    std::set<std::string> ids;
+    for (const auto& e : s.script().examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.prompt.empty());
+        if (e.lines.empty()) CHECK(e.id == "box" || !e.card.empty());  // he works at the one and reads the other
+    }
+    for (const auto& e : s.script().examines)
+        if (e.id != "letter") s.examine(e.id);
+    CHECK(s.stage() == Stage::Searching);
+    s.examine("letter");
+    CHECK(s.stage() == Stage::Reasoning);
+    const auto fill = [&](int name, int who) {
+        while (s.selected(0) != name) s.cycle(0, 1);
+        while (s.selected(1) != who) s.cycle(1, 1);
+        return s.attempt();
+    };
+    CHECK(!fill(0, 2).solved && !fill(1, 0).solved);
+    CHECK(s.script().finding.gaps[0].options[1] == "Walter" && s.script().finding.gaps[1].options[2] == "my mother");
+    CHECK(fill(1, 2).solved && s.stage() == Stage::Solved);
+    for (const char* id : {"no-bed", "no-sampler", "no-marks", "no-box", "no-letter", "wrong-order", "wrong-lid", "outside"}) CHECK(s.script().asides.count(id) == 1);
+    // Her name is said once, outside the window, and nowhere before it.
+    const auto named = [](const std::vector<Line>& lines) {
+        return std::any_of(lines.begin(), lines.end(), [](const Line& l) { return l.text.find("Nancy") != std::string::npos; });
+    };
+    CHECK(named(s.script().asides.at("outside")));
+    for (const SceneScript* before : {&officeScript(), &dinerScript(), &gatehouseScript(), &wellhouseScript(), &postScript(), &schoolScript(), &meetingScript()}) {
+        for (const auto& e : before->examines) CHECK(!named(e.lines) && e.fact.find("Nancy") == std::string::npos);
+        for (const auto& a : before->asides) CHECK(!named(a.second));
+    }
+}
+
 static void theDinerIsWellFormed() {
     Story s(dinerScript());
     std::set<std::string> ids;
@@ -298,6 +331,7 @@ int main() {
     thePostOfficeAddsUp();
     onlyTheWatchSaysSheIsDead();
     theBookIsAllItTakes();
+    theHalePlaceIsHis();
     theDinerIsMissingFour();
     whatIsMissingHasAName();
     theGatehouseIsWellFormed();

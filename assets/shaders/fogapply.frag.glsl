@@ -8,6 +8,7 @@ uniform float uLevel;  // the risen water, or far below when there is none
 uniform vec4 uLights[16];  // windows on the ridge: where, and how red
 uniform int uLightCount;
 uniform vec2 uSize;
+uniform float uRain;  // how hard it is raining out of doors
 uniform vec3 uRoomTop, uRoomSide, uRoomFloor;  // what polished things in the house have around them; black: nothing in it is polished
 uniform vec4 uRoomLamps;                       // the first lamp's x, y, z, and how far it is to the next
 layout(location = 0) out vec4 oColor;
@@ -64,6 +65,26 @@ vec3 mirror(vec3 p, vec3 r, vec3 miss) {
     return miss;
 }
 vec3 night(vec3 r) { return (nightFog(r) * 1.4 + nightSky(r)) * smoothstep(-0.05, 0.10, r.y); }
+// Rain in the air, on a few round curtains about him. It is only there where something lights it.
+vec3 falling(vec3 ray, float far) {
+    float flat_ = length(ray.xz);
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 5; ++i) {
+        float r = 1.1 * pow(1.70, float(i)), t = r / max(flat_, 0.05);
+        if (t > far) break;
+        vec3 q = uEye + ray * t;
+        float around = floor(6.2832 * r / 0.030), lean_ = 0.05 * sin(uTime * 0.21 + float(i));
+        float u = (atan(ray.x, ray.z) / 6.2832 + 0.5) * around + (q.y - uEye.y) * lean_ / 0.030, col = floor(u), h = hash12(vec2(col, float(i) * 7.3));
+        float v = (q.y + uTime * (7.2 + 1.6 * h)) / 1.9 + h * 17.0, cell = floor(v), here = hash12(vec2(col + 0.5, cell + float(i) * 31.0));
+        if (here > 0.62 * uRain) continue;
+        float width = max(0.0008, 0.55 * t / uSize.y) / 0.030, thin = 0.0008 / 0.030 / width;
+        float across = smoothstep(width, 0.0, abs(fract(u) - 0.2 - 0.6 * fract(here * 91.7))), along = fract(v), streak = smoothstep(0.0, 0.03, along) * smoothstep(0.13, 0.05, along);
+        vec3 toHere = q - uTorchPos;
+        vec3 lit = uTorchColor * torchCone(toHere) * torchFalloff(length(toHere)) * 0.09 + uKey * 0.030 + vec3(0.0030, 0.0034, 0.0040);
+        sum += lit * across * streak * thin;
+    }
+    return sum * smoothstep(0.10, 0.45, flat_);
+}
 // The room as a thing of chrome would see it: a box with a row of round lamps.
 vec3 room(vec3 p, vec3 r) {
     if (uRoomLit == 1) {
@@ -181,6 +202,7 @@ void main() {
     } else {
         col = col * f.a + f.rgb;
     }
+    if (uRain > 0.0 && covered(uEye) < 0.5) col += falling(ray, d >= 1.0 ? 60.0 : distance(p, uEye));
     for (int i = 0; i < uLightCount; ++i) {
         vec4 c = uViewProj * vec4(uLights[i].xyz, 1.0);
         if (c.w <= 0.0) continue;

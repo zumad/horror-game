@@ -56,8 +56,6 @@ void Meetinghouse::enter(Game& g) {
     ringing_ = onCall_ = reported_ = left_ = false;
     sinceStage_ = ringIn_ = notYetIn_ = 0;
     lastStage_ = Stage::Searching;
-    well_ = g.wellhouse().reported();
-    post_ = g.postoffice().reported();
     g.hush(2.2f);
 }
 
@@ -424,7 +422,7 @@ void Meetinghouse::update(Game& g, float dt) {
     }
     left_ = stage == Stage::Left;
     if (left_ && sinceStage_ > 7.0f && !g.speaking()) {
-        g.end();
+        g.begin(g.hale());
         return;
     }
     if (g.story().findingState() == FindingState::Told && g.bookOpen()) g.fadeInk(dt / 6.0f);
@@ -604,25 +602,4 @@ void Meetinghouse::card(Ui& ui, const std::string&, float t) {
             for (const auto& line : ui.wrap(Face::Hand, size, s, w - 150)) ui.text(Face::Hand, size, x + 76, ly, line, ink, Ink::Paper), ly += step;
         ly += step * 0.55f;
     }
-}
-
-void Meetinghouse::ending(Ui& ui, float age) {
-    const float in = ss(0.5f, 2.5f, age), cx = ui.width() / 2;
-    const auto told = [](const FindingDef& f) {
-        std::string s = f.text[0];
-        for (size_t k = 0; k < f.gaps.size(); ++k) s += f.gaps[k].options[static_cast<size_t>(f.gaps[k].correct)] + f.text[k + 1];
-        return s;
-    };
-    std::vector<std::string> all;
-    if (well_) all.push_back(told(wellhouseScript().finding));
-    if (post_) all.push_back(told(postScript().finding));
-    all.push_back("Helen Pask is dead.");
-    if (reported_) all.push_back(told(script().finding));
-    ui.centered(Face::Type, 24, cx, 190, "What the water was told", alpha(kDim, in));
-    float y = 262;
-    for (const std::string& s : all) {
-        for (const auto& row : ui.wrap(Face::Hand, 50, s, 1000)) ui.centered(Face::Hand, 50, cx, y, row, alpha(kPale, in)), y += 54;
-        y += 26;
-    }
-    ui.centered(Face::Type, 24, cx, 745, "Next: the Hale place", alpha(kDim, ss(2, 3.5f, age)));
 }

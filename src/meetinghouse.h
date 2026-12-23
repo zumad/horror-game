@@ -29,7 +29,6 @@ public:
     void card(Ui& ui, const std::string& name, float shown) override;
     bool morePages() const override { return page_ < 2; }
     void turnPage(Game& g) override;
-    void ending(Ui& ui, float age) override;
 
     enum class Lake { Away, Coming, Here, Going };
     Lake lake() const { return lake_; }
@@ -85,5 +84,4 @@ private:
     bool ringing_ = false, onCall_ = false, reported_ = false, left_ = false;
     float sinceStage_ = 0, ringIn_ = 0, dripIn_ = 2, groanIn_ = 20, notYetIn_ = 0;
     Stage lastStage_ = Stage::Searching;
-    bool well_ = false, post_ = false;
 };

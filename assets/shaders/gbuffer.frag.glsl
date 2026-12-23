@@ -8,6 +8,7 @@ in vec3 vLaid1;
 flat in int vMaterial, vGrain;
 uniform mat4 uModel;
 uniform vec3 uEye;
+uniform float uTime;
 uniform sampler2DArray uColors, uNormals;
 uniform sampler2D uSkin, uRelief;     // a painted face: sqrt color; bend of the surface and roughness
 uniform int uGround;               // 1: the lake bed or the room's floor, with a heightmap
@@ -39,6 +40,22 @@ void main() {
     }
     if (vMaterial == 25) {  // a tube of neon, a pane with a lamp behind it
         oAlbedo = vec4(sqrt(vTint.rgb), vTint.a);
+        oNormal = vec4(0.0, 1.0, 0.0, -2.0);
+        return;
+    }
+    if (vMaterial == 33) {  // a wood fire: tongues that part from it as they rise
+        vec2 p = vLocal.xy;
+        float id = vTint.x * 17.0 + vLocal.z * 40.0, wide = vTint.y, tall = vTint.z, t = uTime;
+        p.x += (noise(vec3(p.x * 5.0, p.y * 5.5 - t * 1.9, id)) - 0.5) * 0.42 * p.y;
+        float off = p.x / wide, top = tall * (1.0 - off * off) * (0.35 + 0.95 * noise(vec2(p.x * 9.0 + id, t * 1.1)));
+        float rise = p.y / max(top, 0.01), big = noise(vec3(p.x * 13.0, p.y * 4.6 - t * 3.0, id + t * 0.35)), small = noise(vec3(p.x * 34.0, p.y * 12.0 - t * 5.2, id + 7.0));
+        float heat = 1.12 - rise + (1.35 * (big - 0.5) + 0.5 * (small - 0.5)) * (0.35 + rise);
+        heat *= smoothstep(1.0, 0.75, abs(off));
+        if (heat < 0.20 + 0.16 * ign(gl_FragCoord.xy, floor(uTime * 24.0))) discard;
+        float hot = smoothstep(0.20, 1.05, heat);
+        vec3 c = mix(vec3(1.0, 0.13, 0.012), vec3(1.0, 0.50, 0.13), smoothstep(0.0, 0.6, hot));
+        c = mix(c, vec3(1.0, 0.74, 0.34), smoothstep(0.55, 1.0, hot));
+        oAlbedo = vec4(sqrt(c), 0.02 + 0.34 * hot * hot * mix(0.55, 1.0, smoothstep(0.0, 0.10, p.y)));
         oNormal = vec4(0.0, 1.0, 0.0, -2.0);
         return;
     }

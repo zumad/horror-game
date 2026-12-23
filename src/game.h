@@ -11,6 +11,7 @@
 #include "chapter.h"
 #include "diner.h"
 #include "gatehouse.h"
+#include "hale.h"
 #include "meetinghouse.h"
 #include "office.h"
 #include "postoffice.h"
@@ -45,6 +46,7 @@ struct Scenes {  // in the order they are played
     PostOffice& postoffice;
     School& school;
     Meetinghouse& meetinghouse;
+    Hale& hale;
 };
 
 class Game {
@@ -70,6 +72,7 @@ public:
     PostOffice& postoffice() const { return scenes_.postoffice; }
     School& school() const { return scenes_.school; }
     Meetinghouse& meetinghouse() const { return scenes_.meetinghouse; }
+    Hale& hale() const { return scenes_.hale; }
     Screen screen() const { return screen_; }
     Story& story() { return story_; }
     const Story& story() const { return story_; }

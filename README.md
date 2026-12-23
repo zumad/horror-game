@@ -4,12 +4,13 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-Seven scenes can be played so far, about fifty minutes together. In the office the telephone rings and
+Eight scenes can be played so far, about fifty-five minutes together. In the office the telephone rings and
 Walt Dunning takes the case. At the diner in New Harken three people tell him nobody is missing. At the
 gatehouse on the dam he goes through the missing man's desk. In the well house he finds out what kind of
 case it is. On Main Street, or what the water left of it, he is not the only one standing around. In the
 schoolroom somebody is waiting for him, and the water comes back. In the meetinghouse there is a bell that
-brings it and sends it away again, and a chest that only opens when it is there.
+brings it and sends it away again, and a chest that only opens when it is there. At the Hale place there is
+a fire lit, supper on the table, and a child's box that opens for the right three numbers.
 
 ![The office](docs/office.jpg)
 
@@ -30,6 +31,8 @@ brings it and sends it away again, and a chest that only opens when it is there.
 ![The meetinghouse](docs/meetinghouse.jpg)
 
 ![The meetinghouse, with the lake in it](docs/meeting.jpg)
+
+![The Hale place](docs/hale.jpg)
 
 ## Play
 
@@ -76,7 +79,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/*_script.cpp` | every word of each scene |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
-| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*` | the places, modelled in code. The school is there twice: as a ruin, and as it was |
+| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*`, `src/meeting_world.*`, `src/hale_world.*` | the places, modelled in code. The school and the meetinghouse are there twice: as ruins, and as they were |
 | `src/furniture.*`, `src/clutter.*` | what more than one place has: chairs, telephones, trees; ashtrays, crates, peeling paint, rags |
 | `src/lightfield.*`, `assets/light/` | the light in the rooms, worked out beforehand (see below) |
 | `src/valley.*` | the valley every outdoor scene stands in: hills, woods, the lake bed, the dam, the town on the ridge |
@@ -85,7 +88,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/figure.*`, `src/told.*` | those people in the game: they stand, breathe, blink, look and talk |
 | `src/geometry.*` | the tools they are modelled with |
 | `src/chapter.h` | what a scene is: a place, its words, and what happens there |
-| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*`, `src/meetinghouse.*` | what happens in each scene |
+| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*`, `src/meetinghouse.*`, `src/hale.*` | what happens in each scene |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
@@ -99,8 +102,8 @@ A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` th
 
 ## Light in the rooms
 
-The office, the diner, the gatehouse, and the schoolroom and meetinghouse when the lake is in them, are lit by their lamps, and by everything their
-lamps shine on. That takes minutes to work out, so it is done once and kept in `assets/light/`, a value for every
+The office, the diner, the gatehouse, the Hale place, and the schoolroom and meetinghouse when the lake is in them,
+are lit by their lamps, and by everything their lamps shine on. That takes minutes to work out, so it is done once and kept in `assets/light/`, a value for every
 point of the room. Dirt is laid on at the same time, where it gathers: a place says where in `lay()`.
 After changing the shape or color of anything in one of them, work it out again:
 

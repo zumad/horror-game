@@ -42,6 +42,10 @@ float under(vec3 p) {
 }
 // Daylight through a moving surface a long way up: a net of bright lines, seen along the light.
 vec2 acrossLight(vec3 p) {
+    if (uKeyAt.w > 1.5) {  // a fire in the room: the lines spread out from it
+        vec3 d = normalize(p - uKeyAt.xyz);
+        return vec2(atan(d.x, d.z), d.y) * 2.2;
+    }
     vec3 side = normalize(cross(uKeyAt.xyz, vec3(0.0, 1.0, 0.0)));
     return vec2(dot(p, side), dot(p, cross(side, uKeyAt.xyz)));
 }
@@ -50,7 +54,7 @@ float net(vec3 p) {
     q += 0.35 * vec2(noise(vec3(q * 0.7, uTime * 0.21)), noise(vec3(q.yx * 0.7 + 9.0, uTime * 0.19)));
     float a = noise(vec3(q * 1.3, uTime * 0.40)), b = noise(vec3(q * 2.2 + 5.0, uTime * 0.55));
     float line = max(1.0 - 3.6 * abs(0.62 * a + 0.38 * b - 0.5), 0.0);
-    return 0.42 + 2.1 * line * line * line;
+    return uKeyAt.w > 1.5 ? 0.80 + 0.75 * line * line * line : 0.42 + 2.1 * line * line * line;
 }
 float passing(vec3 p) {
     vec2 q = acrossLight(p) - vec2(uPass, 0.6 + 0.25 * sin(uPass * 0.7));

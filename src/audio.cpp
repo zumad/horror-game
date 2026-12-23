@@ -861,6 +861,47 @@ Buffer knock(uint32_t seed) {  // an empty box against a beam, and once more as 
         return 1.2f * box.band + 0.8f * beam.band + 0.18f * edge.band;
     }), 2200), 0.6f);
 }
+// Somebody small, running past with nothing on their feet, on boards and then on grass.
+Buffer feet(uint32_t seed) {
+    Noise n(seed);
+    Filter heel, board, slap;
+    std::vector<float> at, how;
+    for (float t = 0.10f; t < 2.3f; t += n.range(0.185f, 0.225f)) at.push_back(t), how.push_back(n.range(0.7f, 1.0f));
+    return level(soften(make(2.7f, [&](float t) {
+        float hit = 0, flat = 0;
+        for (size_t k = 0; k < at.size(); ++k) {
+            const float u = t - at[k];
+            if (u < 0 || u > 0.16f) continue;
+            hit += how[k] * std::exp(-u * 75) * std::min(1.0f, u * 900);
+            flat += how[k] * std::exp(-u * 42) * std::min(1.0f, u * 260);
+        }
+        const float x = n.next(), wood = ss01((1.5f - t) / 0.5f), pass = std::sin(kPi * std::min(1.0f, t / 2.6f));
+        heel.run(x * hit, 118, 3.5f);
+        board.run(x * hit, 255, 4.5f);
+        slap.run(x * flat, 760, 1.3f);
+        return (0.35f + 0.65f * pass) * (1.1f * heel.band + 0.8f * wood * board.band + 0.32f * slap.band);
+    }), 2600), 0.5f);
+}
+// Dry wood in a hearth: the draught, small cracks close together, and now and then a log that settles.
+Buffer hearth() {
+    Noise n(171);
+    Filter draught, flap, crack, snap, log;
+    float small = 0, big = 0, busy = 0.5f, fall = 0;
+    return level(loop(make(23, [&](float t) {
+        busy = 0.5f + 0.35f * std::sin(t * 0.71f) + 0.25f * std::sin(t * 1.93f + 1);
+        if (n.next() > 0.9994f - 0.0006f * busy) small = n.range(0.15f, 0.8f);
+        if (n.next() > 0.99996f) big = n.range(0.6f, 1.0f);
+        if (n.next() > 0.999997f) fall = 1;
+        small *= 0.984f, big *= 0.9935f, fall *= 0.9996f;
+        const float x = n.next();
+        draught.run(x, 130 + 40 * std::sin(t * 1.1f), 0.8f);
+        flap.run(x, 330 + 120 * std::sin(t * 5.1f + 3 * std::sin(t * 1.7f)), 1.2f);
+        crack.run(small * x, 2900, 1.4f);
+        snap.run(big * x, 1250, 2.2f);
+        log.run(fall * x, 210, 1.6f);
+        return 0.42f * draught.low + 0.10f * (0.6f + 0.4f * std::sin(t * 6.3f)) * flap.band + 0.85f * crack.band + 1.1f * snap.band + 0.5f * log.band;
+    }), 2), 0.42f);
+}
 Buffer gasp() {  // in, all of it, and then a very careful nothing
     Noise n(153);
     Filter throat, air, chest;
@@ -950,7 +991,7 @@ struct Audio::Impl {
     std::mutex lock;
     std::vector<Buffer> once[static_cast<int>(Sound::Count)];
     size_t last[static_cast<int>(Sound::Count)] = {};
-    Buffer windL, windR, droneBuf, wellBuf, lineBuf, waterBuf, rainBuf, buzzBuf, jukeBuf, grillBuf, lakeBuf;
+    Buffer windL, windR, droneBuf, wellBuf, lineBuf, waterBuf, rainBuf, buzzBuf, jukeBuf, grillBuf, lakeBuf, hearthBuf;
     std::vector<Voice> voices;
     Ambience target, now;
     Reverb reverb;
@@ -1023,6 +1064,7 @@ struct Audio::Impl {
             now.juke += (target.juke - now.juke) * quick;
             now.grill += (target.grill - now.grill) * glide;
             now.wall += (target.wall - now.wall) * quick;
+            now.hearth += (target.hearth - now.hearth) * quick;
             now.room += (target.room - now.room) * glide * 2;
             now.under += (target.under - now.under) * glide * 1.5f;
             volumeNow += (volume - volumeNow) * quick;
@@ -1034,7 +1076,7 @@ struct Audio::Impl {
             r += wr * air;
             const float diner = now.juke * at(jukeBuf) + now.grill * at(grillBuf);
             throughWall += (diner - throughWall) * 0.045f;  // only the low notes get out
-            const float mono = diner + now.wall * (throughWall - diner) + kAir * (now.drone * at(droneBuf) + now.well * at(wellBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf)) + now.line * at(lineBuf);
+            const float mono = diner + now.wall * (throughWall - diner) + kAir * (now.drone * at(droneBuf) + now.well * at(wellBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf)) + now.line * at(lineBuf) + now.hearth * at(hearthBuf);
             const float blow = kWind * weatherNow * now.wind, pour = kRain * weatherNow * now.rain;
             l += blow * at(windL) + pour * at(rainBuf) + mono;
             r += blow * at(windR) + pour * at(rainBuf, 7 * kRate) + mono;
@@ -1068,6 +1110,7 @@ void Audio::start(bool device) {
     m.buzzBuf = neon();
     m.jukeBuf = jukebox();
     m.grillBuf = grill();
+    m.hearthBuf = hearth();
     m.lakeBuf = lakebed();
     for (int k = 0; k < 4; ++k) {
         m.bank(Sound::StepMud).push_back(stepMud(k));
@@ -1115,6 +1158,7 @@ void Audio::start(bool device) {
     m.bank(Sound::Church) = {church()};
     m.bank(Sound::Rope) = {strain(155, 0.9f, 60, 34, 620, 0.8f), strain(156, 1.1f, 44, 66, 560, 0.8f)};
     m.bank(Sound::Knock) = {knock(157), knock(158)};
+    m.bank(Sound::Feet) = {feet(172), feet(173), feet(174)};
     m.bank(Sound::Creak) = {strain(159, 1.3f, 26, 48, 310, 0.15f), strain(160, 0.9f, 58, 31, 370, 0.15f), strain(166, 1.7f, 20, 38, 260, 0.15f)};
     if (!device) return;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
