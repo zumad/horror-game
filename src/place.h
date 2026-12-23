@@ -45,6 +45,7 @@ struct Hit {
 struct Glow {
     glm::vec3 at, color;
     bool keyed = false;  // brightens and fails with the great light
+    int side = 0;        // 1: walls keep it in the house, -1: they keep it out
 };
 
 struct Place {
@@ -68,6 +69,13 @@ struct Place {
     glm::vec4 key{0, 1, 0, 0};
     glm::mat4 keyView{1};
     int keySize = 4096;
+    float keySoft = 0.009f;          // how wide the lamp is, meters
+    bool movers = false;             // props throw its shadow too
+    // A second one, for a house whose windows light the ground outside. Same kind as the first.
+    glm::vec4 spill{0};              // w = 0: there is none
+    glm::mat4 spillView{1};
+    // What chrome in the house reflects when the picture itself does not have it.
+    struct Shine { glm::vec3 top{0}, side{0}, floor{0}; glm::vec4 lamps{0, 0, 0, 1}; } shine;
     // The valley. When the great light is not the moon, the moon is still up there somewhere.
     glm::vec3 moon{0, 1, 0}, moonlight{0};
     float fogThick = 1;

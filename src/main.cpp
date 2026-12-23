@@ -14,6 +14,7 @@
 
 #include "autoplay.h"
 #include "game.h"
+#include "team_photo.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -149,25 +150,35 @@ int run(const Arguments& args) {
     // The places and the sounds are made from scratch at every start, side by side.
     World world;
     OfficePlace room;
+    DinerPlace counter;
     GatehousePlace yard;
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
+    TeamPhoto team;
+    const bool pictures = !args.autoplay || !args.auto_.shots.empty();
+    std::thread people([&] {
+        counter.build();
+        if (pictures) team.build();
+    });
     world.build();
     room.build();
     yard.build();
+    people.join();
     sounds.join();
     Renderer renderer;
-    const bool pictures = !args.autoplay || !args.auto_.shots.empty();
     if (pictures) {
         renderer.init(args.autoplay ? 512 : 1024);
         renderer.load(world, ui);
         renderer.load(room, ui);
+        renderer.load(counter, ui);
         renderer.load(yard, ui);
+        team.develop(renderer, ui);
     }
     Office office(room);
+    Diner diner(counter, &team);
     Gatehouse gatehouse(yard);
     WellHouse wellhouse(world);
-    Game game({office, gatehouse, wellhouse}, audio, pictures ? &renderer : nullptr, settings);
+    Game game({office, diner, gatehouse, wellhouse}, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
 
     if (args.autoplay) {

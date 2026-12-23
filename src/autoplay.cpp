@@ -202,8 +202,123 @@ void playOffice(Player& p) {
     p.wait(1.9f);
     p.shot("sign-out");
     for (int k = 0; k < 600 && &g.chapter() == static_cast<Chapter*>(&o); ++k) p.tick();
-    if (&g.chapter() != static_cast<Chapter*>(&g.gatehouse())) p.stuck("the office never ended");
+    if (&g.chapter() != static_cast<Chapter*>(&g.diner())) p.stuck("the office never ended");
     std::printf("The office took %.0f s\n", p.clock);
+}
+
+void playDiner(Player& p) {
+    Game& g = p.game;
+    Diner& d = g.diner();
+    using State = Diner::State;
+    const float began = p.clock;
+    for (int k = 0; k < 300 && d.state() == State::Arriving; ++k) p.tick();
+    p.wait(3.5f);
+    p.shot("neon");
+    p.hush();
+    p.go({3.6f, 11.0f}, 0.3f);
+    p.examine("dark", true);
+    p.go({-2.2f, 9.6f}, 0.3f);
+    p.examine("sign", true);
+    p.look({1.0f, 1.2f, 0});
+    p.shot("windows");
+    p.go({3.95f, 4.6f}, 0.2f);
+    p.go({3.95f, 3.5f}, 0.2f);
+    p.look({3.95f, 1.05f, 2.27f});
+    p.tick();
+    p.shot("diner-door");
+    if (g.aimedAt() != "enter") p.stuck("cannot reach the door");
+    p.press(&Input::use);
+    p.wait(1.0f);
+    p.go({3.9f, 1.3f}, 0.2f);
+    p.look({-0.6f, 1.2f, -0.6f});
+    p.wait(1.0f);
+    p.shot("everyone-looks");
+    if (d.state() != State::Inside) p.stuck("nobody noticed him come in");
+    p.go({3.2f, 0.76f}, 0.2f);
+    p.go({0.9f, 0.76f}, 0.2f);
+    p.look({0.6f, 0.60f, 0.14f});
+    p.tick();
+    if (g.aimedAt() != "stool") p.stuck("cannot sit down");
+    p.press(&Input::use);
+    if (d.state() != State::Talking) p.stuck("nobody talked to him");
+    const auto toward = [&](int who) { return vec3(d.place().stand[who] * glm::vec4(d.place().headAt[who] + vec3(0, 0.08f, 0), 1)); };
+    struct Moment { const char* words; int who; const char* name; float wait; };
+    const Moment moments[] = {{"Sit down before", 0, "dot", 1.5f}, {"Howard? Sure.", 0, "pouring", 1.7f}, {"He asked me how", 1, "earl", 1.2f}, {"Here? Nobody", 1, "nobody-leaves", 1.0f}, {"We're very happy", 2, "very-happy", 0.6f}, {"You look tired", 0, "tell-the-lake", 1.4f}};
+    for (const Moment& m : moments) {
+        for (int k = 0; k < 2400 && g.subtitle().rfind(m.words, 0) != 0; ++k) p.tick();
+        if (g.subtitle().rfind(m.words, 0) != 0) p.stuck(std::string("never heard: ") + m.words);
+        p.look(toward(m.who));
+        while (!g.line()) p.tick();
+        p.wait(m.wait);
+        p.shot(m.name);
+    }
+    p.hush();
+    if (d.state() != State::Free) p.stuck("the talk never ended");
+
+    // Too early to go.
+    p.go({3.3f, 0.76f}, 0.2f);
+    p.go({3.9f, 1.2f}, 0.2f);
+    p.look({3.95f, 1.10f, 2.27f});
+    p.press(&Input::use);
+    if (d.state() != State::Free || !g.speaking()) p.stuck("he left without asking about anyone");
+    p.hush();
+    p.examine("photo", true);
+    p.examine("calendar", true);
+    p.go({3.9f, 0.1f}, 0.2f);
+    p.examine("jukebox", true);
+    p.go({3.2f, 0.76f}, 0.2f);
+    p.go({1.3f, 0.76f}, 0.2f);
+    p.examine("mugs", true);
+    p.go({0.5f, 0.74f}, 0.1f);
+    p.examine("booths", true);
+    p.go({-0.1f, 0.76f}, 0.2f);
+    p.examine("cup", true);
+    const auto talk = [&](int who, const std::string& id) {
+        p.look(toward(who));
+        p.tick();
+        if (g.aimedAt() != id) p.stuck("cannot talk to " + id);
+        p.press(&Input::use);
+        if (!g.speaking()) p.stuck(id + " says nothing");
+        p.wait(0.8f);
+        p.shot("talk-" + id);
+        p.hush();
+    };
+    talk(1, "earl");
+    p.go({-4.2f, 0.76f}, 0.2f);
+    talk(2, "harry");
+    p.go({0.3f, 0.76f}, 0.2f);
+    if (g.story().stage() != Stage::Reasoning) p.stuck("ten mugs and no sentence");
+
+    p.press(&Input::book);
+    p.wait(0.6f);
+    p.press(&Input::down);  // two: wrong
+    p.press(&Input::right), p.press(&Input::down), p.press(&Input::down);
+    p.press(&Input::right), p.press(&Input::use);
+    if (g.story().stage() != Stage::Reasoning || !g.speaking()) p.stuck("a wrong number was not refused");
+    p.shot("missing");
+    p.hush();
+    p.press(&Input::right), p.press(&Input::down);
+    p.press(&Input::left), p.press(&Input::use);
+    if (g.story().stage() != Stage::Solved) p.stuck("four people was refused");
+    p.wait(1);
+    p.shot("missing-four");
+    p.hush();
+    p.press(&Input::book);
+    p.wait(0.5f);
+    talk(0, "dot");
+    if (d.state() != State::Told) p.stuck("she did not tell him the way");
+    p.go({3.2f, 0.76f}, 0.2f);
+    p.go({3.85f, 1.2f}, 0.2f);
+    p.look({3.95f, 1.10f, 2.27f});
+    p.press(&Input::use);
+    if (d.state() != State::Glance) p.stuck("cannot leave the diner");
+    for (const char* name : {"look-back", "clearing", "fresh-cup", "second-cup"}) {
+        p.wait(1.75f);
+        p.shot(name);
+    }
+    for (int k = 0; k < 600 && &g.chapter() == static_cast<Chapter*>(&d); ++k) p.tick();
+    if (&g.chapter() != static_cast<Chapter*>(&g.gatehouse())) p.stuck("the diner never ended");
+    std::printf("The diner took %.0f s\n", p.clock - began);
 }
 
 void playGatehouse(Player& p) {
@@ -471,8 +586,9 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
             for (int k = 1; k < options.scene; ++k) p.press(&Input::down);
             p.press(&Input::use);
         }
-        if (!options.scene || options.scene == 2) playGatehouse(p);
-        if (!options.scene || options.scene == 3) playWellHouse(p);
+        if (!options.scene || options.scene == 2) playDiner(p);
+        if (!options.scene || options.scene == 3) playGatehouse(p);
+        if (!options.scene || options.scene == 4) playWellHouse(p);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");

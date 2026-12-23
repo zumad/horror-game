@@ -22,10 +22,11 @@ struct View {
     float torchWide = 1;  // 1: a flashlight. A desk lamp opens wider
     glm::vec3 torchTint{1.0f, 0.84f, 0.63f};
     glm::vec3 key{0.185f, 0.228f, 0.285f};  // color of the place's great light
+    glm::vec3 spill{0};                     // and of the one that shines out of the windows
     Hit torchHit{};
     glm::vec3 figure{0};  // x, z, yaw
     float figureY = 0;    // the ground under it
-    struct Prop { size_t which; glm::mat4 at; };
+    struct Prop { size_t which; glm::mat4 at; glm::vec4 jaw{0}; };  // jaw: its hinge, and how far it is open
     std::vector<Prop> props;  // a prop that is not listed is not there
     float water = -9;     // level, or far below when there is none
     float time = 0;
@@ -36,6 +37,8 @@ class Renderer {
 public:
     void init(int materialSize);
     void load(const Place& place, Ui& ui);  // once for each place, before it is drawn
+    void forget(const Place& place);
+    GLuint photograph(const View& v, int width, int height);  // one picture, to keep
     void resize(int width, int height, float renderScale);
     void draw(const View& v, GLuint output);
     void groundChanged(const Place& place, bool indoors, glm::ivec4 box);
@@ -43,7 +46,7 @@ public:
 
 private:
     struct Chunk { glm::vec3 lo, hi; GLuint first; GLsizei count; };
-    struct Model { GLuint vao = 0; std::vector<Chunk> chunks; };
+    struct Model { GLuint vao = 0, buffers[2] = {0, 0}; std::vector<Chunk> chunks; };
     struct DecalMesh { GLuint vao, tex; GLsizei count; glm::mat4 transform; glm::vec3 color; };
 
     struct Loaded {
@@ -52,13 +55,13 @@ private:
         std::vector<DecalMesh> decals;
         GLuint groundMap = 0, siltMap = 0;
         glm::vec4 groundRect{0}, siltRect{0};
-        Target keyShadow;
+        Target keyShadow, keyLive, spillShadow;
     };
 
     static Model upload(const Mesh& m, float cell);
     void drawModel(const Model& m, const glm::mat4& viewProj, bool cull);
     void makeMaterials(int size);
-    void shadeKey(const Place& place, Loaded& l);
+    void shadeKey(const Loaded& l, Target& shadow, const glm::mat4& view, int size);
     void frameUniforms(Shader& s, const View& v);
 
     Shader gbuffer_, depth_, decal_, ssao_, volumetric_, lighting_, blur_, water_, fogApply_, bloom_, composite_, fxaa_;
@@ -66,6 +69,6 @@ private:
     GLuint colors_ = 0, normals_ = 0, planeVao_ = 0;
     Target g_, ao_, aoBlur_, fog_, fogBlur_, scene_, fogged_, film_, shadow_, mips_[5];
     int outW_ = 0, outH_ = 0, triangles_ = 0;
-    float frame_ = 0;
+    float frame_ = 0, renderScale_ = 1;
     glm::mat4 viewProj_{1}, shadowMat_{1};
 };

@@ -32,6 +32,15 @@ vec3 brdf(vec3 albedo, float rough, float metal, vec3 n, vec3 v, vec3 l) {
     vec3 F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0);
     return (albedo * (1.0 - metal) / PI + min(D * G, 9.0) * F) * nl;
 }
+// Light goes a little way into skin and comes out redder, so shadows on a face are never quite hard.
+vec3 skinLit(vec3 albedo, float rough, vec3 n, vec3 v, vec3 l, float lit) {
+    const vec3 deep = vec3(0.34, 0.15, 0.09);
+    float nl = dot(n, l);
+    vec3 soft = clamp((vec3(nl) + deep) / ((1.0 + deep) * (1.0 + deep)), 0.0, 1.0);
+    vec3 shade = mix(vec3(lit), sqrt(vec3(lit)) * vec3(1.0, 0.72, 0.60), 0.5 * (1.0 - lit));
+    vec3 shine = brdf(vec3(0.0), rough, 0.0, n, v, l) * 0.75 + brdf(vec3(0.0), rough * 0.62, 0.0, n, v, l) * 0.18;
+    return albedo / PI * soft * shade + shine * lit;
+}
 void main() {
     float d = texture(uDepth, vUv).r;
     if (d >= 1.0) { oColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
@@ -45,12 +54,16 @@ void main() {
     vec3 p = worldAt(vUv, d), v = normalize(uEye - p);
     float ao = texture(uAo, vUv).r, house = inHouse(p);
     vec3 sum = vec3(0.0);
+    bool skin = g1.a < -0.1;
+    g1.a = max(g1.a, 0.0);
 
     // The flashlight.
     vec3 q = p - uTorchPos;
     float td = length(q), cone = torchCone(q);
-    if (cone > 0.001 && uTorchColor.r > 0.0)
-        sum += brdf(albedo, g0.a, g1.a, n, v, -q / td) * uTorchColor * cone * torchFalloff(td) * torchShadow(p, n) * PI * mix(1.0, ao, 0.35);
+    if (cone > 0.001 && uTorchColor.r > 0.0) {
+        float lit = torchShadow(p, n);
+        sum += (skin ? skinLit(albedo, g0.a, n, v, -q / td, lit) : brdf(albedo, g0.a, g1.a, n, v, -q / td) * lit) * uTorchColor * cone * torchFalloff(td) * PI * mix(1.0, ao, 0.35);
+    }
 
     // What the lit patch throws back into the room.
     vec3 b = uBouncePos - p;
@@ -72,11 +85,12 @@ void main() {
     for (int i = 0; i < 6; ++i) {
         vec3 to = uGlowAt[i] - p;
         float d2 = dot(to, to);
-        sum += albedo * uGlowColor[i] * max(dot(n, to / sqrt(d2 + 1e-4)) * 0.6 + 0.4, 0.0) / (d2 + 0.25) * ao;
+        float here = uGlowSide[i] > 0.5 ? smoothstep(0.45, 0.55, house) : uGlowSide[i] < -0.5 ? smoothstep(0.55, 0.45, house) : 1.0;
+        sum += here * albedo * uGlowColor[i] * max(dot(n, to / sqrt(d2 + 1e-4)) * 0.6 + 0.4, 0.0) / (d2 + 0.25) * ao;
     }
     if (open > 0.0) {
         vec3 l = toKey(p);
-        float soft = uKeyAt.w > 0.5 ? 0.009 : 0.10;
+        float soft = uKeyAt.w > 0.5 ? uKeySoft : 0.10;
         float a = ign(gl_FragCoord.xy, uFrame) * 2.0 * PI, lit = 0.0;
         mat2 rot = mat2(cos(a), sin(a), -sin(a), cos(a));
         vec3 side = normalize(cross(l, vec3(0.0, 1.0, 0.0))), high = cross(side, l);
@@ -84,7 +98,8 @@ void main() {
             vec2 o = rot * DISK[i * 2] * soft;
             lit += keyTap(p + n * soft * 0.5 + side * o.x + high * o.y);
         }
-        sum += open * brdf(albedo, max(g0.a, 0.2), g1.a, n, v, l) * uKey * keyFalloff(p) * PI * (lit / 8.0) * mix(1.0, ao, 0.5);
+        lit /= 8.0;
+        sum += open * (skin ? skinLit(albedo, max(g0.a, 0.2), n, v, l, lit) : brdf(albedo, max(g0.a, 0.2), g1.a, n, v, l) * lit) * keyLight(p) * PI * mix(1.0, ao, 0.5);
     }
     vec3 toLamp = uLamp - p;
     float ld2 = dot(toLamp, toLamp);

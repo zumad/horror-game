@@ -27,7 +27,7 @@ SceneScript build() {
         {"drawer", "Open the second drawer", {{WALT, "Maps."}}, "", ""},
         {"money", "Look in the envelope", {{WALT, "Two hundred dollars. Well, she's honest."}}, "$200, second drawer, under the maps. Like she said.", ""},
         {"list", "Read the exercise book",
-         {{VO, "Either Pask was cracked or everybody else was."}, {VO, "I put the list in my pocket."}}, "His list. Eleven people nobody misses.", "list"},
+         {{VO, "Either Pask was cracked or everybody else was."}, {VO, "I put the list in my pocket."}, {VO, "I thought about that second cup of coffee.", 0.8f}}, "His list. Eleven people nobody misses.", "list"},
         {"wallphone", "Look at the telephone", {{WALT, "Cable's torn out of the wall. So he didn't call home on that."}}, "House phone: cable torn out.", ""},
         {"phone", "Look at the green telephone", {{WALT, "Survey line. It wouldn't reach anywhere but the town."}}, "Field phone: wire goes down to the old town, nowhere else.", ""},
         {"map", "Look at the map", {{WALT, "Looks like something. I couldn't think what."}}, "", "map"},

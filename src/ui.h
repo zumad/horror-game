@@ -21,6 +21,7 @@ public:
     float scale() const { return scale_; }
 
     void panel(Panel kind, float x, float y, float w, float h, glm::vec4 color);
+    void print(GLuint picture, float x, float y, float w, float h, glm::vec4 color);  // black and white, on paper
     // y is the baseline. Returns the width drawn.
     float text(Face f, float size, float x, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen, float faded = 0);
     void centered(Face f, float size, float cx, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen);

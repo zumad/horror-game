@@ -15,3 +15,6 @@ void telephone(Mesh& set, Mesh& receiver);
 void fieldTelephone(Mesh& set, Mesh& receiver);
 Mesh coat();  // on a hook at the origin, 1.12 long
 Mesh conifer(float tall, float wide, Rng& rng);
+// A black Ford of 1949, nose at +z, wheels on y = 0. The lenses are only drawn when it is awake.
+struct Sedan { Mesh body, lenses; };
+Sedan sedan();

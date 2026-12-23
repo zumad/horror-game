@@ -9,6 +9,7 @@
 
 #include "audio.h"
 #include "chapter.h"
+#include "diner.h"
 #include "gatehouse.h"
 #include "office.h"
 #include "wellhouse.h"
@@ -35,6 +36,7 @@ struct Input {
 
 struct Scenes {  // in the order they are played
     Office& office;
+    Diner& diner;
     Gatehouse& gatehouse;
     WellHouse& wellhouse;
 };
@@ -56,6 +58,7 @@ public:
     void end();  // the last scene there is, so far
     Chapter& chapter() const { return *chapter_; }
     Office& office() const { return scenes_.office; }
+    Diner& diner() const { return scenes_.diner; }
     Gatehouse& gatehouse() const { return scenes_.gatehouse; }
     WellHouse& wellhouse() const { return scenes_.wellhouse; }
     Screen screen() const { return screen_; }
@@ -77,6 +80,8 @@ public:
     bool speaking() const { return !lines_.empty(); }
     bool looking() const { return leaning_ != nullptr; }
     const std::string& subtitle() const;
+    const Line* line() const { return lines_.empty() || lineAge_ < 0 ? nullptr : &lines_.front(); }  // being said now
+    float lineAge() const { return lineAge_; }
     const std::string& card() const { return card_; }
     void caption(const std::string& text, float seconds);  // a sound, for those who can't hear it
     void ask(std::vector<Choice> choices) { choices_ = std::move(choices), choice_ = 0, hot_.clear(); }

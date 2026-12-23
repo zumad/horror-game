@@ -1,7 +1,9 @@
 // Tests for the rules of the story. No test library: each CHECK reports its own line.
 #include "story.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <vector>
 
 static int failures = 0;
 #define CHECK(x) \
@@ -50,6 +52,44 @@ static void theOfficeIsWellFormed() {
     CHECK(!s.script().call.closing.empty() && !s.script().leaving.empty());
     s.note(s.script().call.note);
     CHECK(s.notes().size() == 1 && !s.notes()[0].empty());
+}
+
+static void theDinerIsWellFormed() {
+    Story s(dinerScript());
+    std::set<std::string> ids;
+    for (const auto& e : s.script().examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.lines.empty() && !e.prompt.empty());
+    }
+    CHECK(!s.script().talk.empty() && !s.script().arrival.empty() && !s.script().notYet.empty());
+    std::vector<std::string> cues;
+    for (const auto& l : s.script().talk)
+        if (!l.cue.empty()) cues.push_back(l.cue);
+    CHECK((cues == std::vector<std::string>{"pour", "laugh", "quiet"}));  // what the room does, and in which order
+}
+
+static void theDinerIsMissingFour() {
+    Story s(dinerScript());
+    const FindingDef& f = s.script().finding;
+    CHECK(f.gaps.size() == 2 && f.text.size() == 3);
+    for (const auto& id : f.needs) CHECK(s.find(id) && !s.find(id)->fact.empty());
+    CHECK(f.gaps[0].options[static_cast<size_t>(f.gaps[0].correct)] == "four");
+    CHECK(f.gaps[1].options[static_cast<size_t>(f.gaps[1].correct)] == "don't know it");
+    gather(s);
+    CHECK(s.stage() == Stage::Reasoning);
+    int right = 0;
+    for (int a = 0; a < 3; ++a)
+        for (int b = 0; b < 3; ++b) {
+            Story t(dinerScript());
+            gather(t);
+            while (t.selected(0) != a) t.cycle(0, 1);
+            while (t.selected(1) != b) t.cycle(1, 1);
+            const Attempt tried = t.attempt();
+            right += tried.solved;
+            CHECK(!tried.lines.empty());
+            CHECK(t.stage() == (tried.solved ? Stage::Solved : Stage::Reasoning));
+        }
+    CHECK(right == 1);
 }
 
 static void theGatehouseIsWellFormed() {
@@ -150,6 +190,8 @@ static void whatIsToldIsLost() {
 int main() {
     theScriptIsWellFormed();
     theOfficeIsWellFormed();
+    theDinerIsWellFormed();
+    theDinerIsMissingFour();
     theGatehouseIsWellFormed();
     theStairKeyMovedUpOne();
     theSentenceOpensOnlyWithEveryFact();

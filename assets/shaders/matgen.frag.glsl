@@ -179,7 +179,41 @@ void main() {
         float wipe = tfbm(uv, 5.0, 5, 191.0);
         h = 0.5;
         c = vec3(0.90 + 0.10 * wipe);
-        r = 0.16 + 0.22 * smoothstep(0.45, 0.75, wipe);
+        r = 0.17 + 0.05 * smoothstep(0.40, 0.80, wipe);
+    } else if (uLayer == 20) {  // skin: pores, and blood that is never the same everywhere. Tinted by the mesh.
+        vec2 pore = cells(uv, 64.0, 201.0), wide = cells(uv + 0.01 * tfbm(uv, 16.0, 3, 202.0), 40.0, 203.0);
+        float blood = tfbm(uv, 5.0, 5, 204.0), fine = tfbm(uv, 48.0, 3, 205.0);
+        float line = smoothstep(0.10, 0.0, wide.y - wide.x);
+        h = 0.6 - 0.35 * smoothstep(0.26, 0.06, pore.x) - 0.22 * line + 0.15 * fine;
+        c = mix(vec3(0.98, 0.93, 0.90), vec3(0.98, 0.80, 0.74), smoothstep(0.35, 0.7, blood)) * (0.90 + 0.14 * fine);
+        c *= 1.0 - 0.10 * smoothstep(0.26, 0.06, pore.x);
+        r = 0.46 + 0.16 * fine + 0.10 * tfbm(uv, 7.0, 3, 206.0);
+    } else if (uLayer == 21) {  // hair, running along y
+        float strand = 0.5 * tnoise(vec2(uv.x, uv.y * 0.03125), 128.0, 211.0) + 0.35 * tnoise(vec2(uv.x, uv.y * 0.015625), 256.0, 212.0) + 0.15 * tnoise(vec2(uv.x, uv.y * 0.125), 64.0, 213.0);
+        h = strand;
+        c = vec3(1.0) * mix(0.35, 1.0, smoothstep(0.25, 0.75, strand));
+        r = 0.42 + 0.2 * strand;
+    } else if (uLayer == 22) {  // cotton twill
+        vec2 w = uv * 96.0;
+        float twill = 0.5 + 0.5 * sin((w.x + w.y) * 2.0 * PI), thread = 0.5 + 0.5 * sin((w.x - w.y) * 2.0 * PI);
+        float fuzz = tfbm(uv, 64.0, 3, 221.0), worn = tfbm(uv, 4.0, 5, 222.0);
+        h = 0.45 * twill + 0.2 * thread + 0.35 * fuzz;
+        c = vec3(0.86 + 0.12 * worn) * (0.80 + 0.14 * twill + 0.12 * fuzz);
+        r = 0.94;
+    } else if (uLayer == 23) {  // chrome, wiped every night for years
+        float wipe = tfbm(uv, 4.0, 5, 231.0), scratch = smoothstep(0.80, 0.97, tnoise(vec2(uv.x * 0.0625 + uv.y * 2.0, uv.y), 128.0, 232.0));
+        h = 0.5 + 0.04 * tfbm(uv, 5.0, 3, 233.0);
+        c = vec3(0.66, 0.67, 0.69) * (0.92 + 0.08 * wipe);
+        r = 0.09 + 0.12 * smoothstep(0.45, 0.8, wipe) + 0.18 * scratch;
+    } else if (uLayer == 24) {  // checked linoleum, four squares to a repeat
+        vec2 g = uv * 2.0, edge = min(fract(g), 1.0 - fract(g));
+        float dark = mod(floor(g.x) + floor(g.y), 2.0), gap = smoothstep(0.006, 0.001, min(edge.x, edge.y));
+        float marble = tfbm(uv + 0.05 * tfbm(uv, 8.0, 3, 241.0), 12.0, 5, 242.0), dirt = tfbm(uv, 5.0, 5, 243.0);
+        float scuff = smoothstep(0.80, 0.97, tnoise(vec2(uv.x * 0.25 + uv.y, uv.y * 0.5), 64.0, 244.0));
+        h = 0.6 - 0.4 * gap;
+        c = mix(mix(vec3(0.44, 0.42, 0.35), vec3(0.58, 0.56, 0.48), marble), mix(vec3(0.018, 0.022, 0.020), vec3(0.055, 0.062, 0.058), marble), dark);
+        c = mix(c, vec3(0.20, 0.17, 0.13), 0.30 * smoothstep(0.45, 0.75, dirt) + 0.15 * scuff) * (1.0 - 0.6 * gap);
+        r = 0.20 + 0.25 * smoothstep(0.4, 0.75, dirt) + 0.25 * scuff;
     } else {
         c = vec3(0.0);
         r = 1.0;

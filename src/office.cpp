@@ -133,7 +133,7 @@ void Office::update(Game& g, float dt) {
             if (before < 4.4f && since_ >= 4.4f) g.audio().playAt(Sound::HangUp, {0, 1, 3}, 1.1f, 0.55f);
             g.fade(ss(4.6f, 3.3f, since_));
             if (since_ > 7.0f && !g.speaking()) {
-                g.begin(g.gatehouse());
+                g.begin(g.diner());
                 return;
             }
             break;

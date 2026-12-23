@@ -251,8 +251,9 @@ void Game::dread(float to, float dt) { dread_ = ease(dread_, to, 0.7f, dt); }
 
 void Game::say(const std::vector<Line>& lines, bool replace) {
     if (replace) lines_.clear();
-    if (lines_.empty()) lineAge_ = 0;
+    const bool first = lines_.empty();
     lines_.insert(lines_.end(), lines.begin(), lines.end());
+    if (first && !lines_.empty()) lineAge_ = -lines_.front().pause;
 }
 void Game::caption(const std::string& text, float seconds) {
     caption_ = text;
@@ -260,7 +261,7 @@ void Game::caption(const std::string& text, float seconds) {
 }
 void Game::nextLine() {
     lines_.pop_front();
-    lineAge_ = 0;
+    lineAge_ = lines_.empty() ? 0.0f : -lines_.front().pause;
 }
 
 // Somebody is waiting for an answer.
@@ -357,7 +358,7 @@ std::vector<Game::Item> Game::menuItems() const {
     const char* detail[] = {"Low", "Medium", "High"};
     switch (screen_) {
         case Screen::Title: return {{"Begin", ""}, {"Choose a scene", ""}, {"Options", ""}, {"Quit", ""}};
-        case Screen::Scenes: return {{officeScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {"Back", ""}};
+        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
             return {{"Look speed", look}, {"Volume", volume}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
@@ -397,9 +398,10 @@ void Game::choose(int item, int direction) {
         if (item == 3) quit_ = true;
     } else if (screen_ == Screen::Scenes) {
         if (item == 0) begin(scenes_.office);
-        if (item == 1) begin(scenes_.gatehouse);
-        if (item == 2) begin(scenes_.wellhouse);
-        if (item == 3) screen_ = Screen::Title, menuItem_ = 1;
+        if (item == 1) begin(scenes_.diner);
+        if (item == 2) begin(scenes_.gatehouse);
+        if (item == 3) begin(scenes_.wellhouse);
+        if (item == 4) screen_ = Screen::Title, menuItem_ = 1;
     } else if (screen_ == Screen::Paused) {
         if (item == 0) screen_ = Screen::Playing;
         if (item == 1) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
@@ -465,9 +467,12 @@ void Game::drawSubtitle(Ui& ui) {
     const Line& l = lines_.front();
     const float total = reading(l.text), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_);
     const Face face = l.who == Voice::Narration ? Face::Italic : Face::Serif;
-    const vec4 color = l.who == Voice::Helen ? vec4(0.70f, 0.78f, 0.80f, 1) : l.who == Voice::Narration ? vec4(0.80f, 0.78f, 0.72f, 1) : vec4(0.93f, 0.90f, 0.82f, 1);
+    struct Speaker { const char* name; vec4 color; };
+    const Speaker speakers[] = {{"", {0.80f, 0.78f, 0.72f, 1}}, {"", {0.93f, 0.90f, 0.82f, 1}}, {"Helen: ", {0.70f, 0.78f, 0.80f, 1}}, {"Dot: ", {0.90f, 0.79f, 0.68f, 1}}, {"Earl: ", {0.74f, 0.80f, 0.70f, 1}}, {"Harry: ", {0.80f, 0.76f, 0.86f, 1}}};
+    const Speaker& speaker = speakers[static_cast<size_t>(l.who)];
+    const vec4 color = speaker.color;
     const float size = 36, step = 46;
-    const auto rows = ui.wrap(face, size, l.who == Voice::Helen ? "Helen: " + l.text : l.text, std::min(1150.0f, ui.width() - 120));
+    const auto rows = ui.wrap(face, size, speaker.name + l.text, std::min(1150.0f, ui.width() - 120));
     float y = 968 - step * static_cast<float>(rows.size() - 1);
     float widest = 0;
     for (const auto& row : rows) widest = std::max(widest, ui.measure(face, size, row));
@@ -641,7 +646,7 @@ void Game::drawMenu(Ui& ui) {
     if (screen_ == Screen::Title) {
         ui.text(Face::Type, 82, left, 330, "What the Water", alpha(kPale, a));
         ui.text(Face::Type, 82, left, 420, "Was Told", alpha(kPale, a));
-        ui.text(Face::Type, 24, left + 4, 476, "The first three scenes", alpha(kDim, a));
+        ui.text(Face::Type, 24, left + 4, 476, "The first four scenes", alpha(kDim, a));
     } else if (screen_ == Screen::Ended) {
         const float cx = ui.width() / 2;
         chapter_->ending(ui, titleAge_);

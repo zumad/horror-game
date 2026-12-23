@@ -15,7 +15,14 @@ uniform vec4 uKeyAt;                              // the moon (w 0: toward it), 
 uniform vec3 uKey;
 uniform mat4 uKeyMat;
 uniform sampler2DShadow uKeyShadow;
+uniform float uKeySoft;                           // how wide the lamp is, meters
+uniform int uSpill;                               // 1: outside the house another lamp rules, the one that shines out of its windows
+uniform vec4 uSpillAt;
+uniform vec3 uSpillKey;
+uniform mat4 uSpillMat;
+uniform sampler2DShadow uSpillShadow;
 uniform vec3 uGlowAt[6], uGlowColor[6];           // soft light that throws no shadow
+uniform float uGlowSide[6];                       // 1: only in the house, -1: only outside it
 uniform vec4 uWindow;                             // x0, y0, x1, y1 of the pane at z = uWindowZ
 uniform float uWindowZ;
 
@@ -29,10 +36,13 @@ float inHouse(vec3 p) {
     vec3 d = abs(p - uHouseAt) - uHouseHalf;
     return 1.0 - smoothstep(-0.25, 0.35, max(d.x, max(d.y, d.z)));
 }
-vec3 toKey(vec3 p) { return uKeyAt.w > 0.5 ? normalize(uKeyAt.xyz - p) : uKeyAt.xyz; }
-float keyFalloff(vec3 p) {
-    vec3 d = uKeyAt.xyz - p;
-    return uKeyAt.w > 1.5 ? 1.0 / (dot(d, d) + 0.15) : 1.0;
+bool spilled(vec3 p) { return uSpill == 1 && inHouse(p) < 0.5; }
+vec3 toKey(vec3 p) { return spilled(p) ? normalize(uSpillAt.xyz - p) : uKeyAt.w > 0.5 ? normalize(uKeyAt.xyz - p) : uKeyAt.xyz; }
+// The great light where it falls, before anything stands in its way.
+vec3 keyLight(vec3 p) {
+    bool out_ = spilled(p);
+    vec3 d = (out_ ? uSpillAt.xyz : uKeyAt.xyz) - p;
+    return (out_ ? uSpillKey : uKey) * (uKeyAt.w > 1.5 ? 1.0 / (dot(d, d) + 0.15) : 1.0);
 }
 float fogDensity(vec3 p) {
     if (uRoom == 1) {  // cigarettes inside, rain outside
@@ -98,9 +108,10 @@ vec3 nightSky(vec3 ray) {
     return c;
 }
 float keyTap(vec3 p) {
-    vec4 s = uKeyMat * vec4(p, 1.0);
+    bool out_ = spilled(p);
+    vec4 s = (out_ ? uSpillMat : uKeyMat) * vec4(p, 1.0);
     if (s.w <= 0.0) return 0.0;
     vec3 c = s.xyz / s.w * 0.5 + 0.5;
     if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) return uKeyAt.w > 0.5 ? 0.0 : 1.0;
-    return texture(uKeyShadow, c);
+    return out_ ? texture(uSpillShadow, c) : texture(uKeyShadow, c);
 }

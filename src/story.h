@@ -5,11 +5,13 @@
 #include <string>
 #include <vector>
 
-enum class Voice { Narration, Walt, Helen };
+enum class Voice { Narration, Walt, Helen, Dot, Earl, Harry };
 
 struct Line {
     Voice who;
     std::string text;
+    float pause = 0;       // seconds of nothing before it
+    std::string cue = {};  // something that happens in the room as it is said
 };
 
 // Something Walt can look at. The first look records its fact in the notebook.
@@ -53,6 +55,7 @@ struct SceneScript {
     std::string place, time;
     std::string book;  // what is written at the top of the notebook page
     std::vector<Line> arrival;
+    std::vector<Line> talk;  // a conversation he sits down to
     std::vector<ExamineDef> examines;
     FindingDef finding;
     CallDef call;
@@ -62,6 +65,7 @@ struct SceneScript {
 };
 
 const SceneScript& officeScript();
+const SceneScript& dinerScript();
 const SceneScript& gatehouseScript();
 const SceneScript& wellhouseScript();
 

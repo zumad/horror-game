@@ -17,6 +17,15 @@ using glm::vec4;
 static constexpr float kNear = 0.04f;
 static constexpr int kShadowSize = 2048;
 
+static void shadowTarget(Target& t, int size) {
+    t.make(size, size, {}, true);
+    glBindTexture(GL_TEXTURE_2D, t.depth);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+}
+
 Renderer::Model Renderer::upload(const Mesh& m, float cell) {
     // Sort triangles into squares of ground, so what is out of sight can be skipped.
     std::map<std::pair<int, int>, std::vector<uint32_t>> cells;
@@ -36,18 +45,16 @@ Renderer::Model Renderer::upload(const Mesh& m, float cell) {
         index.insert(index.end(), list.begin(), list.end());
         out.chunks.push_back(c);
     }
-    GLuint vbo, ebo;
     glGenVertexArrays(1, &out.vao);
-    glGenBuffers(1, &vbo);
-    glGenBuffers(1, &ebo);
+    glGenBuffers(2, out.buffers);
     glBindVertexArray(out.vao);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, out.buffers[0]);
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(m.v.size() * sizeof(Vertex)), m.v.data(), GL_STATIC_DRAW);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, out.buffers[1]);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(index.size() * 4), index.data(), GL_STATIC_DRAW);
-    const int sizes[4] = {3, 3, 4, 1};
-    const size_t at[4] = {offsetof(Vertex, p), offsetof(Vertex, n), offsetof(Vertex, tint), offsetof(Vertex, material)};
-    for (GLuint a = 0; a < 4; ++a) {
+    const int sizes[5] = {3, 3, 4, 1, 1};
+    const size_t at[5] = {offsetof(Vertex, p), offsetof(Vertex, n), offsetof(Vertex, tint), offsetof(Vertex, material), offsetof(Vertex, bend)};
+    for (GLuint a = 0; a < 5; ++a) {
         glEnableVertexAttribArray(a);
         glVertexAttribPointer(a, sizes[a], GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(at[a]));
     }
@@ -88,7 +95,7 @@ void Renderer::drawModel(const Model& m, const mat4& viewProj, bool cull) {
 
 void Renderer::makeMaterials(int size) {
     Shader paint("fullscreen.vert", "matgen.frag"), bend("fullscreen.vert", "matnormal.frag");
-    const float strength[M_COUNT] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f, 2, 2, 1, 0.3f};
+    const float strength[M_COUNT] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f, 2, 2, 1, 0.3f, 1.6f, 2.5f, 2, 0.4f, 1.5f};
     const int levels = static_cast<int>(std::log2(size)) + 1;
     for (GLuint* tex : {&colors_, &normals_}) {
         glGenTextures(1, tex);
@@ -164,12 +171,7 @@ void Renderer::init(int materialSize) {
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
 
-    shadow_.make(kShadowSize, kShadowSize, {}, true);
-    glBindTexture(GL_TEXTURE_2D, shadow_.depth);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    shadowTarget(shadow_, kShadowSize);
 }
 
 void Renderer::load(const Place& w, Ui& ui) {
@@ -202,32 +204,58 @@ void Renderer::load(const Place& w, Ui& ui) {
         l.decals.push_back(m);
     }
 
-    shadeKey(w, l);
+    shadeKey(l, l.keyShadow, w.keyView, w.keySize);
+    if (w.movers) shadowTarget(l.keyLive, w.keySize);
+    if (w.spill.w > 0) shadeKey(l, l.spillShadow, w.spillView, w.keySize);
 }
 
-// Nothing that the great light throws a shadow of ever moves, so this is drawn once.
-void Renderer::shadeKey(const Place& w, Loaded& l) {
-    l.keyShadow.make(w.keySize, w.keySize, {}, true);
-    glBindTexture(GL_TEXTURE_2D, l.keyShadow.depth);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    l.keyShadow.use();
+void Renderer::forget(const Place& w) {
+    const auto it = places_.find(&w);
+    if (it == places_.end()) return;
+    Loaded& l = it->second;
+    std::vector<Model> all = l.props;
+    for (const Model& m : {l.solid, l.terrain, l.horizon, l.floor, l.figure}) all.push_back(m);
+    for (const Model& m : all) {
+        if (!m.vao) continue;
+        glDeleteBuffers(2, m.buffers);
+        glDeleteVertexArrays(1, &m.vao);
+    }
+    for (Target* t : {&l.keyShadow, &l.keyLive, &l.spillShadow}) t->free();
+    places_.erase(it);
+}
+
+GLuint Renderer::photograph(const View& v, int width, int height) {
+    const int w = outW_, h = outH_;
+    const float scale = renderScale_;
+    resize(width, height, 1);
+    Target print;
+    print.make(width, height, {GL_RGBA8}, false);
+    draw(v, print.fbo);
+    if (w) resize(w, h, scale);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &print.fbo);
+    return print.color[0];
+}
+
+// Little that the great light throws a shadow of ever moves, so this is drawn once.
+void Renderer::shadeKey(const Loaded& l, Target& shadow, const mat4& view, int size) {
+    shadowTarget(shadow, size);
+    shadow.use();
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_TRUE);
     glClear(GL_DEPTH_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(2.0f, 3.0f);
     depth_.use();
-    depth_.set("uViewProj", w.keyView);
+    depth_.set("uViewProj", view);
     depth_.set("uModel", mat4(1));
-    drawModel(l.solid, w.keyView, true);
-    drawModel(l.terrain, w.keyView, true);
+    drawModel(l.solid, view, true);
+    drawModel(l.terrain, view, true);
     glDisable(GL_POLYGON_OFFSET_FILL);
 }
 
 void Renderer::resize(int width, int height, float renderScale) {
+    renderScale_ = renderScale;
     outW_ = std::max(width, 16);
     outH_ = std::max(height, 16);
     const int w = std::max(16, static_cast<int>(outW_ * renderScale)), h = std::max(16, static_cast<int>(outH_ * renderScale));
@@ -282,12 +310,20 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
         const Glow g = k < w.glows.size() ? w.glows[k] : Glow{vec3(0), vec3(0)};
         s.set(("uGlowAt[" + std::to_string(k) + "]").c_str(), g.at);
         s.set(("uGlowColor[" + std::to_string(k) + "]").c_str(), g.keyed ? g.color * v.key : g.color);
+        s.set(("uGlowSide[" + std::to_string(k) + "]").c_str(), static_cast<float>(g.side));
     }
     s.set("uTime", v.time);
     s.set("uFrame", frame_);
     s.bind("uShadow", 7, shadow_.depth);
     s.set("uKeyMat", w.keyView);
-    s.bind("uKeyShadow", 6, places_.at(&w).keyShadow.depth);
+    const Loaded& l = places_.at(&w);
+    s.bind("uKeyShadow", 6, w.movers ? l.keyLive.depth : l.keyShadow.depth);
+    s.set("uKeySoft", w.keySoft);
+    s.set("uSpill", w.spill.w > 0 ? 1 : 0);
+    s.set("uSpillAt", w.spill);
+    s.set("uSpillKey", v.spill);
+    s.set("uSpillMat", w.spillView);
+    s.bind("uSpillShadow", 8, w.spill.w > 0 ? l.spillShadow.depth : l.keyShadow.depth);
 }
 
 void Renderer::draw(const View& v, GLuint output) {
@@ -323,7 +359,23 @@ void Renderer::draw(const View& v, GLuint output) {
         drawModel(l.figure, shadowMat_, false);
         for (const View::Prop& p : v.props) {
             depth_.set("uModel", p.at);
-            drawModel(l.props[p.which], shadowMat_, false);
+            drawModel(l.props[p.which], shadowMat_ * p.at, true);
+        }
+        glDisable(GL_POLYGON_OFFSET_FILL);
+    }
+
+    if (v.place->movers) {  // the great light's own picture, with everyone where they are now
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, l.keyShadow.fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, l.keyLive.fbo);
+        glBlitFramebuffer(0, 0, l.keyShadow.w, l.keyShadow.h, 0, 0, l.keyLive.w, l.keyLive.h, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        l.keyLive.use();
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(2.0f, 3.0f);
+        depth_.use();
+        depth_.set("uViewProj", v.place->keyView);
+        for (const View::Prop& p : v.props) {
+            depth_.set("uModel", p.at);
+            drawModel(l.props[p.which], v.place->keyView * p.at, true);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);
     }
@@ -336,6 +388,7 @@ void Renderer::draw(const View& v, GLuint output) {
     gbuffer_.set("uViewProj", viewProj_);
     gbuffer_.set("uModel", mat4(1));
     gbuffer_.set("uEye", v.eye);
+    gbuffer_.set("uJaw", vec4(0));
     gbuffer_.set("uGround", 0);
     gbuffer_.bind("uColors", 0, colors_, GL_TEXTURE_2D_ARRAY);
     gbuffer_.bind("uNormals", 1, normals_, GL_TEXTURE_2D_ARRAY);
@@ -345,8 +398,10 @@ void Renderer::draw(const View& v, GLuint output) {
     drawModel(l.figure, viewProj_, false);
     for (const View::Prop& p : v.props) {
         gbuffer_.set("uModel", p.at);
-        drawModel(l.props[p.which], viewProj_, false);
+        gbuffer_.set("uJaw", p.jaw);
+        drawModel(l.props[p.which], viewProj_ * p.at, true);
     }
+    gbuffer_.set("uJaw", vec4(0));
     gbuffer_.set("uModel", mat4(1));
     gbuffer_.set("uGround", 1);
     gbuffer_.set("uHeightmapRect", l.groundRect);
@@ -427,7 +482,10 @@ void Renderer::draw(const View& v, GLuint output) {
     for (size_t k = 0; k < v.place->lights.size() && k < 16; ++k) fogApply_.set(("uLights[" + std::to_string(k) + "]").c_str(), v.place->lights[k]);
     fogApply_.set("uLightCount", static_cast<int>(std::min<size_t>(v.place->lights.size(), 16)));
     fogApply_.set("uSize", vec2(scene_.w, scene_.h));
-
+    fogApply_.set("uRoomTop", v.place->shine.top);
+    fogApply_.set("uRoomSide", v.place->shine.side);
+    fogApply_.set("uRoomFloor", v.place->shine.floor);
+    fogApply_.set("uRoomLamps", v.place->shine.lamps);
     drawFullscreen();
 
     bloom_.use();

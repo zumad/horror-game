@@ -2,7 +2,7 @@
 in vec2 vUv, vPx;
 in vec4 vColor;
 uniform sampler2D uAtlas;
-uniform int uMode;      // 0 flat, 1 text, 2 ink on paper, 3 smeared text, 4 paper, 5 cloth, 6 lead, 7 school photograph, 8 crayon drawing, 9 pencil, 10 map, 11 the last day
+uniform int uMode;      // 0 flat, 1 text, 2 ink on paper, 3 smeared text, 4 paper, 5 cloth, 6 lead, 7 school photograph, 8 crayon drawing, 9 pencil, 10 map, 11 the last day, 12 a photograph, from uAtlas
 uniform float uFadeInk; // 0 whole, 1 gone
 uniform float uTime;
 uniform float uScale;    // real pixels per layout pixel
@@ -263,6 +263,21 @@ vec3 lastDay(vec2 p) {  // 980 by 600
     return c * 0.80;
 }
 
+// A flashbulb, a cheap lens and two years on a wall over a grill. The picture itself is in uAtlas, upside up.
+vec3 printed(vec2 p) {
+    vec2 uv = vec2(p.x, 1.0 - p.y), px = 1.0 / vec2(textureSize(uAtlas, 0));
+    vec3 sum = texture(uAtlas, uv).rgb * 2.0;
+    for (int i = 0; i < 4; ++i) sum += texture(uAtlas, uv + px * 0.9 * vec2(i < 2 ? 1.0 : -1.0, (i & 1) == 0 ? 1.0 : -1.0)).rgb;
+    float grey = dot(sum / 6.0, vec3(0.24, 0.55, 0.21));
+    grey = pow(grey, 1.40) * 1.60;
+    grey = grey / (1.0 + 0.28 * grey);
+    vec2 q = p * vec2(980.0, 600.0);
+    grey *= 1.0 - 0.42 * smoothstep(0.32, 0.85, length((p - vec2(0.48, 0.42)) * vec2(1.0, 0.8)));
+    grey += 0.045 * (hash12(floor(q * 1.3)) - 0.5) + 0.05 * (noise(q * 0.55) - 0.5);
+    grey = mix(grey, 0.80, 0.8 * smoothstep(0.0016, 0.0, abs(q.x - 806.0 - 0.06 * q.y - 3.0 * noise(vec2(q.y * 0.02, 1.0))) / 980.0) * smoothstep(470.0, 520.0, q.y));  // a crease
+    return mix(vec3(0.055, 0.045, 0.038), vec3(0.93, 0.89, 0.79), clamp(grey, 0.0, 1.0));
+}
+
 void main() {
     if (uMode == 0) { oColor = vColor; return; }
     if (uMode == 1) { oColor = vec4(vColor.rgb, vColor.a * texture(uAtlas, vUv).r); return; }
@@ -322,6 +337,9 @@ void main() {
         a *= smoothstep(0.0, 1.5, edge + 1.5 * (noise(q * 0.2) - 0.4));
     } else if (uMode == 11) {
         c *= lastDay(p * vec2(980.0, 600.0));
+    } else if (uMode == 12) {
+        c *= printed(p);
+        a *= smoothstep(0.0, 1.5, edge);
     } else {
         float dent = noise(q * 0.02) * 0.6 + noise(q * 0.09) * 0.4, scratch = smoothstep(0.80, 0.98, noise(vec2(q.x * 0.02 + q.y * 0.03, q.y * 0.9)));
         c *= 0.62 + 0.55 * dent + 0.25 * scratch;

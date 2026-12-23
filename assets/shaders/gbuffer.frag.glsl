@@ -9,10 +9,10 @@ uniform int uGround;               // 1: the lake bed or the room's floor, with 
 uniform sampler2D uHeightmap;      // r: height, g: wet
 uniform vec4 uHeightmapRect;       // x0, z0, 1 / width, 1 / depth
 layout(location = 0) out vec4 oAlbedo;  // sqrt albedo, roughness
-layout(location = 1) out vec4 oNormal;  // world normal, metal (-1: gives no light back at all)
+layout(location = 1) out vec4 oNormal;  // world normal, metal (-0.25: skin, -1: gives no light back at all, -2: gives light)
 
 // Repeats per meter, one for each layer of the material array.
-const float SCALE[20] = float[20](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0, 0.5, 0.8, 3.0, 4.0);
+const float SCALE[25] = float[25](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0, 0.5, 0.8, 3.0, 4.0, 11.0, 9.0, 5.0, 2.0, 1.6667);
 
 void main() {
     if (vMaterial == 15) {
@@ -20,7 +20,7 @@ void main() {
         oNormal = vec4(0.0, 1.0, 0.0, -1.0);
         return;
     }
-    if (vMaterial == 20) {  // a tube of neon, a pane with a lamp behind it
+    if (vMaterial == 25) {  // a tube of neon, a pane with a lamp behind it
         oAlbedo = vec4(sqrt(vTint.rgb), vTint.a);
         oNormal = vec4(0.0, 1.0, 0.0, -2.0);
         return;
@@ -28,7 +28,7 @@ void main() {
     vec3 n = dot(vNormal, vNormal) > 1e-8 ? normalize(vNormal) : vec3(0.0, 1.0, 0.0);
     vec3 view = normalize(uEye - vWorld);
     if (dot(mat3(uModel) * n, view) < 0.0) n = -n;  // thin things are seen from both sides
-    float wet = vTint.a;
+    float wet = max(vTint.a, 0.0), chalk = max(-vTint.a, 0.0);  // below nothing: flat paint
     vec4 color;
     vec3 bent;
     float layer = float(vMaterial);
@@ -100,6 +100,7 @@ void main() {
     // Wet things are darker and shinier.
     color.rgb *= mix(1.0, 0.80, wet);
     color.a = mix(color.a, max(color.a * 0.45, 0.16), wet * 0.8);
+    color.a = mix(color.a, 0.72, chalk);
 
     // Detail too fine for the pixel turns into roughness instead of sparkle.
     if (!(dot(bent, bent) > 0.01)) bent = n;
@@ -109,5 +110,5 @@ void main() {
     color.a = sqrt(clamp(color.a * color.a + 0.45 * spread, 0.0, 1.0));
 
     oAlbedo = vec4(min(color.rgb, 1.0), color.a);
-    oNormal = vec4(world, vMaterial == 12 ? 0.9 : 0.0);
+    oNormal = vec4(world, vMaterial == 12 ? 0.9 : vMaterial == 23 ? 1.0 : vMaterial == 20 ? -0.25 : 0.0);
 }

@@ -11,6 +11,7 @@ enum Material : int {
     M_STONE, M_MUD, M_IRON, M_WOOD, M_CANVAS, M_WOOL, M_KNIT, M_CONCRETE,
     M_SILT, M_WEED, M_SHELL, M_LEATHER, M_LEAD, M_PAINT, M_GLASS, M_VOID,
     M_PLASTER, M_VARNISH, M_PAPER, M_ENAMEL,
+    M_SKIN, M_HAIR, M_CLOTH, M_CHROME, M_CHECK,
     M_COUNT,
     M_GLOW = M_COUNT  // gives light; tint.a over 0.5 follows the place's great light
 };
@@ -20,6 +21,7 @@ struct Vertex {
     glm::vec3 n;
     glm::vec4 tint{1.0f};  // rgb multiplies the albedo, a is how wet it is
     float material = 0;
+    float bend = 0;  // how far it goes with the jaw when a mouth opens
 };
 
 struct Mesh {
@@ -55,7 +57,11 @@ Mesh musselShell(float length);
 Mesh sheet(int nu, int nv, const std::function<glm::vec3(float, float)>& f);
 // Turns a signed distance function into a surface (naive surface nets).
 Mesh surface(const std::function<float(glm::vec3)>& sdf, glm::vec3 lo, glm::vec3 hi, float cell);
+// The same, for small cells: skips what is far from the surface, and takes the normals from the function.
+Mesh sculpt(const std::function<float(glm::vec3)>& sdf, glm::vec3 lo, glm::vec3 hi, float cell);
 
 float sdCapsule(glm::vec3 p, glm::vec3 a, glm::vec3 b, float ra, float rb);
 float sdRoundBox(glm::vec3 p, glm::vec3 half, float r);
+float sdEllipsoid(glm::vec3 p, glm::vec3 r);
 float smin(float a, float b, float k);
+inline float smax(float a, float b, float k) { return -smin(-a, -b, k); }

@@ -4,11 +4,14 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-Three scenes can be played so far, about fifteen to twenty minutes together. In the office the telephone
-rings and Walt Dunning takes the case. At the gatehouse on the dam he goes through the missing man's desk.
-In the well house he finds out what kind of case it is.
+Four scenes can be played so far, about twenty minutes together. In the office the telephone rings and
+Walt Dunning takes the case. At the diner in New Harken three people tell him nobody is missing. At the
+gatehouse on the dam he goes through the missing man's desk. In the well house he finds out what kind of
+case it is.
 
 ![The office](docs/office.jpg)
+
+![The diner](docs/diner.jpg)
 
 ![The gatehouse](docs/gatehouse.jpg)
 
@@ -61,12 +64,14 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/*_script.cpp` | every word of each scene |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
-| `src/office_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*` | the three places, modelled in code |
+| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*` | the four places, modelled in code |
+| `src/people.*` | faces, hair, hands and arms, for anybody |
+| `src/diner_people.*`, `src/team_photo.*` | Dot, Earl and Harry, and the bowling team, who are photographed once at start-up |
 | `src/furniture.*` | what more than one place has: chairs, telephones, trees |
 | `src/scenery.cpp` | what is left of the town around the well house, near and far |
 | `src/geometry.*` | the tools they are modelled with |
 | `src/chapter.h` | what a scene is: a place, its words, and what happens there |
-| `src/office.*`, `src/gatehouse.*`, `src/wellhouse.*` | what happens in each scene |
+| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*` | what happens in each scene |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
 | `src/audio.*` | every sound, synthesized at start-up |

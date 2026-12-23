@@ -7,6 +7,8 @@ uniform float uLevel;  // the risen water, or far below when there is none
 uniform vec4 uLights[16];  // windows on the ridge: where, and how red
 uniform int uLightCount;
 uniform vec2 uSize;
+uniform vec3 uRoomTop, uRoomSide, uRoomFloor;  // what polished things in the house have around them; black: nothing in it is polished
+uniform vec4 uRoomLamps;                       // the first lamp's x, y, z, and how far it is to the next
 layout(location = 0) out vec4 oColor;
 
 // Rain on the outside of a pane: beads that sit, and drops that run and leave a trail.
@@ -24,9 +26,10 @@ vec2 runs(vec2 p, float wide, float seed) {
     float trail = smoothstep(0.10, 0.03, abs(x)) * smoothstep(0.02, 0.10, head) * smoothstep(0.8, 0.2, head);
     return vec2(x / r, (head - 0.06) * 2.0) * drop * 1.3 + vec2(x * 7.0, 0.0) * trail * 0.55;
 }
-vec3 mirror(vec3 p, vec3 r) {
+vec3 mirror(vec3 p, vec3 r, vec3 miss) {
     const int N = 26;
-    float dither = ign(gl_FragCoord.xy, uFrame), reach = 30.0, before = 0.0;
+    bool indoors = inHouse(p) > 0.5;
+    float dither = ign(gl_FragCoord.xy, uFrame), reach = indoors ? 9.0 : 30.0, before = 0.0;
     for (int i = 0; i < N; ++i) {
         float f = (float(i) + dither) / float(N), t = 0.05 + reach * f * f;
         vec4 c = uViewProj * vec4(p + r * t, 1.0);
@@ -36,15 +39,40 @@ vec3 mirror(vec3 p, vec3 r) {
         float seen = textureLod(uDepth, uv, 0.0).r;
         if (seen < 1.0) {
             float gap = c.w - (uViewProj * vec4(worldAt(uv, seen), 1.0)).w;
-            if (gap > 0.0 && gap < 0.25 + 1.6 * (t - before)) {
+            bool hit = gap > 0.0 && gap < 0.25 + 1.6 * (t - before);
+            if (hit && indoors) {  // small things close by: find the very spot, or it was only behind them
+                float lo = before, hi = t;
+                for (int k = 0; k < 5; ++k) {
+                    t = 0.5 * (lo + hi);
+                    c = uViewProj * vec4(p + r * t, 1.0);
+                    uv = c.xy / c.w * 0.5 + 0.5;
+                    gap = c.w - (uViewProj * vec4(worldAt(uv, min(textureLod(uDepth, uv, 0.0).r, 0.99999)), 1.0)).w;
+                    if (gap > 0.0) hi = t; else lo = t;
+                }
+                hit = abs(gap) < 0.025 + 0.02 * t;
+                t = 0.05 + reach * f * f;
+            }
+            if (hit) {
                 float edge = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x) * smoothstep(1.0, 0.9, uv.y);
                 float clear = exp(-t * 0.075) * edge;
-                return textureLod(uScene, uv, 0.0).rgb * clear + nightFog(r) * 2.0 * (1.0 - clear);
+                return mix(miss, textureLod(uScene, uv, 0.0).rgb, clear);
             }
         }
         before = t;
     }
-    return (nightFog(r) * 1.4 + nightSky(r)) * smoothstep(-0.05, 0.10, r.y);
+    return miss;
+}
+vec3 night(vec3 r) { return (nightFog(r) * 1.4 + nightSky(r)) * smoothstep(-0.05, 0.10, r.y); }
+// The room as a thing of chrome would see it: a box with a row of round lamps.
+vec3 room(vec3 p, vec3 r) {
+    vec3 t = (sign(r) * uHouseHalf - (p - uHouseAt)) / (r + vec3(1e-5) * step(abs(r), vec3(1e-5)));
+    vec3 q = p + r * min(t.x, min(t.y, t.z));
+    vec3 c = t.y < min(t.x, t.z) ? (r.y > 0.0 ? uRoomTop : uRoomFloor) : uRoomSide * mix(0.25, 1.0, smoothstep(0.0, 1.2, q.y));
+    float along = (uRoomLamps.y - p.y) / max(r.y, 1e-3);
+    vec3 at = p + r * along;
+    vec2 off = vec2((fract((at.x - uRoomLamps.x) / uRoomLamps.w + 0.5) - 0.5) * uRoomLamps.w, at.z - uRoomLamps.z);
+    if (r.y > 0.0) c += uKey * 0.9 * smoothstep(0.17, 0.10, length(off));
+    return c;
 }
 // The fog is marched at half size. Near an edge, take it only from pixels at the same distance.
 vec4 fogAt(vec2 uv, float depth) {
@@ -68,7 +96,15 @@ void main() {
     vec3 p = worldAt(vUv, min(d, 0.99999)), ray = normalize(p - uEye);
     vec3 n = vec3(0.0);
     float smoothness = 0.0;
-    if (d < 1.0 && inHouse(p) < 0.5) {
+    if (d < 1.0 && uRoomTop.r > 0.0 && (inHouse(p) > 0.5 || texture(uNormal, vUv).a > 0.5)) {
+        vec4 g = texture(uNormal, vUv), a = texture(uAlbedo, vUv);
+        if (g.a > -0.1) {
+            float clear = 1.0 - smoothstep(0.12, 0.50, a.a), face = max(dot(g.xyz, -ray), 0.0);
+            vec3 f0 = mix(vec3(0.04), a.rgb * a.rgb, max(g.a, 0.0)), fres = f0 + (1.0 - f0) * pow(1.0 - face, 5.0) * (1.0 - a.a);
+            vec3 r = reflect(ray, g.xyz);
+            if (clear > 0.01) col += fres * clear * mirror(p + g.xyz * 0.015, r, inHouse(p) > 0.5 ? room(p, r) : night(r));
+        }
+    } else if (d < 1.0 && inHouse(p) < 0.5) {
         vec4 g = texture(uNormal, vUv);
         n = g.xyz;
         smoothness = g.a < -0.5 ? 0.0 : 1.0 - smoothstep(0.05, 0.17, texture(uAlbedo, vUv).a);
@@ -91,7 +127,8 @@ void main() {
         float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, -ray), 0.0), 5.0);
         vec3 r = reflect(ray, n);
         r.y = max(r.y, 0.004);
-        col = mix(col, mirror(p + vec3(0.0, 0.01, 0.0), normalize(r)), fres * smoothness);
+        r = normalize(r);
+        col = mix(col, mirror(p + vec3(0.0, 0.01, 0.0), r, night(r)), fres * smoothness);
     }
     if (uRoom == 1) {
         if (d >= 1.0) col = vec3(0.0075, 0.0065, 0.0075);
@@ -122,7 +159,24 @@ void main() {
     }
     if (d >= 1.0) col = nightSky(ray);
     vec4 f = fogAt(vUv, d);
-    col = col * f.a + f.rgb;
+    float t = (uWindowZ - uEye.z) / (abs(ray.z) < 1e-4 ? 1e-4 : ray.z);
+    vec3 q = uEye + ray * t;
+    if (uWindow.z > uWindow.x && t > 0.0 && t < distance(p, uEye) && q.x > uWindow.x && q.x < uWindow.z && q.y > uWindow.y && q.y < uWindow.w) {
+        // A long window at night: rain on the outside of it, and from indoors mostly a picture of the room.
+        bool within = uEye.z < uWindowZ;
+        vec2 slip = (beads(q.xy, 0.023, 1.0) + 0.7 * beads(q.xy, 0.012, 5.0)) * 0.016 / max(t, 0.5), at = vUv + slip;
+        float other = textureLod(uDepth, at, 0.0).r;
+        if ((other >= 1.0 || (worldAt(at, other).z - uWindowZ) * (within ? 1.0 : -1.0) > 0.0) && length(slip) > 0.0) {
+            col = other >= 1.0 ? nightSky(ray) : textureLod(uScene, at, 0.0).rgb;
+            f = fogAt(at, other);
+        }
+        col = col * f.a + f.rgb;
+        float face = abs(ray.z), fres = 0.11 + 0.89 * pow(1.0 - face, 5.0);
+        if (within) col = mix(col, room(q, vec3(ray.xy, -ray.z)), min(fres, 0.8)) + uKey * 0.04 * max(-slip.y, 0.0) * t * 20.0;
+        else col = mix(col, night(vec3(ray.xy, -ray.z)), min(fres, 0.8));
+    } else {
+        col = col * f.a + f.rgb;
+    }
     for (int i = 0; i < uLightCount; ++i) {
         vec4 c = uViewProj * vec4(uLights[i].xyz, 1.0);
         if (c.w <= 0.0) continue;
