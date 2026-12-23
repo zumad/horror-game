@@ -36,6 +36,7 @@ void Gatehouse::enter(Game& g) {
     tickEvery_ = 0.5f;
     groanIn_ = 38;
     notYetIn_ = 0;
+    hintIn_ = 120;
     go(State::Car);
     g.audio().play(Sound::Engine, 0.8f);
     g.hush(1.8f);
@@ -210,6 +211,7 @@ void Gatehouse::update(Game& g, float dt) {
         groanIn_ = chance(40, 75);
         g.audio().playAt(Sound::Groan, {0, -20, -30}, 3.2f, chance(0.75f, 0.9f));
     }
+    if (state_ == State::Looking && !g.speaking() && !g.looking() && !g.bookOpen() && (hintIn_ -= dt) <= 0) hintIn_ = 80, g.aside(g.story().examined("card") ? "no-luck" : "no-card");
     if (g.position().x > 9.0f && notYetIn_ <= 0 && !g.speaking()) g.say(script().notYet), notYetIn_ = 25;
     notYetIn_ -= dt;
 

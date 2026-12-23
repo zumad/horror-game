@@ -80,6 +80,8 @@ SceneScript build() {
         {"no-route", {{WALT, "The order she walks it. That'd be written down somewhere too."}}},
         {"no-tally", {{WALT, "Heads per house. Somebody must have counted them."}}},
         {"no-luck", {{WALT, "Her route. In her order."}}},
+        {"no-answer", {{WALT, "There's a telephone ringing back there."}}},
+        {"no-register", {{WALT, "There's a cash drawer in there that I haven't had open."}}},
         {"flooded", {{VO, "The bottom of the street was gone. The water had come up while I was on the telephone."}}},
         {"key-first", {{WALT, "The school will be locked. There was a key in that drawer."}}},
         {"road", {{VO, "They'd come out into the road."}, {VO, "There was a small one with them now.", 0.8f}}},

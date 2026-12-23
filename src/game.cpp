@@ -25,6 +25,7 @@ void Settings::load(const std::string& path) {
     while (f >> key >> v) {
         if (key == "look") look = glm::clamp(v, 0.2f, 3.0f);
         if (key == "volume") volume = glm::clamp(v, 0.0f, 1.0f);
+        if (key == "weather") weather = glm::clamp(v, 0.0f, 2.0f);
         if (key == "brightness") brightness = glm::clamp(v, 0.6f, 1.8f);
         if (key == "detail") detail = glm::clamp(static_cast<int>(v), 0, 2);
         if (key == "fullscreen") fullscreen = v != 0;
@@ -32,7 +33,7 @@ void Settings::load(const std::string& path) {
 }
 void Settings::save(const std::string& path) const {
     std::ofstream f(path);
-    f << "look " << look << "\nvolume " << volume << "\nbrightness " << brightness << "\ndetail " << detail << "\nfullscreen " << fullscreen << "\n";
+    f << "look " << look << "\nvolume " << volume << "\nweather " << weather << "\nbrightness " << brightness << "\ndetail " << detail << "\nfullscreen " << fullscreen << "\n";
 }
 
 std::string Chapter::prompt(const Game& g, const std::string& id) const {
@@ -69,6 +70,7 @@ void Game::begin(Chapter& c) {
     captionLeft_ = 0;
     gap_ = 0;
     reasonHint_ = false;
+    stuck_ = 0;
     dread_ = fade_ = flicker_ = 0;
     placeAge_ = 0;
     exposure_ = 1.6f;
@@ -155,6 +157,8 @@ void Game::play(float dt, const Input& in) {
 
     walk(dt, in);
     if (story_.stage() == Stage::Reasoning && !reasonHint_) reasonHint_ = true;
+    if (noteAge_ < 1 || book_) stuck_ = 0;
+    else if (lines_.empty() && !leaning_ && !choosing() && !chapter_->held() && !chapter_->handling() && (stuck_ += dt) > 80) stuck_ = 0, nudge();
     Chapter* now = chapter_;
     chapter_->update(*this, dt);
     if (chapter_ == now && screen_ == Screen::Playing) compose(dt);
@@ -238,6 +242,28 @@ void Game::show(const std::string& id) {
     }
     card_ = story_.find(id)->card;
     said_ = id;
+}
+
+void Game::learn(const std::string& id) {
+    const size_t had = story_.notes().size();
+    story_.examine(id);
+    if (story_.notes().size() > had) noteAge_ = 0, audio_.play(Sound::Pencil, 0.55f);
+}
+
+bool Game::nudge() {
+    const SceneScript& s = story_.script();
+    if (story_.stage() == Stage::Reasoning) return say(s.addUp), true;
+    if (const auto a = s.asides.find("no-answer"); story_.stage() == Stage::Ringing && a != s.asides.end()) return say(a->second), true;
+    if (story_.stage() != Stage::Searching) return false;
+    for (const std::string& need : s.finding.needs)
+        if (const auto a = s.asides.find("no-" + need); a != s.asides.end() && !story_.examined(need)) return say(a->second), true;
+    return false;
+}
+
+void Game::notYet() {
+    stuck_ = 0;
+    if (!nudge()) say(story_.script().notYet);
+    if (story_.stage() == Stage::Reasoning && chapter_->canOpenBook()) openBook(true);
 }
 
 void Game::jot(const std::string& note) {
@@ -366,9 +392,10 @@ void Game::compose(float dt) {
 // ---------------------------------------------------------------- menus
 
 std::vector<Game::Item> Game::menuItems() const {
-    char look[16], volume[16], bright[16];
+    char look[16], volume[16], weather[16], bright[16];
     std::snprintf(look, sizeof look, "%.1f", settings_.look);
     std::snprintf(volume, sizeof volume, "%d%%", static_cast<int>(std::lround(settings_.volume * 100)));
+    std::snprintf(weather, sizeof weather, "%d%%", static_cast<int>(std::lround(settings_.weather * 100)));
     std::snprintf(bright, sizeof bright, "%.1f", settings_.brightness);
     const char* detail[] = {"Low", "Medium", "High"};
     switch (screen_) {
@@ -376,7 +403,7 @@ std::vector<Game::Item> Game::menuItems() const {
         case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {"Back", ""}};
         case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
         case Screen::Options:
-            return {{"Look speed", look}, {"Volume", volume}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
+            return {{"Look speed", look}, {"Volume", volume}, {"Rain and wind", weather}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
                     {"Full screen", settings_.fullscreen ? "Yes" : "No"}, {"Back", ""}};
         case Screen::Ended: return {{"Back to the title", ""}};
         default: return {};
@@ -437,10 +464,11 @@ void Game::choose(int item, int direction) {
         };
         if (item == 0) turn(settings_.look, 0.1f, 0.2f, 3.0f);
         if (item == 1) turn(settings_.volume, 0.1f, 0.0f, 1.0f);
-        if (item == 2) turn(settings_.brightness, 0.1f, 0.6f, 1.8f);
-        if (item == 3) settings_.detail = (settings_.detail + d + 3) % 3;
-        if (item == 4) settings_.fullscreen = !settings_.fullscreen;
-        if (item == 5) {
+        if (item == 2) turn(settings_.weather, 0.1f, 0.0f, 2.0f);
+        if (item == 3) turn(settings_.brightness, 0.1f, 0.6f, 1.8f);
+        if (item == 4) settings_.detail = (settings_.detail + d + 3) % 3;
+        if (item == 5) settings_.fullscreen = !settings_.fullscreen;
+        if (item == 6) {
             if (direction == 1) screen_ = optionsFrom_, menuItem_ = optionsFrom_ == Screen::Title ? 2 : 1;
         } else {
             settingsChanged_ = true;
@@ -527,7 +555,7 @@ void Game::drawPrompt(Ui& ui) {
         hint = chapter_->hint();
         a = 0.9f;
     } else if (story_.stage() == Stage::Reasoning && noteAge_ > 2 && !book_ && !leaning_ && reasonHint_) {
-        hint = "Tab   That's enough to write it down";
+        hint = "Tab   Open the notebook and finish the sentence";
         a = 0.75f + 0.25f * std::sin(clock_ * 2.2f);
     } else if (noteAge_ < 3.6f && !book_) {
         hint = "Written in the notebook   Tab";

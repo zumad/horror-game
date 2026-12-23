@@ -64,7 +64,8 @@ struct SceneScript {
     CallDef call;
     std::vector<Line> stairFlooded;
     std::vector<Line> leaving;
-    std::vector<Line> notYet;  // trying to leave before the call
+    std::vector<Line> notYet;  // trying to leave before the call, when no aside "no-<id>" names what he has missed
+    std::vector<Line> addUp = {{Voice::Narration, "I had it all in the notebook. I just hadn't added it up."}};
 };
 
 const SceneScript& officeScript();

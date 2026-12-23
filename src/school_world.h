@@ -8,6 +8,7 @@
 #include <glm/glm.hpp>
 
 #include "place.h"
+#include "valley.h"
 
 struct SchoolPlace : Place {
     static constexpr float kX = 3.6f, kBack = -4.9f, kFront = 4.2f, kWall = 0.19f, kHigh = 3.3f;  // inside its walls
@@ -40,6 +41,7 @@ struct SchoolPlace : Place {
     glm::vec2 facing(glm::vec3 point) const;  // how far left and up Howard's head would turn to look at it
 
 private:
+    Valley valley() const;  // the hills, from here
     struct Solid { glm::vec3 lo, hi, albedo; };
     std::vector<Solid> boxes_;    // for the flashlight to land on
     bool high_;

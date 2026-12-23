@@ -255,6 +255,16 @@ static void whatIsToldIsLost() {
     }
 }
 
+// Somebody once stood at the diner's door with every question asked, he thought, and nothing would tell him which was
+// left. So for every clue a sentence rests on there is a line that says where to look.
+static void whatIsMissingHasAName() {
+    for (const SceneScript* s : {&dinerScript(), &wellhouseScript(), &postScript()})
+        for (const auto& need : s->finding.needs) CHECK(s->asides.count("no-" + need) == 1);
+    // At the school every clue is something to ask Pask, and his silences are what asks for it.
+    for (const char* id : {"no-card", "no-daybook", "no-name"}) CHECK(schoolScript().asides.count(id) == 1);
+    CHECK(!dinerScript().addUp.empty());
+}
+
 int main() {
     theScriptIsWellFormed();
     theOfficeIsWellFormed();
@@ -262,6 +272,7 @@ int main() {
     thePostOfficeAddsUp();
     onlyTheWatchSaysSheIsDead();
     theDinerIsMissingFour();
+    whatIsMissingHasAName();
     theGatehouseIsWellFormed();
     theStairKeyMovedUpOne();
     theSentenceOpensOnlyWithEveryFact();

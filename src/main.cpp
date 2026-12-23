@@ -186,6 +186,7 @@ int run(const Arguments& args) {
     School school(ruin, lesson);
     Game game({office, diner, gatehouse, wellhouse, postoffice, school}, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
+    audio.weather(settings.weather);
 
     if (args.autoplay) {
         Target frame;
@@ -266,6 +267,7 @@ int run(const Arguments& args) {
             tuning = false;
             settings.save(path);
             audio.volume(settings.volume);
+            audio.weather(settings.weather);
             fullscreen(window, settings.fullscreen);
         }
         game.draw(renderer, ui, width, height, 0);

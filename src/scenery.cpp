@@ -160,57 +160,24 @@ void World::buildScenery() {
     for (vec3 c : {vec3(-24, 1, 5.2f), vec3(-17.5f, 33, 4.6f), vec3(19, 8, 5.6f), vec3(25, -12, 6.0f), vec3(-20, -22, 5.4f), vec3(-34, -30, 5.8f), vec3(14.5f, -52, 5.2f), vec3(-12, -54, 6.0f), vec3(36, -40, 5.6f), vec3(-9, -80, 5.4f)})
         solid.add(chimney(c.z, ++seed, 4), place(on(c.x, c.y, 0.2f), rng.range(0, 6.3f), vec3(1), 0, rng.range(-0.05f, 0.05f)));
 
-    // Old power poles up the street, taller than Howard's, most of them still standing.
-    std::vector<mat4> poles;
+    // The old power poles up the street, those that are left. Nobody strung them again.
     for (int k = 0; k < 8; ++k) {
         const float z = 30 - k * 19.0f, x = -13.2f + 0.10f * std::abs(z) * (k > 3 ? 0.6f : 0.0f);
-        poles.push_back(place(on(x, z, 0.6f), 0.08f * noise3(vec3(z)), vec3(1), 0.06f * noise3(vec3(z, 1, 0)), (k == 2 ? 0.22f : 0.07f) * (noise3(vec3(z, 2, 0)) + 0.4f)));
-        Mesh p;
-        p.add(tube({{0, 0, 0}, {0.03f, 4, 0}, {0, 8.2f, 0}}, {0.15f, 0.125f, 0.10f}, 9).paint(M_WOOD, vec3(0.75f), 0.6f));
-        for (float y : {7.8f, 7.1f}) {
-            beam(p, {-1.05f, y, 0.11f}, {1.05f, y, 0.11f}, 0.065f, M_WOOD, vec3(0.7f));
-            for (float x0 : {-0.95f, -0.45f, 0.45f, 0.95f}) p.add(lathe({{0.0f, 0.13f}, {0.03f, 0.11f}, {0.045f, 0.06f}, {0.03f, 0.0f}}, 10).paint(M_GLASS, vec3(1.2f, 1.5f, 1.4f)), place({x0, y + 0.05f, 0.11f}));
+        if (k == 5) {  // this one lies where it fell
+            const vec3 a = on(x + 1.0f, z, -0.16f), b = on(x + 5.5f, z - 5.5f, -0.22f);
+            solid.add(tube({a, (a + b) * 0.5f + vec3(0, 0.1f, 0), b}, {0.15f, 0.125f, 0.10f}, 9).paint(M_WOOD, vec3(0.7f), 0.7f));
+            continue;
         }
-        solid.add(p, poles.back());
+        deadPole(solid, place(on(x, z, 0.6f), 0.25f * noise3(vec3(z)), vec3(1), 0.10f * noise3(vec3(z, 1, 0)), (k == 2 ? 0.26f : 0.10f) * (noise3(vec3(z, 2, 0)) + 0.4f)), 8.2f, rng);
     }
-    for (size_t k = 0; k + 1 < poles.size(); ++k)
-        for (int w = 0; w < 4; ++w) {
-            if ((k * 4 + w) % 5 == 2) continue;  // down
-            const glm::vec4 end(w < 2 ? -0.95f + 0.5f * w : 0.45f + 0.5f * (w - 2), 7.98f, 0.11f, 1);
-            const vec3 a(poles[k] * end), b(poles[k + 1] * end);
-            std::vector<vec3> wire;
-            for (int s = 0; s <= 12; ++s) wire.push_back(glm::mix(a, b, s / 12.0f) - vec3(0, 1.1f * 4 * (s / 12.0f) * (1 - s / 12.0f), 0));
-            solid.add(tube(wire, {0.011f}, 4).paint(M_LEATHER, vec3(0.2f)));
-        }
 
     // Big drowned trees on the banks.
     for (vec3 t : {vec3(-17, 11, 0.36f), vec3(16.5f, 20, 0.34f), vec3(21, -2, 0.42f), vec3(-19, -9, 0.40f), vec3(15.5f, -26, 0.36f), vec3(-15, -34, 0.38f), vec3(-27, 34, 0.40f), vec3(33, 12, 0.44f), vec3(-38, 2, 0.46f), vec3(38, -22, 0.44f), vec3(-28, -56, 0.44f), vec3(32, -80, 0.46f), vec3(-6, -118, 0.46f), vec3(-44, -80, 0.5f)})
         drownedTree(solid, on(t.x, t.y, 0.3f), glm::normalize(vec3(rng.range(-0.12f, 0.12f), 1, rng.range(-0.12f, 0.12f))), t.z, t.z * 9.0f, 4, rng.next());
 
-    // Above the line the water reached, the woods are still alive.
-    for (int k = 0; k < 2600; ++k) {
-        const float x = rng.range(-128, 128), z = rng.range(-158, 42);
-        const float y = broadGround({x, z});
-        if (y < 19.0f + 3.0f * noise3(vec3(x * 0.05f, z * 0.05f, 7)) || (x < -96 && x > -112 && rng.f() < 0.6f)) continue;
-        const float tall = rng.range(5.5f, 11.0f), wide = tall * rng.range(0.17f, 0.25f);
-        const Mesh tree = conifer(tall, wide, rng);
-        solid.add(tree, place({x, y - 0.3f, z}, rng.range(0, 6), vec3(1), rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f)));
-    }
+    lakeBed(solid, valley(), 1938);
+    woods(solid, valley(), 4200, 1927);
+    newHarken(solid, lights, valley(), 1936);
 
-    // The crest of the dam, and the gatehouse with its one lamp.
-    const float crest = 44.4f, back = 44.6f + crest * 0.16f;
-    solid.add(box({260, 0.9f, 1.4f}).paint(M_CONCRETE, vec3(0.9f), 0.4f), place({0, crest, back + 0.3f}));
-    for (float x = -120; x <= 120; x += 7.5f) solid.add(box({1.5f, 60, 1.6f}).paint(M_CONCRETE, vec3(0.8f), 0.6f), place({x + 3.5f, crest - 30.4f, back - 30 * 0.16f + 0.1f}, 0, vec3(1), 0.1587f));
-    for (float x = -60; x <= 60; x += 2.5f) beam(solid, {x, crest, back - 0.2f}, {x, crest + 1.5f, back - 0.2f}, 0.05f, M_IRON, vec3(0.6f));
-    beam(solid, {-60, crest + 1.45f, back - 0.2f}, {60, crest + 1.45f, back - 0.2f}, 0.05f, M_IRON, vec3(0.6f));
-    solid.add(box({6.5f, 5.5f, 5.0f}).paint(M_CONCRETE, vec3(0.8f), 0.4f), place({12.5f, crest + 2.6f, back + 1.5f}));
-    slab(solid, {8.8f, crest + 5.2f, back - 1.5f}, {3.7f, 2.0f, 0}, {0, 0, 6}, 0.15f, M_WOOD, vec3(0.3f));
-    slab(solid, {16.2f, crest + 5.2f, back - 1.5f}, {-3.7f, 2.0f, 0}, {0, 0, 6}, 0.15f, M_WOOD, vec3(0.3f));
-    lamp = {8.6f, crest + 2.4f, back - 0.6f};
-
-    // New Harken, on the ridge. A few people have left a light on.
-    for (int k = 0; k < 13; ++k) {
-        const float z = -118 + k * 9.5f + rng.range(-3, 3), x = -104 + rng.range(-7, 7);
-        lights.push_back({x, broadGround({x, z}) + rng.range(2.2f, 5.0f), z, k == 7 ? 1.0f : 0.0f});  // the diner's sign
-    }
+    lamp = damTop(solid, {0, 0, 0}, stairTop, true);
 }

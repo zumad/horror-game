@@ -164,7 +164,7 @@ void WellHouse::update(Game& g, float dt) {
         }
         if (at.y < World::kNorth + 1.0f && g.story().leave()) g.say(g.story().script().leaving);
     } else if (stage != Stage::Left && at.y < World::kNorth + 1.6f && notYetIn_ <= 0) {
-        g.say(g.story().script().notYet);
+        g.notYet();
         notYetIn_ = 12;
     }
     if (stage == Stage::Left && sinceStage_ > 9.0f && !g.speaking()) {

@@ -7,7 +7,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "furniture.h"
+#include "ruins.h"
 #include "told.h"
+#include "valley.h"
 
 using glm::mat4;
 using glm::vec2;
@@ -22,10 +24,6 @@ float ss(float a, float b, float x) { return glm::smoothstep(a, b, x); }
 // A point in the room: angle 0 is the door, a quarter turn is +x.
 vec3 polar(float angle, float r, float y = 0) { return {std::sin(angle) * r, y, std::cos(angle) * r}; }
 
-}  // namespace
-float pathX(float z) { return 0.55f * std::sin(z * 0.16f) + 0.6f * ss(20, 40, z); }
-namespace {
-
 template <class F>
 void rows(int n, F f) {
     const int threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
@@ -36,22 +34,6 @@ void rows(int n, F f) {
         });
     for (auto& t : pool) t.join();
 }
-
-}  // namespace
-float broadGround(vec2 p) {
-    float h = 0.14f * fbm(vec3(p.x * 0.22f, 3.0f, p.y * 0.22f), 3);
-    h += -0.42f * ss(9, 27, p.y);                          // down to the dam
-    h += 0.02f * std::max(0.0f, -6.0f - p.y);              // up toward Main Street
-    h += 0.09f * std::pow(std::abs(p.x) / 11.0f, 2.0f);    // banks either side
-    // Past the walls the valley climbs: banks to the ridge on both sides, and Main Street uphill to the north.
-    const float side = std::max(0.0f, std::abs(p.x) - 13.0f), up = std::max(0.0f, -31.0f - p.y);
-    h += 0.0030f * side * side * ss(0, 30, side) + 0.05f * side + 0.075f * up;
-    h += 0.9f * fbm(vec3(p.x * 0.05f, 9, p.y * 0.05f), 3) * ss(0, 25, std::max(side, up));
-    h -= 0.05f * std::exp(-std::pow((p.x - pathX(p.y)) / 0.9f, 2.0f)) * ss(4, 8, std::abs(p.y));
-    const float d = std::max(std::abs(p.x), std::abs(p.y));
-    return h * ss(3.6f, 6.5f, d);
-}
-namespace {
 
 // Where the child lies: middle, and the direction along the wall.
 const float kRestAngle = -PI * 0.61f;
@@ -148,12 +130,8 @@ void World::buildGround() {
     }
     terrain.i = kept;
     terrain.paint(M_MUD);
-    horizon = sheet(84, 104, [](float u, float v) {
-        const vec2 p(-130 + v * 260, -160 + u * 210);
-        const bool under = std::abs(p.x) < 33 && p.y > -39 && p.y < 57;  // the near ground lies over it here
-        return vec3(p.x, broadGround(p) - (under ? 0.6f : 0.0f), p.y);
-    });
-    horizon.paint(M_MUD);
+    tintGround(terrain, kShore);
+    horizon = farGround(valley(), {-36, -42, 36, 58});
 
     floor = sheet(300, 300, [&](float u, float v) {
         const vec2 p(-3.7f + v * 7.4f, -3.7f + u * 7.4f);
@@ -540,6 +518,10 @@ void World::buildContents() {
 
 // ---------------------------------------------------------------- outside
 
+Valley World::valley() const {
+    return {[this](vec2 p) { return ground.contains(p) ? groundAt(p) : broadGround(p); }, {-134, -164}, {134, 52}, {-11.2f, -31, 11.2f, 44}, kShore, -58};
+}
+
 void World::buildOutside() {
     Rng rng(7);
     auto gy = [&](float x, float z) { return groundAt({x, z}); };
@@ -549,19 +531,9 @@ void World::buildOutside() {
         const float x = -130 + v * 260, y = -1.5f + u * 46;
         return vec3(x, y, 44.6f + y * 0.16f + 0.05f * noise3(vec3(x * 0.4f, y * 0.4f, 0)));
     }).paint(M_CONCRETE, vec3(1), 0.55f));
-    for (int k = 0; k < 14; ++k)
+    for (int k = 0; k < 24; ++k)
         solid.add(box({260, 0.07f, 0.12f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place({0, 1.0f + k * 1.8f, 44.55f + (1.0f + k * 1.8f) * 0.16f}));
-    // The foot stair, going up along the face.
-    for (int k = 0; k < 46; ++k)
-        solid.add(stoneBlock({0.36f, 0.24f, 1.3f}, 0.1f, 0.012f, 900 + k, 4).paint(M_CONCRETE, vec3(0.9f), 0.8f),
-                  place({2.4f + k * 0.3f, gy(2.4f, 42.5f) + 0.06f + k * 0.2f, 42.9f}));
-    for (int r = 0; r < 2; ++r)
-        solid.add(tube({{2.3f, gy(2.4f, 42.5f) + 0.6f + 0.45f * r, 42.3f}, {15.9f, gy(2.4f, 42.5f) + 9.67f + 0.45f * r, 42.3f}}, {0.022f}, 8).paint(M_IRON, vec3(0.8f), 0.6f));
-    for (int k = 0; k < 9; ++k) {
-        const float x = 2.3f + k * 1.5f, by = gy(2.4f, 42.5f) + (x - 2.3f) * 0.667f;
-        solid.add(tube({{x, by - 0.1f, 42.3f}, {x, by + 1.07f, 42.3f}}, {0.02f}, 8).paint(M_IRON, vec3(0.8f), 0.6f));
-    }
-    lamp = {7.5f, 31.0f, 47.0f};
+    stairTop = damStair(solid, {0, 0, 0}, groundAt({2.4f, 42.5f}), true);
 
     // Howard's telephone line.
     std::vector<vec3> poles;

@@ -35,6 +35,7 @@ public:
 private:
     using Who = DinerPlace::Who;
     void go(State s) { state_ = s, since_ = 0; }
+    const char* asks(const Game& g, const std::string& who) const;
     void look(const Game& g, float dt);   // where the three of them look, and who is talking
     void serve(Game& g, float dt);        // Dot, a pot and a mug
     void begin(glm::vec3 at, bool clear, bool watching);

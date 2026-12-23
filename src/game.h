@@ -17,7 +17,7 @@
 #include "wellhouse.h"
 
 struct Settings {
-    float look = 1.0f, volume = 0.8f, brightness = 1.0f;
+    float look = 1.0f, volume = 0.8f, weather = 1.0f, brightness = 1.0f;
     int detail = 2;  // 0 low, 1 medium, 2 high
     bool fullscreen = true;
     float renderScale() const { return detail == 0 ? 0.6f : detail == 1 ? 0.8f : 1.0f; }
@@ -95,7 +95,9 @@ public:
     void letGo() { leaning_ = false; }
     void show(const std::string& id);  // as if he had just used it
     void aside(const std::string& id) { say(story_.script().asides.at(id), false); }
+    void notYet();  // he will not go, and says what he still has to do here
     void jot(const std::string& note);
+    void learn(const std::string& id);  // as if he had looked at it: only what it adds to the notebook
     float lean() const { return lean_; }
     glm::vec2 onScreen(glm::vec3 p, float width) const;  // in layout pixels
 
@@ -169,6 +171,8 @@ private:
     float written_ = 0, writtenFor_ = 0;  // letters of the last note, while it is being written
     int gap_ = 0, menuItem_ = 0;
     bool reasonHint_ = false;
+    bool nudge();  // says what is still missing. False when there is nothing to name
+    float stuck_ = 0;  // seconds since anything new was found
 
     float clock_ = 0, titleAge_ = 0, placeAge_ = 0;
     View view_;

@@ -40,6 +40,7 @@ Mesh house(const House& h, uint32_t seed) {
     Rng rng(seed);
     const float s = static_cast<float>(seed) * 0.37f, X = h.w / 2, Z = h.d / 2;
     m.add(stoneBlock({h.w + 0.4f, 0.7f, h.d + 0.4f}, 0.1f, 0.05f, seed, 8).paint(M_STONE, vec3(0.75f), 0.7f), place({0, 0.05f, 0}));
+    m.add(box({h.w + 0.24f, 3.2f, h.d + 0.24f}).paint(M_STONE, vec3(0.42f), 0.7f), place({0, -1.7f, 0}));  // on a slope, the cellar shows
     const float y0 = 0.35f;
     auto side = [&](vec3 from, vec3 along, float length, bool gable) {
         const int n = static_cast<int>(length / 0.42f);

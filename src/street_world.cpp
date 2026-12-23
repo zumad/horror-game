@@ -191,12 +191,8 @@ void StreetPlace::buildGround() {
     }
     terrain.i = kept;
     terrain.paint(M_MUD);
-    horizon = sheet(100, 104, [&](float u, float v) {
-        const vec2 p(-130 + v * 260, -140 + u * 250);
-        const bool under = p.x > lo.x + 2 && p.x < lo.x + size.x - 2 && p.y > lo.y + 2 && p.y < lo.y + size.y - 2;  // the near ground lies over it here
-        return vec3(p.x, lie(p) - (under ? 0.6f : 0.0f), p.y);
-    });
-    horizon.paint(M_MUD);
+    tintGround(terrain, kShore + kDown);
+    horizon = farGround(valley(), vec4(lo, lo + size));
     floor = sheet(280, 250, [&](float u, float v) {
         const vec2 p(glm::mix(kX0, kX1, v), glm::mix(kZ0, kZ1, u));
         return vec3(p.x, silt.height(p), p.y);
@@ -852,30 +848,12 @@ void StreetPlace::buildClutter() {
         solid.add(tube(wire, {0.0055f}, 5).paint(M_LEATHER, vec3(0.3f)));
     }
     // The old power line, up the left side, leaning every way.
-    std::vector<mat4> tall;
     for (int k = 0; k < 7; ++k) {
-        const float z = 27 - k * 14.5f, x = -5.15f + (k == 3 ? 0.9f : 0.0f);
+        const float z = 27 - k * 14.5f, x = -5.15f;
         if (k == 3) continue;  // one is gone altogether, by the post office
-        tall.push_back(place(on(x, z, 0.5f), 0.06f * noise3(vec3(z)), vec3(1), 0.05f * noise3(vec3(z, 1, 0)), 0.07f * noise3(vec3(z, 2, 0)) + (k == 4 ? -0.10f : 0.03f)));
-        Mesh p;
-        p.add(tube({{0, 0, 0}, {0.03f, 3.6f, 0}, {0, 7.2f, 0}}, {0.14f, 0.12f, 0.095f}, 10).paint(M_WOOD, vec3(0.75f), 0.6f));
-        for (float y : {6.8f, 6.2f}) {
-            beam(p, {-1.0f, y, 0.11f}, {1.0f, y, 0.11f}, 0.06f, M_WOOD, vec3(0.7f));
-            for (float x0 : {-0.9f, -0.45f, 0.45f, 0.9f}) p.add(lathe({{0.0f, 0.13f}, {0.03f, 0.11f}, {0.045f, 0.06f}, {0.03f, 0.0f}}, 10).paint(M_GLASS, vec3(1.2f, 1.5f, 1.4f)), place({x0, y + 0.05f, 0.11f}));
-        }
-        for (int j = 0; j < 9; ++j) hangWeed(p, {rng.range(-1, 1), j % 2 ? 6.75f : 6.15f, 0.12f}, rng.range(0.3f, 1.1f), 0.04f, rng.next());
-        solid.add(p, tall.back());
+        deadPole(solid, place(on(x, z, 0.5f), 0.06f * noise3(vec3(z)), vec3(1), 0.05f * noise3(vec3(z, 1, 0)), 0.07f * noise3(vec3(z, 2, 0)) + (k == 4 ? -0.10f : 0.03f)), 7.2f, rng);
         pillars.push_back({x, z, 0.16f});
     }
-    for (size_t k = 0; k + 1 < tall.size(); ++k)
-        for (int w = 0; w < 4; ++w) {
-            if ((k * 4 + w) % 3 == 1) continue;  // down
-            const vec4 end(w < 2 ? -0.9f + 0.45f * w : 0.45f + 0.45f * (w - 2), 6.98f, 0.11f, 1);
-            const vec3 a(tall[k] * end), b(tall[k + 1] * end);
-            std::vector<vec3> wire;
-            for (int s = 0; s <= 14; ++s) wire.push_back(glm::mix(a, b, s / 14.0f) - vec3(0, (glm::distance(a, b) > 20 ? 1.6f : 0.8f) * 4 * (s / 14.0f) * (1 - s / 14.0f), 0));
-            solid.add(tube(wire, {0.015f}, 4).paint(M_LEATHER, vec3(0.2f)));
-        }
 
     // What lies about: boards, stones, weed, shells.
     const auto clear = [](float x, float z) { return x > kX0 - 0.6f && x < kX1 + 1.4f && z > kZ0 - 0.6f && z < kZ1 + 0.6f; };
@@ -908,6 +886,10 @@ void StreetPlace::buildClutter() {
 
 // ---------------------------------------------------------------- what stands around it in the fog
 
+Valley StreetPlace::valley() const {
+    return {[this](vec2 p) { return ground.contains(p) ? ground.height(p) : lie(p); }, {-134, -144}, {134, 108}, {-11, -44, 11, 36}, kShore + kDown, kWellHouse - 58};
+}
+
 void StreetPlace::buildFar() {
     Rng rng(1928);
     const auto on = [&](float x, float z, float sink) { return vec3(x, lie({x, z}) - sink, z); };
@@ -935,7 +917,7 @@ void StreetPlace::buildFar() {
             for (float y = -0.2f; y < 2.7f; y += 0.36f)
                 for (float x = -3.95f; x < 3.9f;) {
                     const float len = std::min(rng.range(0.5f, 1.1f), 3.96f - x);
-                    if (!(side == 0 && std::abs(x + len / 2) < 0.8f && y < 2.0f)) solid.add(stoneBlock({len - 0.015f, 0.35f, 0.5f}, 0.38f, 0.05f, rng.next(), 4).paint(M_STONE, vec3(rng.range(0.6f, 1.0f)), 0.7f), turn * place({x + len / 2, y + 0.18f, 3.7f}));
+                    if (!(side == 0 && std::abs(x + len / 2) < 0.8f && y < 2.0f)) solid.add(stoneBlock({len - 0.015f, 0.35f, 0.5f}, 0.38f, 0.05f, rng.next(), 4).paint(M_STONE, vec3(rng.range(0.35f, 0.65f)), 0.7f), turn * place({x + len / 2, y + 0.18f, 3.7f}));
                     x += len;
                 }
             for (int r = 0; r < 6; ++r) {
@@ -947,36 +929,22 @@ void StreetPlace::buildFar() {
     // The dam behind it, and the gatehouse with its one lamp.
     {
         const vec3 o(0, kDown, kWellHouse);
-        const float crest = 44.4f, back = 44.6f + crest * 0.16f;
-        Mesh face = sheet(90, 240, [&](float u, float v) {
+        Mesh face = sheet(190, 200, [&](float u, float v) {
             const float x = -130 + v * 260, y = -4 + u * 48.5f;
             return o + vec3(x, y, 44.6f + y * 0.16f);
         });
         for (Vertex& v : face.v) {  // too far off for a texture: the stains of twenty-nine years, running down
             const float run = fbm(vec3(v.p.x * 0.30f, v.p.y * 0.035f, 1), 4), lift = noise3(vec3(v.p.x * 0.07f, std::floor((v.p.y - o.y - 1.0f) / 3.1f) * 3.7f, 5));
+            const float joint = v.p.y - o.y - 1.0f - 3.1f * std::round((v.p.y - o.y - 1.0f) / 3.1f);
             v.material = M_CONCRETE;
-            v.tint = vec4(vec3(0.30f, 0.295f, 0.28f) * (1.0f + 0.60f * run + 0.16f * lift) * glm::mix(0.72f, 1.0f, ss(20, 37, v.p.y - o.y)), -1.0f);  // flat paint
+            v.tint = vec4(vec3(0.30f, 0.295f, 0.28f) * (1.0f + 0.60f * run + 0.16f * lift) * glm::mix(0.72f, 1.0f, ss(20, 37, v.p.y - o.y)) * (1 - 0.30f * bell(joint / 0.22f)), -1.0f);  // flat paint
         }
         solid.add(face);
-        for (int k = 0; k < 14; ++k) solid.add(box({260, 0.10f, 0.16f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place(o + vec3(0, 1.0f + k * 3.1f, 44.5f + (1.0f + k * 3.1f) * 0.16f)));
-        solid.add(box({260, 0.9f, 1.4f}).paint(M_CONCRETE, vec3(0.9f), 0.4f), place(o + vec3(0, crest, back + 0.3f)));
-        for (float x = -60; x <= 60; x += 2.5f) beam(solid, o + vec3(x, crest, back - 0.2f), o + vec3(x, crest + 1.5f, back - 0.2f), 0.05f, M_IRON, vec3(0.6f));
-        solid.add(box({6.5f, 5.5f, 5.0f}).paint(M_CONCRETE, vec3(0.8f), 0.4f), place(o + vec3(12.5f, crest + 2.6f, back + 1.5f)));
-        slab(solid, o + vec3(8.8f, crest + 5.2f, back - 1.5f), {3.7f, 2.0f, 0}, {0, 0, 6}, 0.15f, M_WOOD, vec3(0.3f));
-        slab(solid, o + vec3(16.2f, crest + 5.2f, back - 1.5f), {-3.7f, 2.0f, 0}, {0, 0, 6}, 0.15f, M_WOOD, vec3(0.3f));
-        lamp = o + vec3(8.6f, crest + 2.4f, back - 0.6f);
+        lamp = damTop(solid, o, damStair(solid, o, lie({2.4f, kWellHouse + 42.5f}), false), false);
     }
-    // Woods above the old waterline, and New Harken on its ridge.
-    for (int k = 0; k < 2000; ++k) {
-        const float x = rng.range(-128, 128), z = rng.range(-138, 104), y = lie({x, z});
-        if (y < 14.9f + 3.0f * noise3(vec3(x * 0.05f, z * 0.05f, 7)) || (x < -96 && x > -112 && rng.f() < 0.6f)) continue;
-        const float high = rng.range(5.5f, 11.0f);
-        solid.add(conifer(high, high * rng.range(0.17f, 0.25f), rng), place({x, y - 0.3f, z}, rng.range(0, 6), vec3(1), rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f)));
-    }
-    for (int k = 0; k < 13; ++k) {
-        const float z = -62 + k * 9.5f + rng.range(-3, 3), x = -104 + rng.range(-7, 7);
-        lights.push_back({x, lie({x, z}) + rng.range(2.2f, 5.0f), z, k == 7 ? 1.0f : 0.0f});
-    }
+    lakeBed(solid, valley(), 1939);
+    woods(solid, valley(), 4200, 1928);
+    newHarken(solid, lights, valley(), 1936);
 }
 
 // ---------------------------------------------------------------- the Told

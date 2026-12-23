@@ -8,6 +8,7 @@
 #include <glm/glm.hpp>
 
 #include "place.h"
+#include "valley.h"
 
 struct StreetPlace : Place {
     static constexpr float kX0 = -10.75f, kX1 = -4.5f, kZ0 = -17.5f, kZ1 = -10.5f;  // the post office, inside its walls
@@ -45,6 +46,7 @@ struct StreetPlace : Place {
     glm::ivec4 drag(glm::vec2 a, glm::vec2 b, float width);                           // something heavy came along here
 
 private:
+    Valley valley() const;  // the hills, from here
     struct Solid { glm::vec3 lo, hi, albedo; };
     std::vector<Solid> walls_;     // for the flashlight to land on
 

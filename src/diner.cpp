@@ -79,7 +79,7 @@ bool Diner::use(Game& g, const std::string& id) {
         } else if (g.story().stage() == Stage::Solved) {
             g.say(g.story().examine("lost"));
         } else {
-            g.say(script().notYet);
+            g.notYet();
         }
         return true;
     }
@@ -89,8 +89,24 @@ bool Diner::use(Game& g, const std::string& id) {
         go(State::Told);
         return true;
     }
+    // Whoever only talks to people hears about all of it too.
+    if (const char* asked = asks(g, id)) {
+        g.show(asked);
+        if (std::string(asked) == "team") g.learn("photo");
+        return true;
+    }
     if (id == "photo") g.audio().play(Sound::Cloth, 0.2f);
     return false;
+}
+
+// What there still is to ask one of them about.
+const char* Diner::asks(const Game& g, const std::string& who) const {
+    const Story& s = g.story();
+    if (s.stage() != Stage::Searching) return nullptr;
+    if (who == "dot" && !s.examined("mugs")) return "mugs";
+    if (who == "earl" && !s.examined("cup")) return "cup";
+    if (who == "earl" && !s.examined("photo")) return "team";
+    return nullptr;
 }
 
 std::string Diner::prompt(const Game& g, const std::string& id) const {
@@ -100,6 +116,7 @@ std::string Diner::prompt(const Game& g, const std::string& id) const {
     if (id == "door") return "Go out to the car";
     if (id == "stool") return "Sit down";
     if (id == "dot" && g.story().stage() == Stage::Solved && state_ == State::Free) return Chapter::prompt(g, "way");
+    if (const char* about = asks(g, id)) return std::string(about) == "mugs" ? "Ask Dot about all those mugs" : std::string(about) == "cup" ? "Ask Earl about the second coffee" : "Ask Earl about the picture by the door";
     return Chapter::prompt(g, id);
 }
 

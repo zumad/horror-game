@@ -73,6 +73,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
 | `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*` | the places, modelled in code. The school is there twice: as a ruin, and as it was |
 | `src/furniture.*` | what more than one place has: chairs, telephones, trees |
+| `src/valley.*` | the valley every outdoor scene stands in: hills, woods, the lake bed, the dam, the town on the ridge |
 | `src/scenery.cpp`, `src/ruins.*` | what is left of the town, near and far |
 | `tools/people/`, `assets/people/` | everybody in it, made in Blender by scripts ([how](tools/people/README.md)), and what comes out |
 | `src/figure.*`, `src/told.*` | those people in the game: they stand, breathe, blink, look and talk |
@@ -81,14 +82,16 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*` | what happens in each scene |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
-| `src/audio.*` | every sound, synthesized at start-up |
+| `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
 `src/office.*` is the shorter one to start from.
 
 The people start from MakeHuman's base body, which is in the public domain (CC0).
+The footsteps are cut from recordings by Erdie and AGFX (CC BY 3.0), worthahep88 and Ryding (CC0), changed as
+[the credits](assets/sounds/CREDITS.txt) say.
 Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.

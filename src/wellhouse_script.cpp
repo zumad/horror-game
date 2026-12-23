@@ -112,6 +112,14 @@ SceneScript build() {
          false},
     };
 
+    s.asides = {
+        {"no-lead", {{WALT, "Not yet. Somebody cut that strip of lead off the door. I want a look at it."}}},
+        {"no-floor", {{WALT, "Not yet. I never looked at the floor in there. Floors remember who's been in."}}},
+        {"no-overflow", {{WALT, "Not yet. There's a hole in the far wall of that well house, down low."}}},
+        {"no-answer", {{WALT, "There's a telephone ringing back there."}}},
+        {"no-sweater", {{WALT, "Not yet. There was a sweater in there. A kid's."}}},
+    };
+
     s.stairFlooded = {{VO, "There was water over the bottom steps. There hadn't been. I never heard it come."}};
     s.notYet = {{WALT, "Not yet. I haven't seen what I came down here to see."}};
     s.leaving = {{VO, "Main Street went up into the fog. I went with it."}};

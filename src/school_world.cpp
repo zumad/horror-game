@@ -30,7 +30,7 @@ float bell(float x) { return std::exp(-x * x); }
 float lie(vec2 p) {
     const float path = 1 - ss(8, 22, std::abs(p.x));
     const float hill = -0.34f - 0.088f * (p.y - 5.2f) - 0.02f * ss(-8, -20, p.y) * (p.y + 8);
-    float h = glm::mix(broadGround({p.x * 0.8f, p.y - 90}) - broadGround({0, -90}) - 0.34f - 0.060f * p.y, hill, path);
+    float h = glm::mix(broadGround({p.x * 0.8f, p.y - 90}) - broadGround({0, -90}) - 0.34f - 0.060f * p.y * (1 - ss(18, 50, std::abs(p.x))), hill, path);
     const float off = std::max(std::abs(p.x) - P::kX, std::max(P::kBack - p.y, p.y - P::kFront));
     h = glm::mix(-0.30f, h, ss(0.5f, 3.4f, off));  // cut level for it, a hundred years ago
     return h;
@@ -258,12 +258,8 @@ void SchoolPlace::buildGround() {
     });
     terrain.i = open(terrain);
     terrain.paint(M_MUD);
-    horizon = sheet(100, 104, [&](float u, float v) {
-        const vec2 p(-130 + v * 260, -130 + u * 260);
-        const bool under = p.x > lo.x + 2 && p.x < lo.x + size.x - 2 && p.y > lo.y + 2 && p.y < lo.y + size.y - 2;
-        return vec3(p.x, lie(p) - (under ? 0.6f : 0.0f), p.y);
-    });
-    horizon.paint(M_MUD);
+    tintGround(terrain, valley().shore);
+    horizon = farGround(valley(), vec4(lo, lo + size));
     floor = sheet(364, 288, [&](float u, float v) {
         const vec2 p(glm::mix(-kX, kX, v), glm::mix(kBack, kFront, u));
         return vec3(p.x, silt.height(p), p.y);
@@ -629,6 +625,10 @@ void SchoolPlace::buildPegs() {
 
 // ---------------------------------------------------------------- outside
 
+Valley SchoolPlace::valley() const {
+    return {[this](vec2 p) { return ground.contains(p) ? ground.height(p) : lie(p); }, {-134, -134}, {134, 134}, {-11, -50, 13, 30}, kShore - broadGround({0, -90}) - 0.34f, 32};
+}
+
 void SchoolPlace::buildOutside() {
     Rng rng(1861);
     const auto on = [&](float x, float z, float sink = 0) { return vec3(x, (ground.contains({x, z}) ? groundAt({x, z}) : lie({x, z})) - sink, z); };
@@ -695,12 +695,9 @@ void SchoolPlace::buildOutside() {
     for (vec3 c : {vec3(-10, 32, 5.6f), vec3(13, 14, 5.2f), vec3(-14, 2, 5.4f), vec3(15, -26, 5.6f)}) solid.add(chimney(c.z, ++seed, 4), place(on(c.x, c.y, 0.2f), rng.range(0, 6.3f), vec3(1), 0, rng.range(-0.05f, 0.05f)));
     for (vec3 t : {vec3(-7.6f, 14, 0.34f), vec3(-7.0f, -7.5f, 0.38f), vec3(11.6f, 2, 0.34f), vec3(11.4f, -14, 0.36f), vec3(1.0f, -21, 0.32f), vec3(-12, -30, 0.40f), vec3(22, 18, 0.42f), vec3(-24, 10, 0.44f)})
         drownedTree(solid, on(t.x, t.y, 0.3f), glm::normalize(vec3(rng.range(-0.14f, 0.14f), 1, rng.range(-0.14f, 0.14f))), t.z, t.z * 8.0f, 4, rng.next());
-    for (int k = 0; k < 900; ++k) {
-        const float a = rng.range(0, 2 * PI), r = rng.range(58, 118), x = r * std::cos(a), z = r * std::sin(a);
-        if (z > 40 && std::abs(x) < 45) continue;
-        const float high = rng.range(5.5f, 11.0f);
-        solid.add(conifer(high, high * rng.range(0.17f, 0.25f), rng), place(on(x, z, 0.3f), rng.range(0, 6), vec3(1), rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f)));
-    }
+    lakeBed(solid, valley(), 1940);
+    woods(solid, valley(), 4200, 1929);
+    newHarken(solid, lights, valley(), 1936);
     meetinghouse = on(5.5f, -40) + vec3(0, 7, 0);
 }
 

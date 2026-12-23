@@ -61,7 +61,7 @@ bool School::seen(const Game& g, const char* id) const { return g.story().examin
 void School::step(Game& g, vec2 foot, bool left) {
     const float loud = 0.26f + 0.06f * g.speed();
     const auto play = [&](Sound s, float gain, float pitch = 1) { g.audio().play(s, gain * loud * chance(0.8f, 1.05f), pitch * chance(0.92f, 1.08f)); };
-    if (here().high()) return play(Sound::StepStone, 1.6f, 0.62f);  // the water takes the top off everything
+    if (here().high()) return play(Sound::StepStone, 1.25f, 0.70f);  // the water takes the top off everything
     if (ruin_.inside(vec3(foot.x, 0, foot.y))) {
         if (ruin_.silt.height(foot) < 0.004f) return play(Sound::StepStone, 0.9f);
         const glm::ivec4 box = ruin_.silt.boot(foot, g.heading().x, left, 0.012f);

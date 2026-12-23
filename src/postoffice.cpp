@@ -382,7 +382,8 @@ void PostOffice::update(Game& g, float dt) {
             }
         }
     } else if (stage != Stage::Left && at.y < P::kNorth + 6.0f && notYetIn_ <= 0) {
-        g.say(script().notYet);
+        if (entered_) g.notYet();
+        else g.say(script().notYet);
         notYetIn_ = 12;
     }
     if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) {

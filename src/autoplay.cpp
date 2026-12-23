@@ -268,7 +268,36 @@ void playDiner(Player& p) {
     p.look({3.95f, 1.10f, 2.27f});
     p.press(&Input::use);
     if (d.state() != State::Free || !g.speaking()) p.stuck("he left without asking about anyone");
+    if (g.subtitle() != dinerScript().asides.at("no-mugs")[0].text) p.stuck("he did not say what is missing");
     p.hush();
+    const auto talk = [&](int who, const std::string& id) {
+        p.look(toward(who));
+        p.tick();
+        if (g.aimedAt() != id) p.stuck("cannot talk to " + id);
+        p.press(&Input::use);
+        if (!g.speaking()) p.stuck(id + " says nothing");
+        p.wait(0.8f);
+        p.shot("talk-" + id);
+        p.hush();
+        p.wait(1.0f);
+    };
+    if (p.options.holdBack) {  // somebody who only ever talks to people
+        p.go({1.3f, 0.76f}, 0.2f);
+        talk(0, "dot");
+        p.go({0.3f, 0.76f}, 0.2f);
+        talk(1, "earl");
+        talk(1, "earl");
+        if (g.story().stage() != Stage::Reasoning) p.stuck("everybody has said everything and there is no sentence");
+        p.go({3.3f, 0.76f}, 0.2f);
+        p.go({3.9f, 1.2f}, 0.2f);
+        p.look({3.95f, 1.10f, 2.27f});
+        p.press(&Input::use);
+        if (!g.bookOpen()) p.stuck("the notebook did not open at the door");
+        p.shot("at-the-door");
+        p.hush();
+        p.press(&Input::book);
+        p.wait(0.5f);
+    }
     p.examine("photo", true);
     p.examine("calendar", true);
     p.go({3.9f, 0.1f}, 0.2f);
@@ -280,16 +309,6 @@ void playDiner(Player& p) {
     p.examine("booths", true);
     p.go({-0.1f, 0.76f}, 0.2f);
     p.examine("cup", true);
-    const auto talk = [&](int who, const std::string& id) {
-        p.look(toward(who));
-        p.tick();
-        if (g.aimedAt() != id) p.stuck("cannot talk to " + id);
-        p.press(&Input::use);
-        if (!g.speaking()) p.stuck(id + " says nothing");
-        p.wait(0.8f);
-        p.shot("talk-" + id);
-        p.hush();
-    };
     talk(1, "earl");
     p.go({-4.2f, 0.76f}, 0.2f);
     talk(2, "harry");

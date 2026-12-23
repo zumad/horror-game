@@ -33,11 +33,11 @@ target_include_directories(third_party SYSTEM PUBLIC
   third_party/glm third_party/glad third_party/stb third_party/miniaudio)
 target_link_libraries(third_party PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
-# Shaders, fonts and people are built into the executable, so the game is one file.
+# Shaders, fonts, people and footsteps are built into the executable, so the game is one file.
 file(GLOB ASSETS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
   assets/shaders/*.glsl assets/fonts/*.ttf)
 file(GLOB BLOBS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
-  assets/people/*.fig assets/people/*.jpg)
+  assets/people/*.fig assets/people/*.jpg assets/sounds/*.wav)
 set(EMBEDDED ${CMAKE_BINARY_DIR}/embedded_assets.cpp)
 set(EMBEDDED_RC)
 if(MSVC)
@@ -53,7 +53,7 @@ add_library(story STATIC src/story.cpp src/office_script.cpp src/diner_script.cp
 target_include_directories(story PUBLIC src)
 
 add_executable(water WIN32
-  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/place.cpp src/furniture.cpp src/office_world.cpp src/gatehouse_world.cpp src/diner_world.cpp src/wellhouse_world.cpp src/scenery.cpp src/ruins.cpp src/told.cpp src/street_world.cpp src/postoffice.cpp src/school_world.cpp
+  src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/place.cpp src/furniture.cpp src/office_world.cpp src/gatehouse_world.cpp src/diner_world.cpp src/wellhouse_world.cpp src/valley.cpp src/scenery.cpp src/ruins.cpp src/told.cpp src/street_world.cpp src/postoffice.cpp src/school_world.cpp
   src/renderer.cpp src/ui.cpp src/audio.cpp src/game.cpp src/office.cpp src/diner.cpp src/gatehouse.cpp src/wellhouse.cpp src/school.cpp src/autoplay.cpp src/figure.cpp ${EMBEDDED} ${EMBEDDED_RC})
 set_target_properties(water PROPERTIES OUTPUT_NAME WhatTheWaterWasTold)
 target_link_libraries(water PRIVATE story third_party glfw)

@@ -185,7 +185,7 @@ void main() {
         float r = length((vUv - at) * uSize) * 1080.0 / uSize.y;
         if (r > 40.0) continue;
         vec3 thing = worldAt(at, min(textureLod(uDepth, at, 0.0).r, 0.999999));
-        if (distance(thing, uEye) < distance(uLights[i].xyz, uEye) - 12.0) continue;
+        if (distance(thing, uEye) < distance(uLights[i].xyz, uEye) - 2.5) continue;
         vec3 tone = mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.10, 0.06), uLights[i].w);
         col += tone * (0.30 * exp(-r * r / 2.2) + 0.014 * exp(-r / 7.0));
     }

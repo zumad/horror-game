@@ -32,6 +32,7 @@ public:
     // Without a device the mixer still runs through render(), which is how tests listen.
     void start(bool device);
     void volume(float v);
+    void weather(float v);  // how loud the rain and the wind are, 1 as they were meant
     void listener(glm::vec3 pos, glm::vec3 right);
     void ambience(const Ambience& a);
     void play(Sound s, float gain = 1, float pitch = 1);

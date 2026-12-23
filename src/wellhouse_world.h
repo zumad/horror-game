@@ -7,9 +7,7 @@
 #include <glm/glm.hpp>
 
 #include "place.h"
-
-float broadGround(glm::vec2 p);  // the lie of the land, without its lumps
-float pathX(float z);            // where the way runs, dam to Main Street
+#include "valley.h"
 
 struct World : Place {
     static constexpr float kRoom = 3.0f;       // inner radius
@@ -32,6 +30,9 @@ struct World : Place {
     Hit cast(glm::vec3 origin, glm::vec3 dir) const override;
 
 private:
+    Valley valley() const;
+    glm::vec3 stairTop{0};
+
     void buildGround();
     void buildHouse();
     void buildContents();

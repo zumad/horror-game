@@ -78,21 +78,31 @@ void main() {
             wet = 0.35;
         }
         vec2 p = vWorld.xz * SCALE[1];
-        // Two sizes of the same mud, so the repeat never shows.
-        vec4 a = texture(uColors, vec3(p, 1.0)), b = texture(uColors, vec3(p.yx * 0.37 + 0.31, 1.0));
+        // The same mud at two sizes, and the smaller in patches turned two ways, so the repeat never shows.
+        const mat2 turnA = mat2(0.60, 0.80, -0.80, 0.60), turnB = mat2(0.82, 0.57, -0.57, 0.82);
+        vec2 p2 = turnB * p * 0.37 + 0.31, p3 = turnA * p * 0.83 + 0.57;
+        float turn = smoothstep(0.38, 0.62, noise(vec3(vWorld.xz * 0.83, 23.0))), away = distance(vWorld, uEye);
+        vec4 a = mix(texture(uColors, vec3(p, 1.0)), texture(uColors, vec3(p3, 1.0)), turn), b = texture(uColors, vec3(p2, 1.0));
+        a.rgb = mix(a.rgb, textureLod(uColors, vec3(p, 1.0), 7.0).rgb, 0.9 * smoothstep(6.0, 28.0, away));
+        b.rgb = mix(b.rgb, textureLod(uColors, vec3(p2, 1.0), 7.0).rgb, 0.8 * smoothstep(14.0, 60.0, away));
         color = vec4(a.rgb * mix(vec3(1.0), b.rgb / 0.33, 0.6), a.a);
-        vec2 da = texture(uNormals, vec3(p, 1.0)).xy * 2.0 - 1.0, db = texture(uNormals, vec3(p.yx * 0.37 + 0.31, 1.0)).yx * 2.0 - 1.0;
+        vec2 da = mix(texture(uNormals, vec3(p, 1.0)).xy * 2.0 - 1.0, transpose(turnA) * (texture(uNormals, vec3(p3, 1.0)).xy * 2.0 - 1.0), turn);
+        vec2 db = transpose(turnB) * (texture(uNormals, vec3(p2, 1.0)).xy * 2.0 - 1.0);
+        da *= 1.0 - 0.8 * smoothstep(10.0, 40.0, away), db *= 1.0 - 0.7 * smoothstep(25.0, 80.0, away);
         // No two stretches of a lake bed settle alike: pale silt, black peat, mats of dead weed.
-        float broad = noise(vec3(vWorld.xz * 0.13, 1.0)), patchy = noise(vec3(vWorld.xz * 0.45, 5.0)) * 0.7 + noise(vec3(vWorld.xz * 1.7, 9.0)) * 0.3;
+        // Each size of patch is turned its own way: seen along a slope, squares would show.
+        vec2 q1 = mat2(0.80, 0.60, -0.60, 0.80) * vWorld.xz, q2 = mat2(0.36, 0.93, -0.93, 0.36) * vWorld.xz;
+        q1 += 1.6 * vec2(noise(vec3(q2 * 0.31, 3.0)), noise(vec3(q2 * 0.31, 17.0)));
+        float broad = noise(vec3(q2 * 0.13, 1.0)), patchy = noise(vec3(q1 * 0.45, 5.0)) * 0.7 + noise(vec3(q2 * 1.7, 9.0)) * 0.3;
         color.rgb *= mix(0.72, 1.30, smoothstep(0.30, 0.72, broad));
         color.rgb = mix(color.rgb, color.rgb * vec3(0.50, 0.62, 0.42), smoothstep(0.55, 0.70, patchy) * 0.8);
-        color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.35))) * vec3(1.55, 1.50, 1.40), smoothstep(0.56, 0.72, noise(vec3(vWorld.xz * 0.31, 13.0))) * 0.6 * (1.0 - wet));
+        color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.35))) * vec3(1.55, 1.50, 1.40), smoothstep(0.56, 0.72, noise(vec3(q1 * 0.31, 13.0))) * 0.6 * (1.0 - wet));
         // On the banks, every level the water ever stood at has left its line.
         float bank = smoothstep(0.6, 2.2, vWorld.y);
         if (bank > 0.0) {
             float level = vWorld.y * 0.55 + 1.3 * noise(vec3(vWorld.xz * 0.09, 2.0)) + 0.25 * noise(vec3(vWorld.xz * 0.6, 4.0)), line = fract(level);
             bank *= (1.0 - smoothstep(0.15, 0.6, fwidth(level))) * mix(0.25, 1.0, noise(vec3(vWorld.xz * 0.07, floor(level) * 3.7)));
-            color.rgb *= mix(1.0, mix(0.70, 1.40, smoothstep(0.10, 0.55, line) * (1.0 - smoothstep(0.80, 0.98, line))), bank * 0.75);
+            color.rgb *= mix(1.0, mix(0.70, 1.40, smoothstep(0.10, 0.55, line) * (1.0 - smoothstep(0.80, 0.98, line))), bank * 0.40);
             n = normalize(n + vec3(0.0, 0.6 * (smoothstep(0.55, 0.8, line) - 0.5), 0.0) * bank);
         }
         float pool = smoothstep(0.72, 0.98, wet + 0.10 * (a.a - 0.5));
@@ -127,6 +137,10 @@ void main() {
             color += w.z * texture(uColors, at);
             vec2 t = texture(uNormals, at).xy * 2.0 - 1.0;
             nz.xy = up ? t.yx : t;
+        }
+        if (vMaterial == 7) {  // a wall too big for one texture: far off, a second size of it breaks up the repeat
+            float away = smoothstep(9.0, 26.0, distance(vWorld, uEye)) * w.z;
+            if (away > 0.0) color.rgb = mix(color.rgb, 0.5 * (texture(uColors, vec3(p.xy * 0.217 + 0.31, layer)).rgb + texture(uColors, vec3(p.yx * 0.091 + 0.17, layer)).rgb), 0.8 * away);
         }
         bent = normalize(n + w.x * vec3(0.0, nx.y, nx.x) + w.y * vec3(ny.x, 0.0, ny.y) + w.z * vec3(nz.x, nz.y, 0.0));
         color.rgb *= sqrt(vTint.rgb);

@@ -234,7 +234,8 @@ Mesh tube(const std::vector<vec3>& path, const std::vector<float>& radius, int s
                 m.i.push_back(e ? b : a);
             }
         }
-    return m;
+    const vec3 way = glm::abs(path.back() - path.front());  // the grain of a pole runs along it, not round it
+    return m.grain(way.y > std::max(way.x, way.z) ? Mesh::Up : way.z > way.x ? Mesh::Deep : Mesh::Across);
 }
 
 Mesh lathe(const std::vector<vec2>& profile, int sides) {

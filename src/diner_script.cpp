@@ -41,6 +41,7 @@ SceneScript build() {
          {{WALT, "Somebody sitting here?"}, {EARL, "Habit."}, {WALT, "Habit of what?"}, {EARL, "Couldn't tell you.", 2.4f}},
          "Earl gets two coffees. One goes cold. He doesn't know what for.", ""},
         {"photo", "Look at the photograph", {{WALT, "Bowling team?"}, {EARL, "That's us. Me and Lou."}}, "Bowling team. Five men, five shirts. \"Me and Lou.\"", "bowling"},
+        {"team", "Ask Earl about the picture by the door", {{WALT, "Who's that in the picture, by the door?"}, {EARL, "That's us. Bowling team. Me and Lou.", 0.4f}, {WALT, "There's five of you."}, {EARL, "Sure. Me and Lou.", 1.2f}}, "", ""},
         {"booths", "Look at the table", {{WALT, "Laid for four."}, {WALT, "There's dust on the forks.", 0.5f}}, "Every table set. Dust on the forks at one of them.", ""},
         {"jukebox", "Look at the jukebox", {{WALT, "Out of nickels."}}, "", ""},
         {"calendar", "Look at the calendar", {{WALT, "Friday, by now."}}, "", ""},
@@ -54,7 +55,7 @@ SceneScript build() {
           {WALT, "What do I owe you?"},
           {DOT, "You never touched it."}},
          "The dam: right out of the lot, down till the road quits.", ""},
-        {"lost", "Go out to the car", {{VO, "I still didn't know the way to the dam."}}, "", ""},
+        {"lost", "Go out to the car", {{VO, "I still didn't know the way to the dam. Dot would."}}, "", ""},
     };
     s.finding.id = "missing";
     s.finding.text = {"There are", "people missing from New Harken, and the people here", "."};
@@ -66,6 +67,11 @@ SceneScript build() {
     s.finding.onSolved = {
         {VO, "I'd met liars. I'd been married to the police department."},
         {VO, "These people weren't lying. It was like asking a man about the color of a wall that wasn't there."},
+    };
+    s.asides = {
+        {"no-mugs", {{VO, "There was a wall of mugs behind that girl, and nobody in to drink out of them. I hadn't asked her."}}},
+        {"no-cup", {{VO, "Earl had two coffees in front of him. I hadn't asked who the other one was for."}}},
+        {"no-photo", {{VO, "There was a picture by the door with Earl in it. I hadn't asked him about that."}}},
     };
     s.notYet = {{VO, "I'd driven two hours. I could stand to ask one more question."}};
     return s;

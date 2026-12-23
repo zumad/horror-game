@@ -47,7 +47,11 @@ SceneScript build() {
         {HELEN, "He said he'd left the door open."},
         {HELEN, "Mind the steps, Mr. Dunning. They're all weed."},
     };
-    s.notYet = {{VO, "The road went on along the top of the dam. The job didn't."}};
+    s.asides = {
+        {"no-card", {{WALT, "There's an iron door in the back, and a rack of keys beside it. One of them has to be for the stair. There's a card."}}},
+        {"no-luck", {{WALT, "The card says six keys. The crane key's gone, and somebody's moved the rest along."}}},
+    };
+    s.notYet = {{VO, "The road went on along the top of the dam. The job went down, and the way down was in the gatehouse."}};
     return s;
 }
 }  // namespace

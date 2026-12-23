@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <mutex>
 
@@ -15,9 +16,12 @@
 #define MA_NO_NODE_GRAPH
 #include <miniaudio.h>
 
+#include "assets.h"
+
 namespace {
 using Buffer = std::vector<float>;
 constexpr float kPi = 3.14159265f, kRateF = static_cast<float>(Audio::kRate);
+constexpr float kWind = 0.52f, kRain = 0.50f, kAir = 0.80f;  // behind everything else, not in front of it
 
 struct Noise {
     uint32_t s;
@@ -195,7 +199,7 @@ Buffer neon() {
 
 // ---- the sounds that happen once
 
-// Footsteps are heard through a shoe and a coat: slow to start, and nothing sharp in them.
+// Nothing sharp in it: heard through a coat, or mud.
 Buffer soften(Buffer b, float hz) {
     Filter one, two;
     for (float& x : b) {
@@ -209,29 +213,6 @@ float weight(float t, float at, float rise, float fall) {  // pressing down, the
     if (t < at) return 0;
     const float in = std::min(1.0f, (t - at) / rise);
     return in * in * (3 - 2 * in) * std::exp(-std::max(0.0f, t - at - rise) / fall);
-}
-Buffer stepMud(uint32_t seed) {
-    Noise n(seed);
-    Filter low, body, wet;
-    const float tone = n.range(0.88f, 1.14f), lift = n.range(0.26f, 0.33f);
-    return level(soften(make(0.75f, [&, tone, lift](float t) {
-        const float heel = weight(t, 0.0f, 0.045f, 0.085f), toe = weight(t, 0.10f, 0.06f, 0.09f), pull = weight(t, lift, 0.09f, 0.07f);
-        low.run(n.next(), 95 * tone, 0.8f);
-        body.run(n.next(), 230 * tone, 0.7f);
-        wet.run(n.next(), (340 + 260 * pull) * tone, 1.3f);
-        return 3.2f * low.low * (heel + 0.7f * toe) + 0.9f * body.low * (0.8f * heel + toe) + 0.30f * wet.band * (0.4f * toe + pull);
-    }), 1100), 0.5f);
-}
-Buffer stepSilt(uint32_t seed) {
-    Noise n(seed);
-    Filter low, body;
-    const float tone = n.range(0.88f, 1.14f);
-    return level(soften(make(0.55f, [&, tone](float t) {
-        const float heel = weight(t, 0.0f, 0.040f, 0.070f), toe = weight(t, 0.11f, 0.055f, 0.075f);
-        low.run(n.next(), 105 * tone, 0.8f);
-        body.run(n.next(), 300 * tone, 0.7f);
-        return 3.0f * low.low * (heel + 0.6f * toe) + 0.7f * body.low * (0.6f * heel + toe);
-    }), 900), 0.5f);
 }
 // Something heavy and wet, pulled a yard through mud, with a stop in the middle.
 Buffer drag(uint32_t seed) {
@@ -259,47 +240,110 @@ Buffer dial() {
         return tick.band * (0.5f * e + late) + 0.9f * body.band * late + 0.10f * late * std::sin(t * 2 * 3.14159265f * 2350);
     }), 0.4f);
 }
-Buffer splash(uint32_t seed) {
-    Noise n(seed);
-    Filter low, f, g;
-    const float tone = n.range(0.88f, 1.14f);
-    return level(soften(make(0.95f, [&, tone](float t) {
-        const float e = weight(t, 0.0f, 0.05f, 0.13f), after = weight(t, 0.16f, 0.12f, 0.17f);
-        low.run(n.next(), 120 * tone, 0.8f);
-        f.run(n.next(), (420 + 380 * e) * tone, 0.9f);
-        g.run(n.next(), (560 + 160 * std::sin(t * 31)) * tone, 3.0f);
-        return 2.0f * low.low * e + 0.55f * f.band * e + 0.35f * g.band * after;
-    }), 1700), 0.5f);
+// ---- footsteps. These are recordings (assets/sounds/CREDITS.txt): a heel, some grit, a boot in snow, somebody wading.
+
+Buffer recording(const char* name, int k) {
+    const std::string file = asset("assets/sounds/" + std::string(name) + "-" + std::to_string(k % 3 + 1) + ".wav");
+    const size_t head = 44;  // plain 16 bit mono at kRate, the way they were cut
+    if (file.size() < head + 960 || file.compare(36, 4, "data") != 0) return Buffer(480, 0.0f);
+    Buffer out((file.size() - head) / 2);
+    for (size_t i = 0; i < out.size(); ++i) {
+        const auto lo = static_cast<unsigned char>(file[head + 2 * i]), hi = static_cast<unsigned char>(file[head + 2 * i + 1]);
+        out[i] = static_cast<float>(static_cast<int16_t>(lo | hi << 8)) / 32768.0f;
+    }
+    return out;
 }
-// Leather on old boards, with a rug between. Now and then a board has something to say.
-Buffer stepWood(uint32_t seed) {
-    Noise n(seed);
-    Filter low, body, board;
-    const float tone = n.range(0.90f, 1.12f), creak = seed % 4 == 1 ? 0.10f : 0.0f;
-    float ph = 0;
-    return level(soften(make(0.6f, [&, tone, creak](float t) {
-        const float heel = weight(t, 0.0f, 0.020f, 0.050f), toe = weight(t, 0.12f, 0.030f, 0.045f);
-        low.run(n.next(), 88 * tone, 1.6f);
-        body.run(n.next(), 260 * tone, 0.9f);
-        board.run(n.next() * (heel + 0.6f * toe), 172 * tone, 7);
-        ph += (310 + 130 * t + 14 * std::sin(t * 57)) / kRateF;
-        const float groan = creak * weight(t, 0.10f, 0.12f, 0.10f) * (2 * (ph - std::floor(ph)) - 1);
-        return 2.6f * low.low * (heel + 0.5f * toe) + 0.6f * body.low * (heel + 0.8f * toe) + 0.9f * board.band + groan;
-    }), 1000), 0.5f);
+Buffer slowed(const Buffer& b, float pitch) {
+    Buffer out(static_cast<size_t>(static_cast<float>(b.size() - 1) / pitch));
+    for (size_t i = 0; i < out.size(); ++i) {
+        const float p = static_cast<float>(i) * pitch;
+        const size_t k = std::min(static_cast<size_t>(p), b.size() - 2);
+        out[i] = b[k] + (b[k + 1] - b[k]) * (p - static_cast<float>(k));
+    }
+    return out;
 }
-// The same shoe on poured concrete, with a little grit under it.
-Buffer stepStone(uint32_t seed) {
-    Noise n(seed);
-    Filter low, body, grit;
-    const float tone = n.range(0.90f, 1.12f);
-    return level(soften(make(0.45f, [&, tone](float t) {
-        const float heel = weight(t, 0.0f, 0.014f, 0.034f), toe = weight(t, 0.12f, 0.026f, 0.036f);
-        low.run(n.next(), 125 * tone, 1.1f);
-        body.run(n.next(), 430 * tone, 0.8f);
-        grit.run(n.next(), 1250 * tone, 0.9f);
-        return 2.2f * low.low * (heel + 0.5f * toe) + 0.8f * body.low * (0.8f * heel + toe) + 0.16f * grit.band * toe;
-    }), 1250), 0.5f);
+Buffer without(Buffer b, float hz) {  // the rumble of the place it was recorded in
+    Filter f;
+    for (float& x : b) f.run(x, hz, 0.7f), x = f.high;
+    return b;
 }
+void lay(Buffer& on, const Buffer& b, float at, float gain, float in = 0.0f, float out = 9.0f) {
+    const size_t from = static_cast<size_t>(at * kRateF);
+    if (on.size() < from + b.size()) on.resize(from + b.size(), 0.0f);
+    for (size_t i = 0; i < b.size(); ++i) {
+        const float t = static_cast<float>(i) / kRateF;
+        on[from + i] += gain * b[i] * (in > 0 ? ss01(t / in) : 1.0f) * std::exp(-t / out);
+    }
+}
+// Equally loud to the ear, whatever its peak: the strongest 50 ms of what is above the bass.
+Buffer asLoud(Buffer b, float loud) {
+    const Buffer heard = without(b, 160);
+    const size_t w = static_cast<size_t>(0.05f * kRateF);
+    double sum = 0, most = 1e-9;
+    for (size_t i = 0; i < heard.size(); ++i) {
+        sum += heard[i] * heard[i] - (i >= w ? heard[i - w] * heard[i - w] : 0.0f);
+        most = std::max(most, sum / static_cast<double>(w));
+    }
+    float peak = 0;
+    for (float x : b) peak = std::max(peak, std::abs(x));
+    return level(std::move(b), std::min(0.95f, peak * loud / static_cast<float>(std::sqrt(most))));
+}
+// A leather heel on concrete, then the sole coming down after it.
+Buffer stepStone(int k) {
+    Noise n(110 + k);
+    Buffer out;
+    lay(out, soften(slowed(recording("hard", k), n.range(0.88f, 1.0f)), 3000), 0, 1.0f);
+    lay(out, soften(slowed(recording("hard", k + 1), n.range(1.10f, 1.25f)), 1900), n.range(0.085f, 0.110f), 0.30f);
+    lay(out, soften(slowed(recording("sand", k), n.range(0.85f, 1.0f)), 3600), 0.02f, 0.10f);
+    return asLoud(std::move(out), 0.088f);
+}
+// The same shoe on boards: lower, and the floor answers.
+Buffer stepWood(int k) {
+    Noise n(100 + k);
+    const float tone = n.range(0.92f, 1.08f);
+    Buffer dry, out;
+    lay(dry, soften(slowed(recording("hard", k), 0.74f * tone), 2100), 0, 1.0f);
+    lay(dry, soften(slowed(recording("hard", k + 1), 0.92f * tone), 1300), n.range(0.090f, 0.115f), 0.38f);
+    dry.resize(dry.size() + static_cast<size_t>(0.15f * kRateF), 0.0f);
+    Filter a, b;
+    Buffer floor(dry.size());
+    for (size_t i = 0; i < dry.size(); ++i) {
+        a.run(dry[i], 98 * tone, 6);
+        b.run(dry[i], 187 * tone, 7);
+        floor[i] = a.band + 0.6f * b.band;
+    }
+    lay(out, dry, 0, 1.0f);
+    lay(out, floor, 0, 0.55f);
+    return asLoud(std::move(out), 0.088f);
+}
+// A finger of silt over stone.
+Buffer stepSilt(int k) {
+    Noise n(60 + k);
+    Buffer out;
+    lay(out, soften(slowed(recording("sand", k), n.range(0.72f, 0.86f)), 2100), 0, 0.8f);
+    lay(out, soften(slowed(recording("hard", k), 0.60f), 420), 0.004f, 0.55f);
+    lay(out, soften(slowed(recording("sand", k + 1), n.range(0.80f, 0.95f)), 1600), n.range(0.095f, 0.120f), 0.42f);
+    return asLoud(std::move(out), 0.090f);
+}
+// Mud: the boot goes in, and then it has to come out again.
+Buffer stepMud(int k) {
+    Noise n(50 + k);
+    Buffer out;
+    lay(out, soften(slowed(without(recording("snow", k), 70), n.range(0.80f, 0.92f)), 1700), 0, 0.95f);
+    lay(out, soften(slowed(recording("sand", k), n.range(0.55f, 0.65f)), 1200), 0.01f, 0.40f);
+    lay(out, soften(slowed(recording("water", k + k / 3), n.range(0.62f, 0.78f)), 1500), n.range(0.10f, 0.14f), 0.42f, 0.10f, 0.13f);
+    return asLoud(std::move(out), 0.090f);
+}
+Buffer splash(int k) {
+    Noise n(70 + k);
+    Buffer out;
+    lay(out, soften(slowed(recording("water", k + k / 3), n.range(0.82f, 1.0f)), 4200), 0, 1.0f, 0.03f, 0.24f);
+    lay(out, soften(slowed(recording("sand", k), 0.55f), 800), 0.0f, 0.5f);
+    return asLoud(std::move(out), 0.100f);
+}
+
+// ---- and the rest of it
+
 Buffer drip(uint32_t seed) {
     Noise n(seed);
     const float base = n.range(700, 1300);
@@ -859,6 +903,7 @@ struct Audio::Impl {
     };
     std::mutex lock;
     std::vector<Buffer> once[static_cast<int>(Sound::Count)];
+    size_t last[static_cast<int>(Sound::Count)] = {};
     Buffer windL, windR, droneBuf, wellBuf, lineBuf, waterBuf, rainBuf, buzzBuf, jukeBuf, grillBuf, lakeBuf;
     std::vector<Voice> voices;
     Ambience target, now;
@@ -867,7 +912,7 @@ struct Audio::Impl {
     float deaf[2][2] = {{0, 0}, {0, 0}};  // what is left of a sound that came through water
     Noise pick{77};
     glm::vec3 ear{0}, right{1, 0, 0};
-    float volume = 0.8f, volumeNow = 0;
+    float volume = 0.8f, volumeNow = 0, weather = 1, weatherNow = 1;
     uint64_t clock = 0;
     ma_device device{};
     bool running = false;
@@ -876,10 +921,13 @@ struct Audio::Impl {
     void add(Sound s, float gain, float pitch, bool placed, glm::vec3 at) {
         auto& b = bank(s);
         if (b.empty() || voices.size() > 40) return;
-        const size_t k = static_cast<size_t>(pick.range(0, static_cast<float>(b.size()) - 0.001f));
+        // Never the same one twice running, if there is another.
+        size_t& before = last[static_cast<int>(s)];
+        const size_t others = std::max<size_t>(b.size(), 2) - 1, k = std::min(static_cast<size_t>(pick.range(0, static_cast<float>(others))), others - 1);
+        before = (before + 1 + k) % b.size();
         Voice v;
         v.id = s;
-        v.buf = &b[std::min(k, b.size() - 1)];
+        v.buf = &b[before];
         v.gain = gain;
         v.pitch = pitch;
         v.placed = placed;
@@ -932,6 +980,7 @@ struct Audio::Impl {
             now.room += (target.room - now.room) * glide * 2;
             now.under += (target.under - now.under) * glide * 1.5f;
             volumeNow += (volume - volumeNow) * quick;
+            weatherNow += (weather - weatherNow) * quick;
             float l = out[2 * i], r = out[2 * i + 1];
             const float air = 0.25f + 0.75f * now.room;
             const float wl = reverb.run(0, l * 0.5f), wr = reverb.run(1, r * 0.5f);
@@ -939,9 +988,10 @@ struct Audio::Impl {
             r += wr * air;
             const float diner = now.juke * at(jukeBuf) + now.grill * at(grillBuf);
             throughWall += (diner - throughWall) * 0.045f;  // only the low notes get out
-            const float mono = diner + now.wall * (throughWall - diner) + now.drone * at(droneBuf) + now.well * at(wellBuf) + now.line * at(lineBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf);
-            l += now.wind * at(windL) + now.rain * at(rainBuf) + mono;
-            r += now.wind * at(windR) + now.rain * at(rainBuf, 7 * kRate) + mono;
+            const float mono = diner + now.wall * (throughWall - diner) + kAir * (now.drone * at(droneBuf) + now.well * at(wellBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf)) + now.line * at(lineBuf);
+            const float blow = kWind * weatherNow * now.wind, pour = kRain * weatherNow * now.rain;
+            l += blow * at(windL) + pour * at(rainBuf) + mono;
+            r += blow * at(windR) + pour * at(rainBuf, 7 * kRate) + mono;
             const float deep = 0.38f * now.under * at(lakeBuf), pass = 1 + now.under * (0.15f - 1), lift = 1 + 0.35f * now.under;
             float* side[2] = {&l, &r};
             for (int s = 0; s < 2; ++s) {
@@ -973,13 +1023,13 @@ void Audio::start(bool device) {
     m.jukeBuf = jukebox();
     m.grillBuf = grill();
     m.lakeBuf = lakebed();
-    for (uint32_t k = 0; k < 4; ++k) {
-        m.bank(Sound::StepMud).push_back(stepMud(50 + k));
-        m.bank(Sound::StepSilt).push_back(stepSilt(60 + k));
-        m.bank(Sound::StepSplash).push_back(splash(70 + k));
+    for (int k = 0; k < 4; ++k) {
+        m.bank(Sound::StepMud).push_back(stepMud(k));
+        m.bank(Sound::StepSilt).push_back(stepSilt(k));
+        m.bank(Sound::StepSplash).push_back(splash(k));
         m.bank(Sound::Drip).push_back(drip(80 + k));
-        m.bank(Sound::StepWood).push_back(stepWood(100 + k));
-        m.bank(Sound::StepStone).push_back(stepStone(110 + k));
+        m.bank(Sound::StepWood).push_back(stepWood(k));
+        m.bank(Sound::StepStone).push_back(stepStone(k));
         m.bank(Sound::Tick).push_back(tick(120 + k));
     }
     m.bank(Sound::Groan) = {groan(90), groan(91)};
@@ -1037,6 +1087,10 @@ void Audio::render(float* stereo, int frames) {
     std::fill(stereo, stereo + 2 * frames, 0.0f);
     std::lock_guard<std::mutex> hold(impl_->lock);
     impl_->mix(stereo, frames);
+}
+void Audio::weather(float v) {
+    std::lock_guard<std::mutex> hold(impl_->lock);
+    impl_->weather = v;
 }
 void Audio::volume(float v) {
     std::lock_guard<std::mutex> hold(impl_->lock);

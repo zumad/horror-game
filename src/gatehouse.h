@@ -44,7 +44,7 @@ private:
     size_t things_;  // how many there are before the drawer is opened
     State state_ = State::Car;
     float since_ = 0, headlights_ = 1, lamp_ = 1, dim_ = 0, front_ = 0, stair_ = 0, drawer_ = 0, eye_ = 1.5f;
-    float ringIn_ = 0, tickIn_ = 0, tickEvery_ = 0.5f, groanIn_ = 0, notYetIn_ = 0;
+    float ringIn_ = 0, tickIn_ = 0, tickEvery_ = 0.5f, groanIn_ = 0, hintIn_ = 0, notYetIn_ = 0;
     int key_ = 0;  // the hook it came from, 0 for none
     bool frontOpen_ = false, stairOpen_ = false, drawerOpen_ = false;
 };
