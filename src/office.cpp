@@ -180,7 +180,7 @@ void Office::light(Game& g, View& v, float dt) {
     v.key = vec3(1.0f, 0.185f, 0.085f) * (0.55f * sign_);
     // The eye opens in the corners, where neither the sign nor the lamp reaches.
     const float aside = 1 - ss(0.45f, 0.85f, std::abs(v.forward.z) / std::max(0.05f, glm::length(vec2(v.forward.x, v.forward.z))));
-    const float want = g.looking() ? 2.0f : 2.3f + 1.2f * aside * ss(-0.65f, -0.35f, v.forward.y);
+    const float want = g.looking() ? 2.3f : 3.0f + 0.7f * aside * ss(-0.65f, -0.35f, v.forward.y);
     v.exposure = eye_ = ease(eye_, want, 1.6f, dt);
     v.water = -9;
     v.figure = {place_.hatAt.x, place_.hatAt.z, 2.6f};
@@ -208,7 +208,7 @@ void Office::card(Ui& ui, const std::string& name, float t) {
         ui.smeared(Face::Hand, 50, x + 420, ly + 150, "Lorraine", blue);
     } else if (name == "photo") {
         const float w = 470, h = 640, x = cx - w / 2;
-        ui.panel(Panel::Photo, x, 160 + lift, w, h, {1, 1, 1, t});
+        ui.print("assets/people/girl.jpg", x, 160 + lift, w, h, {1, 1, 1, t}, Print::Wallet);
     } else if (name == "drawing") {
         const float w = 940, h = 690, x = cx - w / 2;
         ui.panel(Panel::Crayon, x, 140 + lift, w, h, {1, 1, 1, t});

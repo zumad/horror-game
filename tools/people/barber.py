@@ -18,7 +18,7 @@ BROWS = {
     "dot": dict(shape=[(0.0110, 0.0140), (0.021, 0.0168), (0.032, 0.0182), (0.045, 0.0125)], thick=0.0031, uneven=0.0004),
     "earl": dict(shape=[(0.0095, 0.0145), (0.020, 0.0175), (0.033, 0.0195), (0.047, 0.0125)], thick=0.0046, uneven=-0.0005),
     "harry": dict(shape=[(0.0110, 0.0150), (0.021, 0.0180), (0.033, 0.0195), (0.046, 0.0120)], thick=0.0048, uneven=0.0006),
-    "howard": dict(shape=[(0.0105, 0.0150), (0.021, 0.0180), (0.034, 0.0200), (0.048, 0.0125)], thick=0.0050, uneven=0.0005),
+    "howard": dict(shape=[(0.0105, 0.0150), (0.021, 0.0180), (0.034, 0.0186), (0.048, 0.0118)], thick=0.0058, uneven=0.0009),
 }
 EYES = {"dot": (0.050, 0.075, 0.085), "earl": (0.055, 0.033, 0.014), "harry": (0.075, 0.095, 0.105), "howard": (0.070, 0.085, 0.080)}
 
@@ -146,7 +146,7 @@ def earl(fig, scalp, m, rng):
 def howard(fig, scalp, m, rng):
     """Combed straight back with a wet comb, or by the river."""
     short(fig, scalp, m, rng, (0.052, 0.042, 0.035), (0.24, 0.225, 0.21), part=9, tall=0.55, grayer=2.0, oil=0.20, long=1.35, floats=True)
-    return dict(brow=(0.066, 0.055, 0.047), lash=(0.022, 0.018, 0.016), lashes=(80, 0.55, 0.00026), hairs=430, long=0.0092)
+    return dict(brow=(0.060, 0.043, 0.032), lash=(0.022, 0.018, 0.016), lashes=(80, 0.55, 0.00026), hairs=300, long=0.0098)
 
 
 def short(fig, scalp, m, rng, dark, gray=(0.20, 0.185, 0.17), part=0.036, tall=1.0, grayer=1.0, oil=0.13, long=1.0, floats=False):

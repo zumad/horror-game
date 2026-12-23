@@ -634,8 +634,7 @@ void OfficePlace::buildDesk() {
     const mat4 fold = place({-0.02f, top + 0.004f, -0.88f}, -0.22f);
     for (float s : {-1.0f, 1.0f}) solid.add(box({0.098f, 0.007f, 0.092f}, 0.003f).paint(M_LEATHER, vec3(0.55f)), fold * place({s * 0.050f, 0.005f, 0}, 0, vec3(1), 0, s * 0.10f));
     solid.add(sheetOfPaper(0.052f, 0.070f, vec3(0.75f, 0.68f, 0.56f)), fold * place({0.050f, 0.0145f, 0}, 0, vec3(1), 0, 0.10f));
-    solid.add(sheetOfPaper(0.040f, 0.055f, vec3(0.20f, 0.17f, 0.14f)), fold * place({0.050f, 0.0155f, 0}, 0, vec3(1), 0, 0.10f));
-    solid.add(lathe({{0.0f, 0.0006f}, {0.0085f, 0.0f}}, 12).paint(M_PAPER, vec3(0.55f, 0.47f, 0.38f)), fold * place({0.050f, 0.0163f, -0.008f}));
+    solid.add(picture("assets/people/girl.jpg", 0.042f, 0.057f, 56), fold * place({0.050f, 0.0155f, 0}, 0, vec3(1), 0, 0.10f) * place({}, 0, vec3(1), -PI / 2));
     const vec3 photo = vec3(fold * vec4(0.05f, 0.015f, 0, 1));
     things.push_back({"photo", photo, 0.14f, 1.9f, photo + vec3(0.02f, 0.42f, 0.18f), true, true});
 

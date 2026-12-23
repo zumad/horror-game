@@ -150,7 +150,8 @@ private:
 };
 
 // Faces with an edge longer than this are halved until there are none, neighbors the same way, so no gap opens.
-void cut(Mesh& m, vec3 lo, vec3 hi, float finest) {
+template <class F>
+void cut(Mesh& m, vec3 lo, vec3 hi, F finest) {
     std::vector<uint32_t> todo, done;
     todo.reserve(m.i.size());
     for (size_t k = 0; k < m.i.size(); k += 3) {
@@ -178,7 +179,9 @@ void cut(Mesh& m, vec3 lo, vec3 hi, float finest) {
         todo.resize(todo.size() - 3);
         const vec3 p = m.v[a].p, q = m.v[b].p, r = m.v[c].p;
         const float ab = glm::distance(p, q), bc = glm::distance(q, r), ca = glm::distance(r, p), most = std::max(ab, std::max(bc, ca));
-        if (most <= finest) done.insert(done.end(), {a, b, c});
+        // What an edge may be depends on where its middle is, so that both faces along it say the same.
+        const vec3 middle = 0.5f * (ab > most - 1e-4f ? p + q : bc > most - 1e-4f ? q + r : r + p);
+        if (!(most > finest(middle))) done.insert(done.end(), {a, b, c});
         else if (ab > most - 1e-4f) { const uint32_t h = half(a, b); todo.insert(todo.end(), {a, h, c, h, b, c}); }
         else if (bc > most - 1e-4f) { const uint32_t h = half(b, c); todo.insert(todo.end(), {b, h, a, h, c, a}); }
         else { const uint32_t h = half(c, a); todo.insert(todo.end(), {c, h, b, h, a, b}); }
@@ -226,12 +229,18 @@ float bright(vec3 c) { return glm::dot(c, vec3(0.2126f, 0.7152f, 0.0722f)); }
 void Lightfield::lay(Place& place, const std::function<void(Vertex&)>& wear) {
     if (name.empty()) return;
     Mesh& m = place.solid;
-    cut(m, lo, hi, finest);
+    cut(m, lo, hi, [&](vec3 p) {
+        float far = 1;
+        if (closer < 1)
+            for (const Bulb& b : bulbs) far = std::min(far, glm::smoothstep(0.4f, 1.7f, glm::distance(p, b.at)));
+        return finest * glm::mix(closer, 1.0f, far);
+    });
     if (wear)
         for (Vertex& v : m.v)
             if (glm::all(glm::greaterThan(v.p, lo)) && glm::all(glm::lessThan(v.p, hi))) wear(v);
     middle_ = vec3(0);
-    for (const Vertex& v : m.v) middle_ += v.p / static_cast<float>(m.v.size());
+    for (const Vertex& v : m.v)
+        if (glm::dot(v.p, v.p) < 1e9f) middle_ += v.p / static_cast<float>(m.v.size());
     if (!again) {
         try {
             if (unpack(asset("assets/light/" + name + ".light"), m.v.size(), middle_)) return;
@@ -248,7 +257,7 @@ void Lightfield::solve(const Place& place, int rays, int steps) {
     for (size_t k = 0; k < m.i.size(); k += 3) {
         const Vertex &a = m.v[m.i[k]], &b = m.v[m.i[k + 1]], &c = m.v[m.i[k + 2]];
         const vec3 l = glm::min(a.p, glm::min(b.p, c.p)), h = glm::max(a.p, glm::max(b.p, c.p));
-        if (glm::any(glm::greaterThan(l, hi + more)) || glm::any(glm::lessThan(h, lo - more)) || static_cast<int>(a.material) == M_GLOW) continue;
+        if (glm::any(glm::greaterThan(l, hi + more)) || glm::any(glm::lessThan(h, lo - more)) || static_cast<int>(a.material) == M_GLOW || !(glm::dot(l, l) + glm::dot(h, h) < 1e9f)) continue;
         const vec3 tint = vec3(a.tint + b.tint + c.tint) / 3.0f;
         all.push_back({a.p, b.p - a.p, c.p - a.p, a.n + b.n + c.n, glm::min(kBack[layerOf(static_cast<int>(a.material + 0.5f))] * tint, vec3(0.85f)), {m.i[k], m.i[k + 1], m.i[k + 2]}});
     }
@@ -286,8 +295,7 @@ void Lightfield::solve(const Place& place, int rays, int steps) {
         return sum;
     };
     const auto greatLight = [&](vec3 p, vec3 n) {  // for a great light of one; its color comes when it is drawn
-        if (great.w < 0.5f) return 0.0f;
-        const vec3 to = vec3(great) - p;
+        const vec3 to = great.w < 0.5f ? vec3(great) * 60.0f : vec3(great) - p;  // the moon, or a lamp
         const float d2 = glm::dot(to, to), d = std::sqrt(d2), nl = glm::dot(n, to) / d;
         const vec4 c = place.keyView * vec4(p, 1);
         if (nl <= 0 || c.w <= 0 || std::max(std::abs(c.x), std::abs(c.y)) > c.w) return 0.0f;

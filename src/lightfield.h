@@ -26,6 +26,7 @@ struct Lightfield {
                                // and only what it throws back from the walls is counted here, in the second layer
     glm::vec3 sky{0};          // what comes in through the holes
     float finest = 0.0973f;      // meters from one point to the next on a wide flat wall
+    float closer = 1;          // that much of it right beside a lamp, where the light falls off fast
     float cell = 0.22f;        // and in the air
 
     // What came out: for every vertex of the solid, two layers of light, the cube root of it, as parts of `most`.

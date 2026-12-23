@@ -29,6 +29,23 @@ def lamp(at, to, power, size, color):
     aim(o, at, to)
 
 
+def creased(t, b):
+    """Cloth that has been worn all day: pulled and folded, and woven out of something."""
+    where = t.nodes.new("ShaderNodeTexCoord")
+    last = None
+    for scale, detail, bend, deep, strong in ((7.0, 3.0, 1.6, 0.030, 0.55), (26.0, 4.0, 1.0, 0.006, 0.45), (900.0, 1.0, 0.0, 0.0005, 0.5)):
+        n = t.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Distortion"].default_value = scale, detail, bend
+        t.links.new(where.outputs["Object"], n.inputs["Vector"])
+        up = t.nodes.new("ShaderNodeBump")
+        up.inputs["Distance"].default_value, up.inputs["Strength"].default_value = deep, strong
+        t.links.new(n.outputs[0], up.inputs["Height"])
+        if last:
+            t.links.new(last.outputs[0], up.inputs["Normal"])
+        last = up
+    t.links.new(last.outputs[0], b.inputs["Normal"])
+
+
 def show(name, parts):
     """Puts a figure's parts into the scene. name: whose painted skin the face has."""
     materials = {}
@@ -61,6 +78,8 @@ def show(name, parts):
                 t.links.new(tint.outputs[0], b.inputs["Base Color"])
                 b.inputs["Roughness"].default_value = {make.F.ENAMEL: 0.08, make.F.EYE: 0.06, make.F.LEAD: 0.3, make.F.SKIN: 0.5, make.F.STRAND: 0.45}.get(kind, 0.92)
                 b.inputs["Metallic"].default_value = 1.0 if kind == make.F.LEAD else 0.0
+                if kind == make.F.CLOTH:
+                    creased(t, b)
             if kind in (make.F.FACE, make.F.SKIN):
                 b.inputs["Subsurface Weight"].default_value = 0.35
                 b.inputs["Subsurface Radius"].default_value = (1, 0.3, 0.15)

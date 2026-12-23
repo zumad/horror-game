@@ -89,6 +89,7 @@ Arguments parse(int argc, char** argv) {
         else if (s == "--hold-back") a.auto_.holdBack = true;
         else if (s == "--scene") a.auto_.scene = std::atoi(next().c_str());
         else if (s == "--shots") a.auto_.shots = next();
+        else if (s == "--only") a.auto_.only = next();
         else if (s == "--sound") a.auto_.sound = next();
         else if (s == "--windowed") a.windowed = true;
         else if (s == "--light") a.light = next();
@@ -161,18 +162,21 @@ int run(const Arguments& args) {
     GatehousePlace yard;
     StreetPlace street;
     SchoolPlace ruin(false), lesson(true);
+    MeetingPlace hollow(false), meeting(true);
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
     const bool pictures = !args.autoplay || !args.auto_.shots.empty();
     std::thread midnight([&] { counter.build(); });
     std::thread uphill([&] { street.build(); });
     std::thread top([&] { ruin.build(), lesson.build(); });
+    std::thread hill([&] { hollow.build(), meeting.build(); });
     world.build();
     room.build();
     yard.build();
     midnight.join();
     uphill.join();
     top.join();
+    hill.join();
     sounds.join();
     Renderer renderer;
     if (pictures) {
@@ -184,6 +188,8 @@ int run(const Arguments& args) {
         renderer.load(street, ui);
         renderer.load(ruin, ui);
         renderer.load(lesson, ui);
+        renderer.load(hollow, ui);
+        renderer.load(meeting, ui);
     }
     Office office(room);
     Diner diner(counter);
@@ -191,7 +197,8 @@ int run(const Arguments& args) {
     WellHouse wellhouse(world);
     PostOffice postoffice(street);
     School school(ruin, lesson);
-    Game game({office, diner, gatehouse, wellhouse, postoffice, school}, audio, pictures ? &renderer : nullptr, settings);
+    Meetinghouse meetinghouse(hollow, meeting);
+    Game game({office, diner, gatehouse, wellhouse, postoffice, school, meetinghouse}, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
     audio.weather(settings.weather);
 
@@ -308,6 +315,8 @@ static int light(const std::string& folder, int rays, const std::string& room) {
     const auto wanted = [&](const char* name) { return room.empty() || room == name; };
     if (wanted("office")) { OfficePlace p; p.build(); keep(p); }
     if (wanted("gatehouse")) { GatehousePlace p; p.build(); keep(p); }
+    if (wanted("school")) { SchoolPlace p(true); p.build(); keep(p); }
+    if (wanted("meetinghouse")) { MeetingPlace p(true); p.build(); keep(p); }
     if (wanted("diner")) { DinerPlace p; p.build(); keep(p); }
     return 0;
 }

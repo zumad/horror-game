@@ -318,8 +318,7 @@ void GatehousePlace::buildRoom() {
     // The last day, framed.
     const vec3 pic(kX - 0.006f, 1.58f, 0.62f);
     block(solid, pic - vec3(0.004f, 0.19f, 0.26f), pic + vec3(0.004f, 0.19f, 0.26f), M_PAPER, vec3(0.42f, 0.36f, 0.26f));
-    block(solid, pic - vec3(0.0052f, 0.135f, 0.20f), pic + vec3(0.0052f, 0.135f, 0.20f), M_PAPER, vec3(0.15f, 0.125f, 0.09f));
-    for (int k = 0; k < 26; ++k) solid.add(ball(0.0062f, 6).paint(M_PAPER, vec3(0.42f, 0.36f, 0.27f)), place(pic + vec3(-0.0045f, -0.045f + 0.022f * (k % 3), -0.165f + 0.0131f * k)));
+    solid.add(picture("assets/people/lastday.jpg", 0.42f, 0.257f), place(pic + vec3(-0.0050f, 0.025f, 0), -PI / 2));
     for (float e : {-1.0f, 1.0f}) {
         block(solid, pic + vec3(-0.012f, e * 0.20f - 0.013f, -0.275f), pic + vec3(0.006f, e * 0.20f + 0.013f, 0.275f), M_VARNISH, vec3(0.35f));
         block(solid, pic + vec3(-0.012f, -0.20f, e * 0.268f - 0.013f), pic + vec3(0.006f, 0.20f, e * 0.268f + 0.013f), M_VARNISH, vec3(0.35f));

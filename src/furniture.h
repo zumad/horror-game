@@ -8,7 +8,7 @@
 void block(Mesh& m, glm::vec3 lo, glm::vec3 hi, Material mat, glm::vec3 tint = glm::vec3(1), float wet = 0, float bevel = 0);
 void rod(Mesh& m, std::vector<glm::vec3> way, float r, Material mat, glm::vec3 tint = glm::vec3(1), float wet = 0, int sides = 8);
 Mesh ball(float r, int sides = 14);
-Mesh picture(const std::string& asset, float w, float h);  // a photograph, facing +z, good enough for across a room
+Mesh picture(const std::string& asset, float w, float h, int across = 210);  // a photograph, facing +z, that many dots wide: good enough for across a room
 Mesh sheetOfPaper(float w, float d, glm::vec3 tint);
 
 Mesh cushion(glm::vec3 size, float round, float puff);  // for anything upholstered: puff is how full the middle is

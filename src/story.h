@@ -38,6 +38,7 @@ struct FindingDef {
     std::vector<std::string> needs;  // ids of the ExamineDefs whose facts it rests on
     std::vector<Line> onSolved;
     std::string fades = {};  // the word where it starts to fade once it is told, empty when all of it goes
+    bool carried = false;    // he came in with it: there is nothing to fill in, only somebody to tell
 };
 
 struct CallChoice {
@@ -74,6 +75,7 @@ const SceneScript& gatehouseScript();
 const SceneScript& wellhouseScript();
 const SceneScript& postScript();
 const SceneScript& schoolScript();
+const SceneScript& meetingScript();
 
 // The card beside the key board, as it was typed. Since then the crane key has been thrown
 // away and every key after it moved up one hook.

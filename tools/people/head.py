@@ -19,8 +19,8 @@ LOOKS = {
     "harry": dict(photo={"old_caucasian_male": 1.0}, age=1.0, skin=(0.485, 0.325, 0.245), ruddy=0.95, blush=0, freckles=0.4, spots=0.85, tired=0.9, shadow=0, forehead=1.0, frown=0.55, crow=1.15, under=1.1,
                   laugh=1.1, pucker=0.75, neck=1.2, beard=0.35, stubble_tint=(0.45, 0.43, 0.41), scalp=0.35, root=(0.40, 0.36, 0.33), lip=(0.43, 0.235, 0.200), lipstick=False, oily=0.9, brow=(0.36, 0.33, 0.30)),
     # Three days wet and two unshaved.
-    "howard": dict(photo={"old_caucasian_male": 0.5, "middleage_caucasian_male": 0.5}, age=0.60, skin=(0.435, 0.312, 0.255), ruddy=0.35, blush=0, freckles=0.3, spots=0.25, tired=1.15, shadow=0.2, forehead=0.95, frown=0.45, crow=0.9, under=1.0,
-                   laugh=0.9, pucker=0.35, neck=0.8, beard=1.0, stubble_tint=(0.17, 0.16, 0.155), scalp=0.6, root=(0.085, 0.072, 0.064), lip=(0.35, 0.225, 0.215), lipstick=False, oily=1.9, brow=(0.075, 0.062, 0.054)),
+    "howard": dict(brows=0.34, photo={"old_caucasian_male": 0.5, "middleage_caucasian_male": 0.5}, age=0.60, skin=(0.435, 0.312, 0.255), ruddy=0.35, blush=0, freckles=0.3, spots=0.25, tired=1.15, shadow=0.2, forehead=0.95, frown=0.45, crow=0.9, under=1.0,
+                   laugh=0.9, pucker=0.35, neck=0.8, beard=1.0, stubble_tint=(0.17, 0.16, 0.155), scalp=0.6, root=(0.085, 0.072, 0.064), lip=(0.35, 0.225, 0.215), lipstick=False, oily=1.5, brow=(0.085, 0.060, 0.045)),
 }
 
 

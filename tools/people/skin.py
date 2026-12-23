@@ -88,7 +88,8 @@ def unwrap(obj, seams):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def bake(obj, kind, samples=1, margin=24, size=SIZE):
+def bake(obj, kind, samples=1, margin=24):
+    size = SIZE
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -161,7 +162,7 @@ def paint(p, n, ao, masks, m, who):
     h = np.zeros(x.shape, np.float32)
     rough_skin = np.clip(0.55 + 0.6 * blob(p, m.nose, (0.026, 0.026, 0.05)) + 0.35 * fbm(p, 60, 2, 9), 0.2, 1.2)
     cells = cKDTree(who["pores"])
-    d1, _ = cells.query(p.reshape(-1, 3), k=1, workers=-1)
+    d1, _ = cells.query(p.reshape(-1, 3), k=1, workers=2)
     pores = bump(d1.reshape(x.shape), 0.00030)
     h -= 0.000060 * pores * rough_skin * (1 - 0.9 * lips)
     h += 0.000022 * noise(p, 1500, 5) + 0.000030 * noise(p, 800, 6)
@@ -264,7 +265,7 @@ def paint(p, n, ao, masks, m, who):
     # The scalp under the hair.
     scalp = masks["scalp"][..., None]
     c = c * (1 - scalp * who["scalp"]) + scalp * who["scalp"] * np.array(who["root"], np.float32)
-    brow = (0.62 * masks["brow"] * (0.8 + 0.35 * noise(p, 520, 88)))[..., None]
+    brow = (who.get("brows", 0.62) * masks["brow"] * (0.8 + 0.35 * noise(p, 520, 88)))[..., None]
     c = c * (1 - brow) + brow * np.array(who["brow"], np.float32)
     # Lips.
     lip = np.array(who["lip"], np.float32) * (1 + 0.16 * fbm(p, (700, 120, 200), 2, 91) - 0.25 * bump(y - down + 0.0005, 0.0022))[..., None]

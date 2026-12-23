@@ -122,6 +122,32 @@ static void onlyTheWatchSaysSheIsDead() {
     CHECK(s.leave() && !s.script().leaving.empty() && !s.script().notYet.empty());
 }
 
+static void theBookIsAllItTakes() {
+    Story s(meetingScript());
+    const FindingDef& f = s.script().finding;
+    std::set<std::string> ids;
+    for (const auto& e : s.script().examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.lines.empty() && !e.prompt.empty());
+    }
+    // He walks in with the sentence. It has no gaps, and it is the one he wrote in the schoolroom.
+    CHECK(f.carried && f.gaps.empty() && f.text.size() == 1 && s.findingState() == FindingState::Solved);
+    const FindingDef& school = schoolScript().finding;
+    CHECK(f.text[0].rfind(school.text[0] + school.gaps[0].options[0] + school.text[1] + school.gaps[1].options[1], 0) == 0);
+    for (const auto& e : s.script().examines)
+        if (e.id != "book") s.examine(e.id);
+    CHECK(s.stage() == Stage::Searching);
+    s.examine("book");
+    CHECK(s.stage() == Stage::Solved && s.findingState() == FindingState::Solved);
+    for (const char* id : {"no-chest", "no-bar", "no-water", "no-coil", "no-ring", "no-down", "no-up", "no-down-bar", "no-book", "no-answer", "no-lamp", "no-hale", "deaf", "rising", "up-already", "down-already", "off-it-goes", "up-it-comes"})
+        CHECK(s.script().asides.count(id) == 1);
+    s.ring();
+    s.pickUp();
+    CHECK(s.script().call.choices.size() == 2 && s.script().call.choices[1].lines.back().pause >= 10);  // it is a long wait
+    CHECK(s.choose(0).reports && s.findingState() == FindingState::Told);
+    CHECK(s.leave() && !s.script().leaving.empty() && !s.script().notYet.empty());
+}
+
 static void theDinerIsWellFormed() {
     Story s(dinerScript());
     std::set<std::string> ids;
@@ -271,6 +297,7 @@ int main() {
     theDinerIsWellFormed();
     thePostOfficeAddsUp();
     onlyTheWatchSaysSheIsDead();
+    theBookIsAllItTakes();
     theDinerIsMissingFour();
     whatIsMissingHasAName();
     theGatehouseIsWellFormed();

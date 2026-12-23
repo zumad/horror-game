@@ -28,12 +28,12 @@ void block(Mesh& m, vec3 lo, vec3 hi, Material mat, vec3 tint, float wet, float 
 void rod(Mesh& m, std::vector<vec3> way, float r, Material mat, vec3 tint, float wet, int sides) {
     m.add(tube(way, {r}, sides).paint(mat, tint, wet));
 }
-Mesh picture(const std::string& name, float w, float h) {
+Mesh picture(const std::string& name, float w, float h, int across) {
     const std::string file = asset(name);
     int wide = 0, high = 0, n = 0;
     unsigned char* data = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(file.data()), static_cast<int>(file.size()), &wide, &high, &n, 1);
     if (!data) throw std::runtime_error("cannot read " + name);
-    const int across = 210, down = static_cast<int>(across * h / w);
+    const int down = static_cast<int>(static_cast<float>(across) * h / w);
     Mesh m = sheet(down, across, [=](float u, float v) { return vec3((v - 0.5f) * w, (u - 0.5f) * h, 0); });
     m.paint(M_PAPER);
     for (Vertex& v : m.v) {  // the average of a few dots of it, on old paper

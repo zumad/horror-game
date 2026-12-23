@@ -131,4 +131,8 @@ def smile(much, open=0.0, teeth=0.0, squint=0.5):
 
 
 CAST = {"dot": DOT, "earl": EARL, "harry": HARRY, "howard": HOWARD}
-TEAM = {"carl": (CARL, smile(1.2, squint=0.6)), "team-earl": (EARL, smile(1.35, 0.12, 0.6)), "frank": (FRANK, smile(1.4, 0.14, 0.6)), "lou": (LOU, smile(1.3, squint=0.35)), "sonny": (SONNY, smile(1.4, 0.28, 0.6, 0.6))}
+AWAKE = {"eyeWideLeft": 0.45, "eyeWideRight": 0.38, "browDownLeft": 0.18, "browDownRight": 0.24}  # for a flash
+TEAM = {
+    "carl": (CARL, {**smile(1.05, squint=0.15), **AWAKE}), "team-earl": (EARL, {**smile(1.15, 0.12, 0.65, 0.10), **AWAKE}), "frank": (FRANK, {**smile(1.2, 0.14, 0.7, 0.12), **AWAKE}),
+    "lou": (LOU, {**smile(0.90, squint=0.05), **AWAKE}), "sonny": (SONNY, {**smile(1.15, 0.26, 0.75, 0.15), **AWAKE}),
+}
