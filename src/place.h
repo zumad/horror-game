@@ -6,6 +6,7 @@
 
 #include <glm/glm.hpp>
 
+#include "figure.h"
 #include "geometry.h"
 
 struct Heightmap {
@@ -54,6 +55,7 @@ struct Place {
     Air air = Air::Valley;
     Mesh solid, terrain, horizon, floor, figure;
     std::vector<Mesh> props;         // things that can be picked up, drawn where the View says
+    std::vector<Figure> people;      // drawn where, and how, the View says
     Heightmap ground, silt;
     std::vector<Decal> decals;
     std::vector<Thing> things;

@@ -1,10 +1,12 @@
 #include "common.glsl"
 in vec3 vWorld, vLocal, vNormal;
 in vec4 vTint;
+in vec2 vUv;
 flat in int vMaterial, vGrain;
 uniform mat4 uModel;
 uniform vec3 uEye;
 uniform sampler2DArray uColors, uNormals;
+uniform sampler2D uSkin, uRelief;     // a painted face: sqrt color; bend of the surface and roughness
 uniform int uGround;               // 1: the lake bed or the room's floor, with a heightmap
 uniform sampler2D uHeightmap;      // r: height, g: wet
 uniform vec4 uHeightmapRect;       // x0, z0, 1 / width, 1 / depth
@@ -33,7 +35,35 @@ void main() {
     vec3 bent;
     float layer = float(vMaterial);
 
-    if (uGround == 1) {
+    if (vMaterial == 28) {  // an eye: always wet, and it lets a little light through, like skin
+        color = vec4(sqrt(vTint.rgb), 0.10);
+        bent = n;
+        wet = 0.0;
+    } else if (vMaterial >= 26) {
+        // Along the texture's two directions, on the surface as it is now.
+        vec3 face = normalize(mat3(uModel) * n), dx = dFdx(vWorld), dy = dFdy(vWorld);
+        vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+        vec3 a = cross(dy, face), b = cross(face, dx), t = a * ux.x + b * uy.x, s = a * ux.y + b * uy.y;
+        float fit = inversesqrt(max(max(dot(t, t), dot(s, s)), 1e-20));
+        if (vMaterial == 26) {
+            vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+            vec3 relief = texture(uRelief, uv).rgb;
+            vec2 m = (relief.xy * 2.0 - 1.0) * 1.25;
+            color = vec4(texture(uSkin, uv).rgb, relief.b);
+            bent = face + (t * m.x + s * m.y) * fit;
+        } else {
+            // A lock of hair: strands that end one by one toward the tip.
+            float id = vTint.a * 97.0, x = vUv.x * 9.0 + id, strand = noise(vec3(x, vUv.y * 1.5, id)), fine = noise(vec3(x * 2.7, vUv.y * 2.5, id + 7.0));
+            float edge = 1.0 - abs(vUv.x * 2.0 - 1.0), width = max(fwidth(vUv.x) * 9.0, 0.0);
+            if (width < 1.2 && strand * 0.75 + 0.35 * edge < 0.12 + 0.55 * vUv.y * vUv.y) discard;
+            color = vec4(sqrt(vTint.rgb * mix(0.45, 1.35, mix(0.5 * (strand + fine), 0.5, clamp(width - 0.6, 0.0, 1.0)))), mix(0.40 + 0.18 * fine, 0.72, clamp(width - 0.3, 0.0, 1.0)));
+            // Seen across, a strand is a cylinder: light runs along it.
+            vec3 along = normalize(s + 1e-9), round = normalize(view - along * dot(view, along) + 1e-6);
+            bent = normalize(mix(face, round, 0.35) + along * 0.35 * (strand - 0.5));
+        }
+        bent = transpose(mat3(uModel)) * normalize(bent);
+        wet = 0.0;
+    } else if (uGround == 1) {
         vec2 uv = (vWorld.xz - uHeightmapRect.xy) * uHeightmapRect.zw;
         vec2 texel = 1.0 / vec2(textureSize(uHeightmap, 0));
         bool on = all(greaterThan(uv, texel)) && all(lessThan(uv, 1.0 - texel));
@@ -117,5 +147,5 @@ void main() {
     color.a = sqrt(clamp(color.a * color.a + 0.45 * spread, 0.0, 1.0));
 
     oAlbedo = vec4(min(color.rgb, 1.0), color.a);
-    oNormal = vec4(world, vMaterial == 12 ? 0.9 : vMaterial == 23 ? 1.0 : vMaterial == 20 ? -0.25 : 0.0);
+    oNormal = vec4(world, vMaterial == 12 ? 0.9 : vMaterial == 23 ? 1.0 : vMaterial == 20 || vMaterial == 26 || vMaterial == 28 ? -0.25 : 0.0);
 }

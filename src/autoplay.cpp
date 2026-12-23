@@ -247,7 +247,7 @@ void playDiner(Player& p) {
     if (g.aimedAt() != "stool") p.stuck("cannot sit down");
     p.press(&Input::use);
     if (d.state() != State::Talking) p.stuck("nobody talked to him");
-    const auto toward = [&](int who) { return vec3(d.place().stand[who] * glm::vec4(d.place().headAt[who] + vec3(0, 0.08f, 0), 1)); };
+    const auto toward = [&](int who) { return vec3(d.place().stand[who] * glm::vec4(d.place().eyes[who] - vec3(0, 0.03f, 0.05f), 1)); };
     struct Moment { const char* words; int who; const char* name; float wait; };
     const Moment moments[] = {{"Sit down before", 0, "dot", 1.5f}, {"Howard? Sure.", 0, "pouring", 1.7f}, {"He asked me how", 1, "earl", 1.2f}, {"Here? Nobody", 1, "nobody-leaves", 1.0f}, {"We're very happy", 2, "very-happy", 0.6f}, {"You look tired", 0, "tell-the-lake", 1.4f}};
     for (const Moment& m : moments) {

@@ -17,6 +17,7 @@ public:
     void set(const char* name, glm::vec3 v) { glUniform3fv(at(name), 1, &v.x); }
     void set(const char* name, glm::vec4 v) { glUniform4fv(at(name), 1, &v.x); }
     void set(const char* name, const glm::mat4& v) { glUniformMatrix4fv(at(name), 1, GL_FALSE, &v[0][0]); }
+    void set(const char* name, const std::vector<glm::mat4>& v) { glUniformMatrix4fv(at(name), static_cast<GLsizei>(v.size()), GL_FALSE, &v[0][0][0]); }
     void bind(const char* name, int unit, GLuint tex, GLenum target = GL_TEXTURE_2D);
 
 private:

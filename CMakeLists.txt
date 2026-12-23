@@ -33,14 +33,20 @@ target_include_directories(third_party SYSTEM PUBLIC
   third_party/glm third_party/glad third_party/stb third_party/miniaudio)
 target_link_libraries(third_party PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
-# Shaders and fonts are built into the executable, so the game is one file.
+# Shaders, fonts and people are built into the executable, so the game is one file.
 file(GLOB ASSETS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
   assets/shaders/*.glsl assets/fonts/*.ttf)
+file(GLOB BLOBS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
+  assets/people/*.fig assets/people/*.jpg)
 set(EMBEDDED ${CMAKE_BINARY_DIR}/embedded_assets.cpp)
-add_custom_command(OUTPUT ${EMBEDDED}
-  COMMAND ${CMAKE_COMMAND} "-DASSETS=${ASSETS}" -DROOT=${CMAKE_SOURCE_DIR} -DOUT=${EMBEDDED}
+set(EMBEDDED_RC)
+if(MSVC)
+  set(EMBEDDED_RC ${EMBEDDED}.rc)
+endif()
+add_custom_command(OUTPUT ${EMBEDDED} ${EMBEDDED_RC}
+  COMMAND ${CMAKE_COMMAND} "-DASSETS=${ASSETS}" "-DBLOBS=${BLOBS}" -DROOT=${CMAKE_SOURCE_DIR} -DOUT=${EMBEDDED}
           -P ${CMAKE_SOURCE_DIR}/cmake/embed.cmake
-  DEPENDS ${ASSETS} cmake/embed.cmake VERBATIM)
+  DEPENDS ${ASSETS} ${BLOBS} cmake/embed.cmake VERBATIM)
 
 # Story rules: no graphics, no window, unit tested on its own.
 add_library(story STATIC src/story.cpp src/office_script.cpp src/diner_script.cpp src/gatehouse_script.cpp src/wellhouse_script.cpp src/post_script.cpp)
@@ -48,7 +54,7 @@ target_include_directories(story PUBLIC src)
 
 add_executable(water WIN32
   src/main.cpp src/assets.cpp src/gl_util.cpp src/geometry.cpp src/place.cpp src/furniture.cpp src/people.cpp src/diner_people.cpp src/team_photo.cpp src/office_world.cpp src/gatehouse_world.cpp src/diner_world.cpp src/wellhouse_world.cpp src/scenery.cpp src/ruins.cpp src/told.cpp src/street_world.cpp src/postoffice.cpp
-  src/renderer.cpp src/ui.cpp src/audio.cpp src/game.cpp src/office.cpp src/diner.cpp src/gatehouse.cpp src/wellhouse.cpp src/autoplay.cpp ${EMBEDDED})
+  src/renderer.cpp src/ui.cpp src/audio.cpp src/game.cpp src/office.cpp src/diner.cpp src/gatehouse.cpp src/wellhouse.cpp src/autoplay.cpp src/figure.cpp ${EMBEDDED} ${EMBEDDED_RC})
 set_target_properties(water PROPERTIES OUTPUT_NAME WhatTheWaterWasTold)
 target_link_libraries(water PRIVATE story third_party glfw)
 if(MSVC)

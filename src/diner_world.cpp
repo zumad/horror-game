@@ -9,6 +9,7 @@
 #include "furniture.h"
 #include "util.h"
 
+using glm::mat3;
 using glm::mat4;
 using glm::vec2;
 using glm::vec3;
@@ -89,8 +90,7 @@ void DinerPlace::build() {
     windowZ = kFront + 0.11f;
 
     props.resize(PropCount);
-    Mesh sitting;
-    std::future<void> people = std::async(std::launch::async, [&] { buildPeople(sitting); });
+    std::future<void> three = std::async(std::launch::async, [&] { buildPeople(); });
     buildShell();
     buildFront();
     buildCounter();
@@ -98,8 +98,7 @@ void DinerPlace::build() {
     buildBooths();
     buildRight();
     buildOutside();
-    people.get();
-    solid.add(sitting);
+    three.get();
     start = {beside.x, std::atan2(beside.x - 1.5f, beside.z - 2.0f), beside.z};
 }
 
@@ -477,36 +476,16 @@ void DinerPlace::buildRight() {
     pillars.push_back({4.92f, 1.92f, 0.12f});
 }
 
-void DinerPlace::buildPeople(Mesh& sitting) {
-    std::future<Person> a = std::async(std::launch::async, dot), b = std::async(std::launch::async, earl), c = std::async(std::launch::async, harry);
-    Person who[3] = {a.get(), b.get(), c.get()};
+void DinerPlace::buildPeople() {
     dotHome = {0.30f, 0, -1.02f};
     stand[Dot] = place(dotHome);
     stand[Earl] = place({kStools[4], 0, kStoolZ}, PI);
     stand[Harry] = place({-4.95f, 0, 1.60f}, PI / 2);
+    for (const char* name : {"dot", "earl", "harry"}) people.push_back(Figure::load(name));
     for (size_t k = 0; k < 3; ++k) {
-        if (k == Dot) props[Bodies] = std::move(who[k].body);
-        else sitting.add(who[k].body, stand[k]);  // these two never get up
-        props[k * 4 + 1] = std::move(who[k].head.skin);
-        props[k * 4 + 2] = std::move(who[k].head.eye);
-        props[k * 4 + 3] = std::move(who[k].head.lid);
-        who[k].head.skin = who[k].head.eye = who[k].head.lid = {};
-        heads[k] = who[k].head;
-        headAt[k] = who[k].headAt;
-        stoop[k] = who[k].stoop;
+        const auto eye = [&](const char* name) { return people[k].bones[static_cast<size_t>(people[k].bone(name))].at; };
+        eyes[k] = (eye("eye_l") + eye("eye_r")) * 0.5f;
     }
-    DotArm arm = dotArm();
-    props[DotUpper] = std::move(arm.upper);
-    props[DotLower] = std::move(arm.lower);
-    props[DotHold] = std::move(arm.hold);
-    props[DotRest] = std::move(arm.rest);
-    EarlArm other = earlArm();
-    props[EarlUpper] = std::move(other.upper);
-    props[EarlLower] = std::move(other.lower);
-    props[EarlHand] = std::move(other.hand);
-    ring = who[Earl].ring;
-    ringAxis = who[Earl].ringAxis;
-    shoulder = who[Earl].shoulder;
 
     // A pot with a black handle; its origin is where a hand takes it.
     Mesh& pot = props[Pot];
@@ -700,49 +679,31 @@ mat4 DinerPlace::standing(const Acting& a, int who) const {
 }
 
 vec2 DinerPlace::facing(const Acting& a, int who, vec3 point) const {
-    const vec3 eye = headAt[who] + vec3(0, 0.116f, 0.07f), d = vec3(glm::inverse(standing(a, who)) * vec4(point, 1)) - eye;
+    const Figure& f = people[static_cast<size_t>(who)];
+    const vec3 d = glm::transpose(f.bones[static_cast<size_t>(f.bone("head"))].frame) * (vec3(glm::inverse(standing(a, who)) * vec4(point, 1)) - eyes[who]);
     return {std::atan2(d.x, d.z), std::atan2(d.y, glm::length(vec2(d.x, d.z)))};
 }
 
-std::vector<View::Prop> DinerPlace::pose(const Acting& a) const {
-    std::vector<View::Prop> out;
-    const auto turned = [](vec3 about, float left, float up) { return glm::translate(mat4(1), about) * glm::rotate(mat4(1), left, vec3(0, 1, 0)) * glm::rotate(mat4(1), -up, vec3(1, 0, 0)); };
-    for (int who = 0; who < 3; ++who) {
+std::vector<View::Person> DinerPlace::pose(const Acting& a) const {
+    std::vector<View::Person> out;
+    for (size_t who = 0; who < 3; ++who) {
         const Acting::Face& f = a.face[who];
-        const Head& h = heads[who];
-        const size_t first = static_cast<size_t>(who) * 4;
-        const mat4 body = standing(a, who);
-        if (who == Dot) out.push_back({Bodies, body});
-        const mat4 head = body * glm::translate(mat4(1), headAt[who] + vec3(0, 0.0012f, 0) * f.breath) * glm::rotate(mat4(1), stoop[who], vec3(1, 0, 0)) * turned(h.turn, f.turn.x, f.turn.y + 0.006f * f.breath) * glm::translate(mat4(1), -h.turn);
-        out.push_back({first + 1, head, vec4(h.hinge, Head::kShut + 0.20f * f.jaw)});
-        const vec3 gaze = vec3(glm::inverse(head) * vec4(f.gaze, 1));
-        for (int e = 0; e < 2; ++e) {
-            const vec3 d = gaze - h.eyeAt[e];
-            const float left = glm::clamp(std::atan2(d.x, d.z), -0.62f, 0.62f), up = glm::clamp(std::atan2(d.y, glm::length(vec2(d.x, d.z))), -0.45f, 0.35f);
-            out.push_back({first + 2, head * turned(h.eyeAt[e], left, up)});
-            const float lid = glm::mix(glm::clamp(-0.55f * up, -0.05f, 0.22f), Head::kLidShut, f.blink);
-            out.push_back({first + 3, head * glm::translate(mat4(1), h.eyeAt[e]) * glm::scale(mat4(1), vec3(e ? 1 : -1, 1, 1)) * glm::rotate(mat4(1), lid, vec3(1, 0, 0))});
-        }
+        const mat4 body = standing(a, static_cast<int>(who));
+        Figure::Pose p = people[who].still();
+        p.blink = f.blink;
+        p.jaw = 0.45f * f.jaw;
+        people[who].face(p, f.turn.x, f.turn.y + 0.006f * f.breath, 0, vec3(glm::inverse(body) * vec4(f.gaze, 1)));
+        out.push_back({who, body, std::move(p)});
     }
-    const mat4 her = standing(a, Dot);
     for (int k = 0; k < 2; ++k) {
-        const float s = k ? -1.0f : 1.0f;
         const Acting::Arm& arm = a.arm[k];
-        const Reach r = reach(kDotShoulder * vec3(s, 1, 1), arm.wrist, kDotUpper, kDotLower, {s * 0.75f, -0.75f, -0.45f});
-        out.push_back({DotUpper, her * r.upper});
-        out.push_back({DotLower, her * r.lower});
-        const vec3 wrist = vec3(r.lower * vec4(0, -kDotLower, 0, 1));
-        const mat4 hand = handAt(wrist, arm.fingers, arm.palm);
-        out.push_back({arm.hold ? DotHold : DotRest, her * (k ? hand : hand * glm::scale(mat4(1), vec3(-1, 1, 1)))});
+        people[Dot].arm(out[Dot].pose, k ? 'r' : 'l', arm.wrist, arm.fingers, arm.palm, {k ? -0.75f : 0.75f, -0.6f, -0.35f}, k ? 0.0f : arm.grip);
     }
     // Finger and thumb on the ring; the rest of the arm follows.
-    const vec3 fingers = glm::rotate(mat4(1), a.ring, ringAxis) * vec4(0.72f, -0.10f, 0.60f, 0), palm = glm::rotate(mat4(1), a.ring, ringAxis) * vec4(0.05f, -1, 0.05f, 0);
-    mat4 hand = handAt(vec3(0), fingers, palm);
-    const vec3 wrist = ring - vec3(hand * vec4(kEarlPinch, 0));
-    hand[3] = vec4(wrist, 1);
-    const Reach r = reach(shoulder, wrist, kEarlUpper, kEarlLower, {-0.8f, -0.6f, -0.2f});
-    out.push_back({EarlUpper, stand[Earl] * r.upper});
-    out.push_back({EarlLower, stand[Earl] * r.lower});
-    out.push_back({EarlHand, stand[Earl] * hand});
+    const Figure& earl = people[Earl];
+    const Figure::Bone& hand = earl.bones[static_cast<size_t>(earl.bone("hand_r"))];
+    const vec3 ring = earl.spots.at("ring");
+    const mat3 turn(glm::rotate(mat4(1), a.ring, earl.spots.at("ringaxis")));
+    earl.arm(out[Earl].pose, 'r', ring + turn * (hand.at - ring), turn * hand.frame[1], turn * hand.frame[0], {-0.8f, -0.6f, -0.2f}, 0);
     return out;
 }

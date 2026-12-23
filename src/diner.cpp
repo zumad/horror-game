@@ -23,10 +23,10 @@ const vec3 kPotRest(-0.205f, 1.052f, 0.262f);                       // the handl
 const vec3 kUnder(0.24f, 0.80f, 0.13f);                             // where the clean mugs are
 
 // What Dot's hands do.
-const Arm kRest{{0.115f, 0.994f, 0.315f}, {-0.62f, -0.05f, 1}, {0, -1, 0}, false};
-Arm onHandle(vec3 grip) { return {grip - vec3(0.030f, 0, 0.088f), {0, 0, 1}, {1, 0, 0}, true}; }
-Arm onMug(vec3 foot) { return {foot + vec3(0.047f, 0.046f, -0.086f), {-0.12f, 0, 1}, {-1, 0, -0.12f}, true}; }
-Arm between(const Arm& a, const Arm& b, float t) { return {glm::mix(a.wrist, b.wrist, t), glm::normalize(glm::mix(glm::normalize(a.fingers), glm::normalize(b.fingers), t)), glm::normalize(glm::mix(glm::normalize(a.palm), glm::normalize(b.palm), t)), t < 0.5f ? a.hold : b.hold}; }
+const Arm kRest{{0.115f, 0.994f, 0.315f}, {-0.62f, -0.05f, 1}, {0, -1, 0}, 0};
+Arm onHandle(vec3 grip) { return {grip - vec3(0.030f, 0, 0.088f), {0, 0, 1}, {1, 0, 0}, 0}; }
+Arm onMug(vec3 foot) { return {foot + vec3(0.047f, 0.046f, -0.086f), {-0.12f, 0, 1}, {-1, 0, -0.12f}, 1}; }
+Arm between(const Arm& a, const Arm& b, float t) { return {glm::mix(a.wrist, b.wrist, t), glm::normalize(glm::mix(glm::normalize(a.fingers), glm::normalize(b.fingers), t)), glm::normalize(glm::mix(glm::normalize(a.palm), glm::normalize(b.palm), t)), glm::mix(a.grip, b.grip, t)}; }
 }  // namespace
 
 void Diner::enter(Game& g) {
@@ -42,7 +42,7 @@ void Diner::enter(Game& g) {
     mugs_[0] = {place_.cold + vec3(0, 0.006f, 0), 0.92f, true, false};
     mugs_[1] = {};
     acting_ = {};
-    for (int k = 0; k < 3; ++k) mind_[k] = {}, mind_[k].blinkIn = chance(1, 4), mind_[k].idle = mind_[k].gaze = vec3(place_.stand[k] * vec4(place_.headAt[k] + vec3(0, 0, 1.5f), 1));
+    for (int k = 0; k < 3; ++k) mind_[k] = {}, mind_[k].blinkIn = chance(1, 4), mind_[k].idle = mind_[k].gaze = vec3(place_.stand[k] * vec4(place_.eyes[k] + vec3(0, 0, 1.5f), 1));
     g.audio().play(Sound::CarDoor, 0.7f);
     g.since(-1.6f);
     g.hush(5.2f);
@@ -111,7 +111,7 @@ void Diner::targets(const Game&, std::vector<Thing>& out) const {
     out.push_back({"door", {3.95f, 1.10f, kLine}, 0.55f, 1.8f, {}, false, true});
     const float size[3] = {0.24f, 0.24f, 0.24f}, reach[3] = {2.4f, 1.6f, 1.6f};
     const char* id[3] = {"dot", "earl", "harry"};
-    for (int k = 0; k < 3; ++k) out.push_back({id[k], vec3(place_.standing(acting_, k) * vec4(place_.headAt[k] + vec3(0, 0.06f, 0), 1)), size[k], reach[k], {}, false, true});
+    for (int k = 0; k < 3; ++k) out.push_back({id[k], vec3(place_.standing(acting_, k) * vec4(place_.eyes[k] - vec3(0, 0.05f, 0.07f), 1)), size[k], reach[k], {}, false, true});
 }
 
 void Diner::step(Game& g, vec2 foot, bool left) {
@@ -216,7 +216,7 @@ void Diner::look(const Game& g, float dt) {
     const Line* l = g.line();
     const int speaker = !l ? -1 : l->who == Voice::Dot ? P::Dot : l->who == Voice::Earl ? P::Earl : l->who == Voice::Harry ? P::Harry : -1;
     const bool asked = l && l->who == Voice::Walt, seen = state_ != State::Arriving && state_ != State::Outside;
-    const auto face = [&](int who) { return vec3(place_.standing(acting_, who) * vec4(place_.headAt[who] + vec3(0, 0.10f, 0.05f), 1)); };
+    const auto face = [&](int who) { return vec3(place_.standing(acting_, who) * vec4(place_.eyes[who], 1)); };
     stare_ = std::max(0.0f, stare_ - dt);
     chuckle_ += dt;
 
@@ -285,15 +285,19 @@ void Diner::serve(Game& g, float dt) {
 
     const mat4 back = glm::inverse(place_.standing(acting_, P::Dot));
     const vec3 there = vec3(back * vec4(serveAt_, 1));
-    Arm left = kRest, right = onHandle(kPotRest);
+    P::Acting upright = acting_;
+    upright.lean = 0;
+    Arm rest = kRest;  // on the counter, however far she leans
+    rest.wrist = vec3(back * place_.standing(upright, P::Dot) * vec4(kRest.wrist, 1));
+    Arm left = rest, right = onHandle(kPotRest);
     vec3 grip = kPotRest;
     float tilt = 0;
     stream_ = 0;
     if (on) {
         const float carry = clear_ ? ss(1.65f, 2.45f, t) : 1.0f, bring = ss(2.9f, 3.8f, t);
         const vec3 arc(0, 0.05f, 0), held = t < 2.7f ? glm::mix(there, kUnder, carry) + arc * std::sin(kPi * carry) : glm::mix(kUnder, there, bring) + arc * std::sin(kPi * bring);
-        if (clear_ && t < 2.7f) left = between(kRest, onMug(held), ss(0.7f, 1.5f, t));
-        else left = between(t < 3.4f ? onMug(kUnder) : kRest, onMug(held), t < 3.4f ? ss(2.4f, 3.0f, t) : ss(4.7f, 4.0f, t));
+        if (clear_ && t < 2.7f) left = between(rest, onMug(held), ss(0.7f, 1.5f, t));
+        else left = between(t < 3.4f ? onMug(kUnder) : rest, onMug(held), t < 3.4f ? ss(2.4f, 3.0f, t) : ss(4.7f, 4.0f, t));
         mug.held = (clear_ && t > 1.55f && t < 2.55f) || (t > 2.75f && t < 3.85f);
         if (clear_ && passed(2.55f)) mug.there = false, mug.full = 0;
         if (passed(2.75f)) mug.there = true, mug.full = 0;
@@ -343,7 +347,8 @@ void Diner::light(Game& g, View& v, float dt) {
     v.grain = inside ? 0.022f : 0.032f;
     v.exposure = eye_ = ease(eye_, inside ? 1.34f : 1.95f, inside ? 1.6f : 0.8f, dt);
 
-    v.props = place_.pose(acting_);
+    v.people = place_.pose(acting_);
+    v.props.clear();
     v.props.push_back({P::FrontDoor, glm::rotate(glm::translate(mat4(1), {P::kDoor1 - 0.055f, 0, kLine}), kPi - 1.45f * ss(0, 1, front_), vec3(0, 1, 0))});
     v.props.push_back({P::Pot, pot_});
     for (const Mug& m : mugs_) {

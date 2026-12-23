@@ -66,7 +66,7 @@ Mesh& Mesh::add(const Mesh& m, const mat4& t) {
     for (Vertex x : m.v) {
         x.p = vec3(t * glm::vec4(x.p, 1));
         x.n = glm::normalize(nm * x.n);
-        if (x.bend <= 0 && (x.material == M_WOOD || x.material == M_VARNISH)) x.bend = turned[static_cast<int>(-x.bend)];
+        if (x.bend <= 0 && (static_cast<int>(x.material) == M_WOOD || static_cast<int>(x.material) == M_VARNISH)) x.bend = turned[static_cast<int>(-x.bend)];
         v.push_back(x);
     }
     for (size_t k = 0; k + 2 < m.i.size(); k += 3) {

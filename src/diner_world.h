@@ -11,14 +11,10 @@ struct DinerPlace : Place {
     static constexpr float kDoor0 = 3.50f, kDoor1 = 4.40f, kDoorTop = 2.06f;
     static constexpr float kCounter = 0.965f, kTable = 0.745f;                      // their tops
     enum Who { Dot, Earl, Harry };
-    // Four props for each of the three (body, head, eye, lid), then the rest.
-    enum Prop : size_t { Bodies = 0, DotUpper = 12, DotLower, DotHold, DotRest, EarlUpper, EarlLower, EarlHand, Pot, Cup, Coffee, Stream, FrontDoor, PropCount };
+    enum Prop : size_t { Pot, Cup, Coffee, Stream, FrontDoor, PropCount };
 
     glm::mat4 stand[3];                      // where each of the three is, facing +z of their own
-    Head heads[3];                           // hinges and eyes; the meshes have gone to the props
-    glm::vec3 headAt[3];
-    float stoop[3];
-    glm::vec3 ring{0}, ringAxis{0}, shoulder{0};  // on Earl's finger, and his right arm; his own frame
+    glm::vec3 eyes[3];                       // between them, in their own frame, looking straight ahead
     glm::vec3 cold{0}, dotHome{0}, stool{0}; // the second cup, where Dot's feet are, Walt's stool
     glm::vec3 mugs[10], juke{0}, grill{0}, clock{0};
     glm::vec3 beside{0};                     // where he gets out of the car
@@ -33,13 +29,13 @@ struct DinerPlace : Place {
         } face[3];
         struct Arm {
             glm::vec3 wrist{0.17f, 0.992f, 0.33f}, fingers{-0.35f, -0.06f, 1}, palm{0, -1, 0};  // in her own frame, for her left
-            bool hold = false;
+            float grip = 0;       // 0: a hand lying on something, 1: round something. The right never lets go of the pot
         } arm[2];                 // Dot's: left, right. The right is given as it is, not mirrored
         glm::vec3 dot{0};         // where she stands
         float dotTurn = 0, lean = 0;
         float ring = 0;           // how Earl's fingers have it turned
     };
-    std::vector<View::Prop> pose(const Acting& a) const;
+    std::vector<View::Person> pose(const Acting& a) const;
     glm::mat4 standing(const Acting& a, int who) const;
     glm::vec2 facing(const Acting& a, int who, glm::vec3 point) const;  // how far the head has to turn
 
@@ -57,6 +53,6 @@ private:
     void buildBooths();
     void buildRight();
     void buildOutside();
-    void buildPeople(Mesh& sitting);
+    void buildPeople();
     void write(const std::string& s, glm::mat4 at, float h, glm::vec3 color) { decals.push_back({s, at, h, color}); }
 };

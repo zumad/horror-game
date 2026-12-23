@@ -6,6 +6,7 @@
 #include <map>
 #include <string>
 
+#include "figure.h"
 #include "gl_util.h"
 #include "place.h"
 
@@ -28,6 +29,8 @@ struct View {
     float figureY = 0;    // the ground under it
     struct Prop { size_t which; glm::mat4 at; glm::vec4 jaw{0}; };  // jaw: its hinge, and how far it is open
     std::vector<Prop> props;  // a prop that is not listed is not there
+    struct Person { size_t which; glm::mat4 at; Figure::Pose pose; };
+    std::vector<Person> people;  // the place's figures, the same way
     float water = -9;     // level, or far below when there is none
     float time = 0;
     float exposure = 1.6f, fade = 1, dread = 0, gamma = 1, grain = 0.035f;
@@ -52,6 +55,8 @@ private:
     struct Loaded {
         Model solid, terrain, horizon, floor, figure;
         std::vector<Model> props;
+        struct Someone { Model body; GLuint skin = 0, relief = 0; };
+        std::vector<Someone> people;
         std::vector<DecalMesh> decals;
         GLuint groundMap = 0, siltMap = 0;
         glm::vec4 groundRect{0}, siltRect{0};
@@ -59,6 +64,8 @@ private:
     };
 
     static Model upload(const Mesh& m, float cell);
+    static Loaded::Someone upload(const Figure& f);
+    void drawPeople(Shader& s, const View& v, const Loaded& l, const glm::mat4& viewProj);
     void drawModel(const Model& m, const glm::mat4& viewProj, bool cull);
     void makeMaterials(int size);
     void shadeKey(const Loaded& l, Target& shadow, const glm::mat4& view, int size);

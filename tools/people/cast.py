@@ -1,0 +1,60 @@
+"""Who is who: the shape of each person, in MakeHuman's targets."""
+from human import macro
+
+DOT = {
+    **macro("female", 62, muscle=0.40, weight=0.56, height=0.42),
+    # A soft, kind, tired face that smiles for a living.
+    "head/head-round": 0.15, "head/head-oval": 0.25, "head/head-fat-incr": 0.18, "head/head-age-incr": 0.45,
+    "head/head-scale-depth-incr": 0.2, "head/head-scale-horiz-decr": 0.15,
+    "forehead/forehead-scale-vert-decr": 0.25, "forehead/forehead-temple-decr": 0.2,
+    "cheek/*-cheek-volume-incr": 0.12, "cheek/*-cheek-bones-incr": 0.5, "cheek/*-cheek-trans-down": 0.25,
+    "chin/chin-width-decr": 0.35, "chin/chin-prominent-incr": 0.2, "chin/chin-height-incr": 0.15, "neck/neck-double-incr": 0.35,
+    "eyes/*-eye-scale-incr": 0.35, "eyes/*-eye-bag-incr": 0.45, "eyes/*-eye-corner2-down": 0.4,
+    "eyes/*-eye-eyefold-down": 0.4, "eyes/*-eye-height2-incr": 0.2,
+    "eyebrows/eyebrows-trans-up": 0.35, "eyebrows/eyebrows-angle-down": 0.25,
+    "nose/nose-point-up": 0.15, "nose/nose-width1-decr": 0.2, "nose/nose-width3-incr": 0.1, "nose/nose-volume-decr": 0.15, "nose/nose-hump-incr": 0.15,
+    "mouth/mouth-scale-horiz-incr": 0.3, "mouth/mouth-laugh-lines-in": 0.35, "mouth/mouth-dimples-in": 0.3,
+    "mouth/mouth-lowerlip-volume-incr": 0.35, "mouth/mouth-upperlip-volume-incr": 0.2, "mouth/mouth-angles-up": 0.15,
+    "ears/*-ear-scale-decr": 0.35, "ears/*-ear-wing-decr": 0.4,
+    "asym/asym-brown-1-l": 0.3, "asym/asym-mouth-1-r": 0.25, "asym/asym-nose-1-l": 0.25, "asym/asym-eye-1-r": 0.25,
+}
+
+EARL = {
+    **macro("male", 45, muscle=0.58, weight=0.55, height=0.56),
+    # Works outdoors, sleeps badly, does not know why.
+    "head/head-rectangular": 0.15, "head/head-age-incr": 0.35, "head/head-scale-depth-incr": 0.2,
+    "forehead/forehead-scale-vert-decr": 0.3, "forehead/forehead-trans-backward": 0.25,
+    "eyebrows/eyebrows-trans-down": 0.35, "eyebrows/eyebrows-trans-forward": 0.35, "eyebrows/eyebrows-angle-down": 0.3,
+    "eyes/*-eye-bag-incr": 0.5, "eyes/*-eye-corner2-down": 0.4, "eyes/*-eye-eyefold-down": 0.4, "eyes/*-eye-scale-incr": 0.1,
+    "nose/nose-hump-incr": 0.4, "nose/nose-width1-incr": 0.35, "nose/nose-width3-incr": 0.3, "nose/nose-point-down": 0.15,
+    "cheek/*-cheek-bones-incr": 0.35, "cheek/*-cheek-inner-decr": 0.35, "cheek/*-cheek-volume-decr": 0.25,
+    "chin/chin-prominent-incr": 0.2, "chin/chin-cleft-incr": 0.4, "chin/chin-bones-incr": 0.15, "chin/chin-width-incr": 0.1,
+    "mouth/mouth-laugh-lines-in": 0.5, "mouth/mouth-upperlip-volume-decr": 0.25, "mouth/mouth-scale-horiz-incr": 0.2, "mouth/mouth-angles-up": 0.1,
+    "neck/neck-scale-horiz-incr": 0.15, "ears/*-ear-wing-incr": 0.3,
+    "asym/asym-nose-2-r": 0.45, "asym/asym-brown-2-r": 0.35, "asym/asym-jaw-1-l": 0.35, "asym/asym-mouth-2-l": 0.3, "asym/asym-eye-3-l": 0.3,
+}
+
+HARRY = {
+    **macro("male", 82, muscle=0.35, weight=0.42, height=0.48),
+    # In his seventies, and pleased about something he could not tell you.
+    "head/head-age-incr": 0.45, "head/head-oval": 0.4, "head/head-scale-horiz-decr": 0.25, "head/head-fat-decr": 0.35,
+    "forehead/forehead-scale-vert-incr": 0.15, "forehead/forehead-temple-decr": 0.45,
+    "eyebrows/eyebrows-trans-forward": 0.3, "eyebrows/eyebrows-angle-down": 0.45,
+    "eyes/*-eye-bag-incr": 0.65, "eyes/*-eye-corner2-down": 0.4, "eyes/*-eye-eyefold-down": 0.55, "eyes/*-eye-push1-in": 0.15,
+    "nose/nose-scale-vert-incr": 0.3, "nose/nose-volume-incr": 0.3, "nose/nose-hump-incr": 0.35, "nose/nose-point-down": 0.4, "nose/nose-nostrils-width-incr": 0.3,
+    "cheek/*-cheek-volume-decr": 0.45, "cheek/*-cheek-bones-incr": 0.45,
+    "chin/chin-prominent-incr": 0.3, "chin/chin-width-decr": 0.15,
+    "mouth/mouth-upperlip-volume-decr": 0.5, "mouth/mouth-lowerlip-volume-decr": 0.3, "mouth/mouth-laugh-lines-in": 0.6, "mouth/mouth-angles-up": 0.25,
+    "ears/*-ear-scale-incr": 0.6, "ears/*-ear-lobe-incr": 0.7, "ears/*-ear-wing-incr": 0.35,
+    "neck/neck-scale-horiz-decr": 0.2, "neck/neck-double-incr": 0.25,
+    "asym/asym-nose-3-l": 0.4, "asym/asym-brown-1-r": 0.4, "asym/asym-cheek-1-l": 0.4, "asym/asym-ear-1-r": 0.4, "asym/asym-mouth-1-l": 0.35,
+}
+
+# What each face does when it is doing nothing.
+REST = {
+    "dot": {"mouthSmileLeft": 0.30, "mouthSmileRight": 0.24, "cheekSquintLeft": 0.2, "cheekSquintRight": 0.2, "browInnerUp": 0.15},
+    "earl": {"mouthSmileLeft": 0.10, "mouthSmileRight": 0.16, "browInnerUp": 0.25, "eyeSquintLeft": 0.15, "eyeSquintRight": 0.15},
+    "harry": {"mouthSmileLeft": 0.38, "mouthSmileRight": 0.34, "cheekSquintLeft": 0.3, "cheekSquintRight": 0.3, "eyeSquintLeft": 0.15, "eyeSquintRight": 0.15},
+}
+
+CAST = {"dot": DOT, "earl": EARL, "harry": HARRY}

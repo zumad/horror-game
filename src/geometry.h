@@ -13,7 +13,8 @@ enum Material : int {
     M_PLASTER, M_VARNISH, M_PAPER, M_ENAMEL,
     M_SKIN, M_HAIR, M_CLOTH, M_CHROME, M_CHECK,
     M_COUNT,
-    M_GLOW = M_COUNT  // gives light; tint.a over 0.5 follows the place's great light
+    M_GLOW = M_COUNT,  // gives light; tint.a over 0.5 follows the place's great light
+    M_FACE, M_STRAND, M_EYE  // on figures only (tools/people): painted skin, strips of hair, and eyes
 };
 
 struct Vertex {

@@ -4,9 +4,12 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <stdexcept>
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "assets.h"
+#include "stb_image.h"
 #include "ui.h"
 
 using glm::mat4;
@@ -59,6 +62,60 @@ Renderer::Model Renderer::upload(const Mesh& m, float cell) {
         glVertexAttribPointer(a, sizes[a], GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(at[a]));
     }
     return out;
+}
+
+
+static GLuint picture(const std::string& path) {
+    const std::string file = asset(path);
+    int w = 0, h = 0, n = 0;
+    unsigned char* data = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(file.data()), static_cast<int>(file.size()), &w, &h, &n, 3);
+    if (!data) throw std::runtime_error("cannot read " + path);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    const GLuint t = texture2D(w, h, GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, data, GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    stbi_image_free(data);
+    return t;
+}
+
+Renderer::Loaded::Someone Renderer::upload(const Figure& f) {
+    Loaded::Someone out;
+    Model& m = out.body;
+    glGenVertexArrays(1, &m.vao);
+    glGenBuffers(2, m.buffers);
+    glBindVertexArray(m.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, m.buffers[0]);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(f.v.size() * sizeof(Figure::Point)), f.v.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.buffers[1]);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(f.i.size() * 4), f.i.data(), GL_STATIC_DRAW);
+    struct Part { GLuint slot; GLint size; GLenum type; GLboolean unit; size_t at; };
+    using P = Figure::Point;
+    for (const Part& a : {Part{0, 3, GL_FLOAT, GL_FALSE, offsetof(P, p)}, Part{1, 3, GL_SHORT, GL_TRUE, offsetof(P, n)}, Part{2, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(P, tint)},
+                          Part{3, 1, GL_UNSIGNED_SHORT, GL_FALSE, offsetof(P, material)}, Part{5, 4, GL_UNSIGNED_BYTE, GL_FALSE, offsetof(P, bones)},
+                          Part{6, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(P, weights)}, Part{7, 2, GL_UNSIGNED_SHORT, GL_TRUE, offsetof(P, uv)},
+                          Part{8, 3, GL_SHORT, GL_TRUE, offsetof(P, blink)}, Part{9, 3, GL_SHORT, GL_TRUE, offsetof(P, jaw)}}) {
+        glEnableVertexAttribArray(a.slot);
+        glVertexAttribPointer(a.slot, a.size, a.type, a.unit, sizeof(P), reinterpret_cast<void*>(a.at));
+    }
+    m.chunks.push_back({vec3(-1), vec3(1), 0, static_cast<GLsizei>(f.i.size())});
+    out.skin = picture("assets/people/" + f.name + "-skin.jpg");
+    out.relief = picture("assets/people/" + f.name + "-relief.jpg");
+    return out;
+}
+
+void Renderer::drawPeople(Shader& s, const View& v, const Loaded& l, const mat4& viewProj) {
+    if (v.people.empty()) return;
+    s.set("uFigure", 1);
+    for (const View::Person& p : v.people) {
+        s.set("uModel", p.at);
+        s.set("uBones[0]", p.pose.bones);
+        s.set("uFace", vec2(p.pose.blink, p.pose.jaw) * Figure::kReach);
+        if (&s == &gbuffer_) {
+            s.bind("uSkin", 3, l.people[p.which].skin);
+            s.bind("uRelief", 4, l.people[p.which].relief);
+        }
+        drawModel(l.people[p.which].body, viewProj * p.at, false);
+    }
+    s.set("uFigure", 0);
 }
 
 void Renderer::drawModel(const Model& m, const mat4& viewProj, bool cull) {
@@ -159,6 +216,9 @@ void Renderer::init(int materialSize) {
     bloom_ = Shader("fullscreen.vert", "bloom.frag");
     composite_ = Shader("fullscreen.vert", "composite.frag");
     fxaa_ = Shader("fullscreen.vert", "fxaa.frag");
+    gbuffer_.use();  // two kinds of sampler may never share a unit, even one that is not looked at
+    gbuffer_.set("uSkin", 3);
+    gbuffer_.set("uRelief", 4);
     makeMaterials(materialSize);
 
     const float plane[] = {-1, -1, 0, 0, 1, -1, 1, 0, 1, 1, 1, 1, -1, -1, 0, 0, 1, 1, 1, 1, -1, 1, 0, 1};
@@ -182,6 +242,7 @@ void Renderer::load(const Place& w, Ui& ui) {
     l.floor = upload(w.floor, 100.0f);
     l.figure = upload(w.figure, 100.0f);
     for (const Mesh& m : w.props) l.props.push_back(upload(m, 100.0f));
+    for (const Figure& f : w.people) l.people.push_back(upload(f));
     if (w.ground.w) l.groundMap = heightTexture(w.ground, l.groundRect);
     if (w.silt.w) l.siltMap = heightTexture(w.silt, l.siltRect);
 
@@ -215,6 +276,11 @@ void Renderer::forget(const Place& w) {
     Loaded& l = it->second;
     std::vector<Model> all = l.props;
     for (const Model& m : {l.solid, l.terrain, l.horizon, l.floor, l.figure}) all.push_back(m);
+    for (const Loaded::Someone& p : l.people) {
+        all.push_back(p.body);
+        glDeleteTextures(1, &p.skin);
+        glDeleteTextures(1, &p.relief);
+    }
     for (const Model& m : all) {
         if (!m.vao) continue;
         glDeleteBuffers(2, m.buffers);
@@ -363,6 +429,7 @@ void Renderer::draw(const View& v, GLuint output) {
             depth_.set("uModel", p.at);
             drawModel(l.props[p.which], shadowMat_ * p.at, true);
         }
+        drawPeople(depth_, v, l, shadowMat_);
         glDisable(GL_POLYGON_OFFSET_FILL);
     }
 
@@ -379,6 +446,7 @@ void Renderer::draw(const View& v, GLuint output) {
             depth_.set("uModel", p.at);
             drawModel(l.props[p.which], v.place->keyView * p.at, true);
         }
+        drawPeople(depth_, v, l, v.place->keyView);
         glDisable(GL_POLYGON_OFFSET_FILL);
     }
 
@@ -404,6 +472,7 @@ void Renderer::draw(const View& v, GLuint output) {
         drawModel(l.props[p.which], viewProj_ * p.at, true);
     }
     gbuffer_.set("uJaw", vec4(0));
+    drawPeople(gbuffer_, v, l, viewProj_);
     gbuffer_.set("uModel", mat4(1));
     gbuffer_.set("uGround", 1);
     gbuffer_.set("uHeightmapRect", l.groundRect);
