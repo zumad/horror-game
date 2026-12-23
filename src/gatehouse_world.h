@@ -1,6 +1,8 @@
 // The gatehouse on the end of the dam: a yard in the fog, one lamp over a door, one room.
 // The room is around the origin. The yard is in front (+z), the drained valley behind (-z).
 #pragma once
+#include <cmath>
+
 #include "place.h"
 
 struct GatehousePlace : Place {

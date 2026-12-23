@@ -1,5 +1,7 @@
 #include "team_photo.h"
 
+#include <utility>
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "util.h"

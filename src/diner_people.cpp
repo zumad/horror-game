@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <future>
+#include <initializer_list>
 
 #include <glm/gtc/matrix_transform.hpp>
 

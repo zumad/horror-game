@@ -2,6 +2,7 @@
 // The street climbs toward -z, away from the well house and the dam. The post office stands on
 // the left going up, its door toward +x.
 #pragma once
+#include <cmath>
 #include <vector>
 
 #include <glm/glm.hpp>

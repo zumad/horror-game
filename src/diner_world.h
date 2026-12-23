@@ -1,6 +1,8 @@
 // The diner on the ridge at New Harken: every light on, and dark where the lake ought to be.
 // The room runs along x, around the origin. The windows, the door and the lot are in front (+z).
 #pragma once
+#include <cmath>
+
 #include "diner_people.h"
 #include "place.h"
 #include "renderer.h"
