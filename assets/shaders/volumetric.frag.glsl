@@ -1,0 +1,46 @@
+// Marches from the eye through the fog. rgb: light scattered in, a: how much gets through.
+#include "common.glsl"
+#include "frame.glsl"
+in vec2 vUv;
+uniform sampler2D uDepth;
+layout(location = 0) out vec4 oFog;
+
+float phase(float c, float g) {
+    float k = 1.0 + g * g - 2.0 * g * c;
+    return (1.0 - g * g) / (4.0 * PI * k * sqrt(k));
+}
+void main() {
+    float d = texture(uDepth, vUv).r;
+    vec3 end = worldAt(vUv, min(d, 0.99999));
+    vec3 ray = end - uEye;
+    float dist = min(length(ray), 60.0);
+    ray = normalize(ray);
+    const int N = 36;
+    float dither = ign(gl_FragCoord.xy, uFrame);
+    vec3 sum = vec3(0.0);
+    float through = 1.0, last = 0.0;
+    for (int i = 0; i < N; ++i) {
+        float f = (float(i) + dither) / float(N);
+        float t = dist * f * f;  // short steps near the eye, where the beam is
+        vec3 p = uEye + ray * t;
+        float stepLen = max(t - last, 0.0);
+        last = t;
+        float dens = fogDensity(p);
+        float house = inHouse(p);
+        // Night in fog: a little gray from everywhere, more from above.
+        vec3 light = mix(nightFog(ray), vec3(0.00030, 0.00034, 0.0004), house);
+        vec3 toLamp = uLamp - p;
+        float ld = length(toLamp);
+        light += (1.0 - house) * vec3(1.0, 0.66, 0.33) * 60.0 / (ld * ld + 5.0) * exp(-ld * 0.05) * (0.25 + 1.4 * phase(dot(ray, toLamp / ld), 0.72));
+        vec3 q = p - uTorchPos;
+        float td = length(q);
+        float cone = torchCone(q);
+        if (cone > 0.002 && dot(uTorchColor, vec3(1.0)) > 0.0)
+            light += uTorchColor * cone * torchFalloff(td) * shadowTap(p) * exp(-td * 0.06) * (0.020 + 0.17 * phase(dot(ray, q / td), 0.30)) * smoothstep(0.25, 2.2, td) * mix(1.0, 0.55, house);
+        float seen = exp(-dens * stepLen);
+        sum += through * light * (1.0 - seen);
+        through *= seen;
+    }
+    if (d >= 1.0) through = 0.0;
+    oFog = vec4(sum, through);
+}

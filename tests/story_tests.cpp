@@ -1,0 +1,119 @@
+// Tests for the rules of the story. No test library: each CHECK reports its own line.
+#include "story.h"
+
+#include <cstdio>
+
+static int failures = 0;
+#define CHECK(x) \
+    do { \
+        if (!(x)) { std::printf("%s:%d: failed: %s\n", __FILE__, __LINE__, #x); ++failures; } \
+    } while (0)
+
+static void gather(Story& s) {
+    for (const auto& id : s.script().finding.needs) s.examine(id);
+}
+
+static void answer(Story& s, int a, int b, int c) {
+    const int want[] = {a, b, c};
+    for (int g = 0; g < 3; ++g)
+        while (s.selected(g) != want[g]) s.cycle(g, 1);
+}
+
+static void theScriptIsWellFormed() {
+    const SceneScript& s = wellhouseScript();
+    Story story(s);
+    CHECK(s.finding.text.size() == s.finding.gaps.size() + 1);
+    for (const auto& id : s.finding.needs) CHECK(story.find(id) && !story.find(id)->fact.empty());
+    for (const auto& g : s.finding.gaps) {
+        CHECK(g.correct >= 0 && g.correct < static_cast<int>(g.options.size()));
+        CHECK(!g.objection.empty());
+    }
+    std::set<std::string> ids;
+    for (const auto& e : s.examines) {
+        CHECK(ids.insert(e.id).second);
+        CHECK(!e.lines.empty() && !e.prompt.empty());
+    }
+}
+
+static void theSentenceOpensOnlyWithEveryFact() {
+    Story s(wellhouseScript());
+    const auto& needs = s.script().finding.needs;
+    for (size_t i = 0; i < needs.size(); ++i) {
+        CHECK(s.stage() == Stage::Searching);
+        CHECK(s.findingState() == FindingState::Hidden);
+        s.examine(needs[i]);
+    }
+    CHECK(s.stage() == Stage::Reasoning);
+    CHECK(s.findingState() == FindingState::Open);
+}
+
+static void lookingTwiceNotesOnce() {
+    Story s(wellhouseScript());
+    CHECK(!s.examine("sandal").empty());
+    CHECK(!s.examine("sandal").empty());
+    CHECK(s.notes().size() == 1);
+    CHECK(s.examine("no such thing").empty());
+}
+
+static void everyWrongSentenceIsRefusedAndTheRightOneIsNot() {
+    int solved = 0;
+    for (int a = 0; a < 3; ++a)
+        for (int b = 0; b < 2; ++b)
+            for (int c = 0; c < 2; ++c) {
+                Story s(wellhouseScript());
+                gather(s);
+                CHECK(!s.attempt().solved);  // nothing chosen yet
+                answer(s, a, b, c);
+                const Attempt t = s.attempt();
+                CHECK(!t.lines.empty());
+                if (t.solved) {
+                    ++solved;
+                    CHECK(a == 2 && b == 1 && c == 1);
+                    CHECK(s.stage() == Stage::Solved);
+                } else {
+                    CHECK(s.stage() == Stage::Reasoning);
+                }
+            }
+    CHECK(solved == 1);
+}
+
+static void cyclingGoesBothWays() {
+    Story s(wellhouseScript());
+    s.cycle(0, 1);
+    CHECK(s.selected(0) == -1);  // closed until the facts are in
+    gather(s);
+    s.cycle(0, -1);
+    CHECK(s.selected(0) == 2);
+    s.cycle(0, 1);
+    CHECK(s.selected(0) == 0);
+    s.cycle(7, 1);
+}
+
+static void whatIsToldIsLost() {
+    for (int choice = 0; choice < 2; ++choice) {
+        Story s(wellhouseScript());
+        gather(s);
+        answer(s, 2, 1, 1);
+        CHECK(!s.leave());
+        s.attempt();
+        CHECK(!s.leave());
+        s.ring();
+        CHECK(s.stage() == Stage::Ringing);
+        s.pickUp();
+        const CallChoice& c = s.choose(choice);
+        CHECK(s.findingState() == (c.reports ? FindingState::Told : FindingState::Solved));
+        CHECK(s.leave());
+        CHECK(s.stage() == Stage::Left);
+    }
+}
+
+int main() {
+    theScriptIsWellFormed();
+    theSentenceOpensOnlyWithEveryFact();
+    lookingTwiceNotesOnce();
+    everyWrongSentenceIsRefusedAndTheRightOneIsNot();
+    cyclingGoesBothWays();
+    whatIsToldIsLost();
+    std::printf(failures ? "%d checks failed\n" : "all story tests passed\n", failures);
+    return failures ? 1 : 0;
+}

@@ -1,0 +1,33 @@
+name: Build
+
+on: [push, workflow_dispatch]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: cmake -S . -B build -A x64
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WhatTheWaterWasTold-windows
+          path: build/Release/WhatTheWaterWasTold.exe
+
+  playthrough:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build xvfb libgl1-mesa-dri libgl-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - name: Play the scene from start to finish, with both answers on the telephone
+        run: |
+          xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --size 960x540 --shots shots
+          xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --hold-back
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: shots

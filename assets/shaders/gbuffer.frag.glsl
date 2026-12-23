@@ -1,0 +1,92 @@
+#include "common.glsl"
+in vec3 vWorld, vLocal, vNormal;
+in vec4 vTint;
+flat in int vMaterial;
+uniform mat4 uModel;
+uniform vec3 uEye;
+uniform sampler2DArray uColors, uNormals;
+uniform int uGround;               // 1: the lake bed or the room's floor, with a heightmap
+uniform sampler2D uHeightmap;      // r: height, g: wet
+uniform vec4 uHeightmapRect;       // x0, z0, 1 / width, 1 / depth
+layout(location = 0) out vec4 oAlbedo;  // sqrt albedo, roughness
+layout(location = 1) out vec4 oNormal;  // world normal, metal (-1: gives no light back at all)
+
+// Repeats per meter, one for each layer of the material array.
+const float SCALE[16] = float[16](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0);
+
+void main() {
+    if (vMaterial == 15) {
+        oAlbedo = vec4(0.0, 0.0, 0.0, 1.0);
+        oNormal = vec4(0.0, 1.0, 0.0, -1.0);
+        return;
+    }
+    vec3 n = dot(vNormal, vNormal) > 1e-8 ? normalize(vNormal) : vec3(0.0, 1.0, 0.0);
+    vec3 view = normalize(uEye - vWorld);
+    if (dot(mat3(uModel) * n, view) < 0.0) n = -n;  // thin things are seen from both sides
+    float wet = vTint.a;
+    vec4 color;
+    vec3 bent;
+    float layer = float(vMaterial);
+
+    if (uGround == 1) {
+        vec2 uv = (vWorld.xz - uHeightmapRect.xy) * uHeightmapRect.zw;
+        vec2 texel = 1.0 / vec2(textureSize(uHeightmap, 0));
+        bool on = all(greaterThan(uv, texel)) && all(lessThan(uv, 1.0 - texel));
+        if (on) {
+            vec2 h = texture(uHeightmap, uv).rg;
+            vec2 meters = 2.0 * texel / uHeightmapRect.zw;
+            float dx = texture(uHeightmap, uv + vec2(texel.x, 0)).r - texture(uHeightmap, uv - vec2(texel.x, 0)).r;
+            float dz = texture(uHeightmap, uv + vec2(0, texel.y)).r - texture(uHeightmap, uv - vec2(0, texel.y)).r;
+            n = normalize(vec3(-dx / meters.x, 1.0, -dz / meters.y));
+            wet = h.g;
+        } else {
+            wet = 0.6;
+        }
+        vec2 p = vWorld.xz * SCALE[1];
+        // Two sizes of the same mud, so the repeat never shows.
+        vec4 a = texture(uColors, vec3(p, 1.0)), b = texture(uColors, vec3(p.yx * 0.37 + 0.31, 1.0));
+        color = vec4(a.rgb * mix(vec3(1.0), b.rgb / 0.33, 0.6), a.a);
+        vec2 da = texture(uNormals, vec3(p, 1.0)).xy * 2.0 - 1.0, db = texture(uNormals, vec3(p.yx * 0.37 + 0.31, 1.0)).yx * 2.0 - 1.0;
+        float pool = smoothstep(0.72, 0.98, wet + 0.10 * (a.a - 0.5));
+        vec2 d = (da + 0.7 * db) * (1.0 - pool) * 0.8;
+        bent = normalize(vec3(n.x * (1.0 - 0.9 * pool) + d.x, n.y, n.z * (1.0 - 0.9 * pool) + d.y));
+        color.a = mix(color.a, 0.42, smoothstep(0.3, 0.8, wet));
+        color.a = mix(color.a, 0.045, pool);
+        color.rgb *= mix(1.0, 0.72, wet) * mix(1.0, 0.62, pool);
+        color.rgb *= sqrt(vTint.rgb);
+        wet = 0.0;
+    } else {
+        vec3 p = vLocal * SCALE[vMaterial];
+        vec3 w = pow(abs(n), vec3(5.0));
+        w /= w.x + w.y + w.z;
+        color = vec4(0.0);
+        vec3 nx = vec3(0.0), ny = vec3(0.0), nz = vec3(0.0);
+        if (w.x > 0.02) {
+            color += w.x * texture(uColors, vec3(p.zy, layer));
+            nx.xy = texture(uNormals, vec3(p.zy, layer)).xy * 2.0 - 1.0;
+        }
+        if (w.y > 0.02) {
+            color += w.y * texture(uColors, vec3(p.xz, layer));
+            ny.xy = texture(uNormals, vec3(p.xz, layer)).xy * 2.0 - 1.0;
+        }
+        if (w.z > 0.02) {
+            color += w.z * texture(uColors, vec3(p.xy, layer));
+            nz.xy = texture(uNormals, vec3(p.xy, layer)).xy * 2.0 - 1.0;
+        }
+        bent = normalize(n + w.x * vec3(0.0, nx.y, nx.x) + w.y * vec3(ny.x, 0.0, ny.y) + w.z * vec3(nz.x, nz.y, 0.0));
+        color.rgb *= sqrt(vTint.rgb);
+    }
+    // Wet things are darker and shinier.
+    color.rgb *= mix(1.0, 0.80, wet);
+    color.a = mix(color.a, max(color.a * 0.45, 0.16), wet * 0.8);
+
+    // Detail too fine for the pixel turns into roughness instead of sparkle.
+    if (!(dot(bent, bent) > 0.01)) bent = n;
+    vec3 world = normalize(mat3(uModel) * bent);
+    vec3 ddxN = dFdx(world), ddyN = dFdy(world);
+    float spread = min(dot(ddxN, ddxN) + dot(ddyN, ddyN), 0.35);
+    color.a = sqrt(clamp(color.a * color.a + 0.45 * spread, 0.0, 1.0));
+
+    oAlbedo = vec4(min(color.rgb, 1.0), color.a);
+    oNormal = vec4(world, vMaterial == 12 ? 0.9 : 0.0);
+}

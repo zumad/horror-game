@@ -1,0 +1,266 @@
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <thread>
+
+#include <gl.h>
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#include <stb_image_write.h>
+
+#include "autoplay.h"
+#include "game.h"
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+// Laptops with two graphics chips should use the fast one.
+extern "C" {
+__declspec(dllexport) DWORD NvOptimusEnablement = 1;
+__declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 1;
+}
+#endif
+
+namespace {
+const char* const kTitle = "What the Water Was Told";
+
+void complain(const std::string& what) {
+    std::fprintf(stderr, "%s\n", what.c_str());
+#ifdef _WIN32
+    MessageBoxA(nullptr, what.c_str(), kTitle, MB_OK | MB_ICONERROR);
+#endif
+}
+
+std::string settingsPath() {
+    namespace fs = std::filesystem;
+    const char* base = std::getenv("APPDATA");
+    fs::path dir;
+    if (base) dir = fs::path(base) / "WhatTheWaterWasTold";
+    else if (const char* home = std::getenv("HOME")) dir = fs::path(home) / ".config" / "what-the-water-was-told";
+    std::error_code ignored;
+    if (!dir.empty()) fs::create_directories(dir, ignored);
+    return (dir / "settings.ini").string();
+}
+
+struct Pressed {
+    bool use = false, torch = false, book = false, back = false, up = false, down = false, left = false, right = false, click = false, screen = false;
+    int number = 0;
+} pressed;
+
+void onKey(GLFWwindow*, int key, int, int action, int mods) {
+    if (action != GLFW_PRESS) return;
+    if (key == GLFW_KEY_ENTER && (mods & GLFW_MOD_ALT)) pressed.screen = true;
+    else if (key == GLFW_KEY_E || key == GLFW_KEY_ENTER || key == GLFW_KEY_KP_ENTER || key == GLFW_KEY_SPACE) pressed.use = true;
+    if (key == GLFW_KEY_F11) pressed.screen = true;
+    if (key == GLFW_KEY_F) pressed.torch = true;
+    if (key == GLFW_KEY_TAB) pressed.book = true;
+    if (key == GLFW_KEY_ESCAPE) pressed.back = true;
+    if (key == GLFW_KEY_UP || key == GLFW_KEY_W) pressed.up = true;
+    if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S) pressed.down = true;
+    if (key == GLFW_KEY_LEFT || key == GLFW_KEY_A) pressed.left = true;
+    if (key == GLFW_KEY_RIGHT || key == GLFW_KEY_D) pressed.right = true;
+    if (key >= GLFW_KEY_1 && key <= GLFW_KEY_9) pressed.number = key - GLFW_KEY_0;
+}
+void onButton(GLFWwindow*, int button, int action, int) {
+    if (action == GLFW_PRESS && button == GLFW_MOUSE_BUTTON_LEFT) pressed.click = true;
+}
+
+struct Arguments {
+    bool autoplay = false, windowed = false, stats = false;
+    int width = 1280, height = 720;
+    AutoplayOptions auto_;
+};
+
+Arguments parse(int argc, char** argv) {
+    Arguments a;
+    for (int k = 1; k < argc; ++k) {
+        const std::string s = argv[k];
+        const auto next = [&] { return k + 1 < argc ? std::string(argv[++k]) : std::string(); };
+        if (s == "--autoplay") a.autoplay = true;
+        else if (s == "--hold-back") a.auto_.holdBack = true;
+        else if (s == "--shots") a.auto_.shots = next();
+        else if (s == "--sound") a.auto_.sound = next();
+        else if (s == "--windowed") a.windowed = true;
+        else if (s == "--stats") a.stats = true;
+        else if (s == "--size") {
+            if (std::sscanf(next().c_str(), "%dx%d", &a.width, &a.height) != 2) a.width = 1280, a.height = 720;
+        }
+    }
+    return a;
+}
+
+void fullscreen(GLFWwindow* w, bool on) {
+    static int x = 80, y = 80, wide = 1280, high = 720;
+    const bool is = glfwGetWindowMonitor(w) != nullptr;
+    if (is == on) return;
+    if (on) {
+        glfwGetWindowPos(w, &x, &y);
+        glfwGetWindowSize(w, &wide, &high);
+        GLFWmonitor* m = glfwGetPrimaryMonitor();
+        if (!m) return;
+        const GLFWvidmode* mode = glfwGetVideoMode(m);
+        glfwSetWindowMonitor(w, m, 0, 0, mode->width, mode->height, mode->refreshRate);
+    } else {
+        glfwSetWindowMonitor(w, nullptr, x, y, wide, high, 0);
+    }
+    glfwSwapInterval(1);
+}
+
+int run(const Arguments& args) {
+    Settings settings;
+    const std::string path = settingsPath();
+    bool tuning = !args.autoplay && !std::filesystem::exists(path);  // first start: find a detail this machine can keep up with
+    if (!args.autoplay) settings.load(path);
+    if (args.windowed) settings.fullscreen = false;
+
+    glfwSetErrorCallback([](int, const char* text) { std::fprintf(stderr, "window: %s\n", text); });
+    if (!glfwInit()) throw std::runtime_error("The window system did not start.");
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+    glfwWindowHint(GLFW_VISIBLE, args.autoplay ? GLFW_FALSE : GLFW_TRUE);
+    glfwWindowHint(GLFW_DEPTH_BITS, 0);
+    GLFWwindow* window = glfwCreateWindow(args.width, args.height, kTitle, nullptr, nullptr);
+    if (!window) throw std::runtime_error("This game needs a graphics card with OpenGL 3.3. Updating the graphics driver usually fixes this.");
+    glfwMakeContextCurrent(window);
+    if (!gladLoadGL(glfwGetProcAddress)) throw std::runtime_error("OpenGL did not load.");
+    if (!args.autoplay && !args.windowed) fullscreen(window, settings.fullscreen);
+    glfwSwapInterval(args.autoplay ? 0 : 1);
+
+    int width = args.width, height = args.height;
+    if (!args.autoplay) glfwGetFramebufferSize(window, &width, &height);
+    Ui ui;
+    ui.init();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, width, height);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    ui.begin(width, height, 0);
+    ui.centered(Face::Type, 24, ui.width() / 2, 540, "Pouring the water in...", {0.62f, 0.61f, 0.57f, 1});
+    glfwSwapBuffers(window);
+    glfwPollEvents();
+
+    // The world and the sounds are made from scratch at every start, side by side.
+    World world;
+    Audio audio;
+    std::thread sounds([&] { audio.start(!args.autoplay); });
+    world.build();
+    sounds.join();
+    Renderer renderer;
+    const bool pictures = !args.autoplay || !args.auto_.shots.empty();
+    if (pictures) renderer.init(world, ui, args.autoplay ? 512 : 1024);
+    Game game(world, audio, pictures ? &renderer : nullptr, settings);
+    audio.volume(settings.volume);
+
+    if (args.autoplay) {
+        Target frame;
+        if (pictures) {
+            renderer.resize(width, height, 1);
+            frame.make(width, height, {GL_RGBA8}, false);
+            std::filesystem::create_directories(args.auto_.shots);
+        }
+        const int result = autoplay(game, world, audio, args.auto_, [&](const std::string& file) {
+            game.draw(renderer, ui, width, height, frame.fbo);  // twice: some panels learn their size from the frame before
+            game.draw(renderer, ui, width, height, frame.fbo);
+            std::string pixels(static_cast<size_t>(width) * height * 4, '\0');
+            glBindFramebuffer(GL_FRAMEBUFFER, frame.fbo);
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            stbi_flip_vertically_on_write(1);
+            stbi_write_jpg(file.c_str(), width, height, 4, pixels.data(), 92);
+        });
+        glfwTerminate();
+        return result;
+    }
+
+    glfwSetKeyCallback(window, onKey);
+    glfwSetMouseButtonCallback(window, onButton);
+    if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
+    double lastX = 0, lastY = 0, last = glfwGetTime(), slow = 0;
+    int frames = 0, detail = settings.detail;
+    bool free = true, first = true;
+    width = height = 0;
+    while (!glfwWindowShouldClose(window) && !game.quit()) {
+        glfwPollEvents();
+        int w, h;
+        glfwGetFramebufferSize(window, &w, &h);
+        const double now = glfwGetTime();
+        const float dt = static_cast<float>(std::min(now - last, 0.05));
+        last = now;
+        if (w == 0 || h == 0) {  // minimized
+            glfwWaitEventsTimeout(0.1);
+            continue;
+        }
+        if (w != width || h != height || settings.detail != detail) {
+            width = w;
+            height = h;
+            detail = settings.detail;
+            renderer.resize(w, h, settings.renderScale());
+        }
+        if (game.wantsCursor() != free) {
+            free = game.wantsCursor();
+            glfwSetInputMode(window, GLFW_CURSOR, free ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
+            first = true;
+        }
+        Input in;
+        double x, y;
+        glfwGetCursorPos(window, &x, &y);
+        if (first) lastX = x, lastY = y, first = false;
+        if (!free) in.look = glm::vec2(x - lastX, lastY - y) * 0.0021f * settings.look;
+        int ww, wh;
+        glfwGetWindowSize(window, &ww, &wh);
+        in.cursor = glm::vec2(x, y) * (1080.0f / static_cast<float>(std::max(wh, 1)));
+        in.cursorMoved = free && (x != lastX || y != lastY);
+        lastX = x;
+        lastY = y;
+        const auto held = [&](int a, int b) { return glfwGetKey(window, a) == GLFW_PRESS || glfwGetKey(window, b) == GLFW_PRESS ? 1.0f : 0.0f; };
+        in.move = {held(GLFW_KEY_D, GLFW_KEY_RIGHT) - held(GLFW_KEY_A, GLFW_KEY_LEFT), held(GLFW_KEY_W, GLFW_KEY_UP) - held(GLFW_KEY_S, GLFW_KEY_DOWN)};
+        in.run = held(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT) > 0;
+        in.use = pressed.use, in.torch = pressed.torch, in.book = pressed.book, in.back = pressed.back;
+        in.up = pressed.up, in.down = pressed.down, in.left = pressed.left, in.right = pressed.right;
+        in.click = pressed.click, in.number = pressed.number;
+        if (pressed.screen) {
+            settings.fullscreen = !settings.fullscreen;
+            fullscreen(window, settings.fullscreen);
+            settings.save(path);
+        }
+        pressed = {};
+        if (!glfwGetWindowAttrib(window, GLFW_FOCUSED) && !free) in.back = true;  // looked away: pause
+
+        game.update(dt, in);
+        if (game.settingsChanged()) {
+            tuning = false;
+            settings.save(path);
+            audio.volume(settings.volume);
+            fullscreen(window, settings.fullscreen);
+        }
+        game.draw(renderer, ui, width, height, 0);
+        glfwSwapBuffers(window);
+        if (++frames % 60 == 0) {
+            const double each = (now - slow) * 1000 / 60;
+            slow = now;
+            if (args.stats) {
+                std::printf("%.1f ms a frame, %d triangles\n", each, renderer.trianglesDrawn());
+                std::fflush(stdout);
+            }
+            if (tuning && frames > 60 && each > 27 && settings.detail > 0) --settings.detail;
+            else if (frames > 60 * 12) tuning = false;
+        }
+    }
+    glfwTerminate();
+    return 0;
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        return run(parse(argc, argv));
+    } catch (const std::exception& e) {
+        complain(e.what());
+        return 1;
+    }
+}

@@ -1,0 +1,112 @@
+// The rules of the story, with no graphics in sight. The game asks this class what
+// Walt says, what is written in the notebook and what the well has been told.
+#pragma once
+#include <set>
+#include <string>
+#include <vector>
+
+enum class Voice { Narration, Walt, Helen };
+
+struct Line {
+    Voice who;
+    std::string text;
+};
+
+// Something Walt can look at. The first look records its fact in the notebook.
+struct ExamineDef {
+    std::string id;
+    std::string prompt;
+    std::vector<Line> lines;
+    std::string fact;  // notebook entry, empty when there is none
+    std::string card;  // close-up drawing to show with it, empty when there is none
+};
+
+struct Gap {
+    std::vector<std::string> options;
+    int correct;
+    std::string objection;  // what Walt says when this gap is wrong
+};
+
+// One sentence with gaps: text[0] gap[0] text[1] gap[1] ... text[n]
+struct FindingDef {
+    std::string id;
+    std::vector<std::string> text;
+    std::vector<Gap> gaps;
+    std::vector<std::string> needs;  // ids of the ExamineDefs whose facts it rests on
+    std::vector<Line> onSolved;
+};
+
+struct CallChoice {
+    std::string label;
+    std::vector<Line> lines;
+    bool reports;  // true: the finding is told, and fades
+};
+
+struct CallDef {
+    std::vector<Line> opening;
+    std::vector<CallChoice> choices;
+};
+
+struct SceneScript {
+    std::string place, time;
+    std::vector<Line> arrival;
+    std::vector<ExamineDef> examines;
+    FindingDef finding;
+    CallDef call;
+    std::vector<Line> stairFlooded;
+    std::vector<Line> leaving;
+    std::vector<Line> notYet;  // trying to leave before the call
+};
+
+const SceneScript& wellhouseScript();
+
+enum class Stage {
+    Searching,  // looking for facts
+    Reasoning,  // every needed fact is found, the sentence can be completed
+    Solved,     // the laugh, and then a silence
+    Ringing,    // the telephone outside
+    OnCall,
+    Called,     // free to walk up to Main Street
+    Left,
+};
+
+enum class FindingState { Hidden, Open, Solved, Told };
+
+struct Attempt {
+    bool solved = false;
+    std::vector<Line> lines;
+};
+
+class Story {
+public:
+    explicit Story(const SceneScript& script);
+
+    const SceneScript& script() const { return *script_; }
+    Stage stage() const { return stage_; }
+
+    const ExamineDef* find(const std::string& id) const;
+    // Returns what is said. Looking twice repeats the lines but not the note.
+    std::vector<Line> examine(const std::string& id);
+    bool examined(const std::string& id) const { return seen_.count(id) > 0; }
+
+    const std::vector<std::string>& notes() const { return notes_; }
+
+    FindingState findingState() const { return finding_; }
+    int selected(int gap) const { return selected_[gap]; }  // -1 while empty
+    void cycle(int gap, int direction);
+    bool complete() const;
+    Attempt attempt();
+
+    void ring();  // Solved -> Ringing
+    const std::vector<Line>& pickUp();  // Ringing -> OnCall
+    const CallChoice& choose(int choice);  // OnCall -> Called
+    bool leave();  // Called -> Left, false before the call
+
+private:
+    const SceneScript* script_;
+    Stage stage_ = Stage::Searching;
+    FindingState finding_ = FindingState::Hidden;
+    std::set<std::string> seen_;
+    std::vector<std::string> notes_;
+    std::vector<int> selected_;
+};

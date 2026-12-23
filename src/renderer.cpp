@@ -1,0 +1,413 @@
+#include "renderer.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "ui.h"
+
+using glm::mat4;
+using glm::vec2;
+using glm::vec3;
+using glm::vec4;
+
+static constexpr float kNear = 0.04f;
+static constexpr int kShadowSize = 2048;
+
+Renderer::Model Renderer::upload(const Mesh& m, float cell) {
+    // Sort triangles into squares of ground, so what is out of sight can be skipped.
+    std::map<std::pair<int, int>, std::vector<uint32_t>> cells;
+    for (size_t k = 0; k + 2 < m.i.size(); k += 3) {
+        const vec3 c = (m.v[m.i[k]].p + m.v[m.i[k + 1]].p + m.v[m.i[k + 2]].p) / 3.0f;
+        auto& list = cells[{static_cast<int>(std::floor(c.x / cell)), static_cast<int>(std::floor(c.z / cell))}];
+        list.insert(list.end(), {m.i[k], m.i[k + 1], m.i[k + 2]});
+    }
+    Model out;
+    std::vector<uint32_t> index;
+    for (const auto& [key, list] : cells) {
+        Chunk c{vec3(1e9f), vec3(-1e9f), static_cast<GLuint>(index.size()), static_cast<GLsizei>(list.size())};
+        for (uint32_t i : list) {
+            c.lo = glm::min(c.lo, m.v[i].p);
+            c.hi = glm::max(c.hi, m.v[i].p);
+        }
+        index.insert(index.end(), list.begin(), list.end());
+        out.chunks.push_back(c);
+    }
+    GLuint vbo, ebo;
+    glGenVertexArrays(1, &out.vao);
+    glGenBuffers(1, &vbo);
+    glGenBuffers(1, &ebo);
+    glBindVertexArray(out.vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(m.v.size() * sizeof(Vertex)), m.v.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(index.size() * 4), index.data(), GL_STATIC_DRAW);
+    const int sizes[4] = {3, 3, 4, 1};
+    const size_t at[4] = {offsetof(Vertex, p), offsetof(Vertex, n), offsetof(Vertex, tint), offsetof(Vertex, material)};
+    for (GLuint a = 0; a < 4; ++a) {
+        glEnableVertexAttribArray(a);
+        glVertexAttribPointer(a, sizes[a], GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(at[a]));
+    }
+    return out;
+}
+
+void Renderer::drawModel(const Model& m, const mat4& viewProj, bool cull) {
+    glBindVertexArray(m.vao);
+    std::array<vec4, 5> planes;
+    const mat4 t = glm::transpose(viewProj);
+    planes = {t[3] + t[0], t[3] - t[0], t[3] + t[1], t[3] - t[1], t[3] + t[2]};
+    GLuint first = 0;
+    GLsizei count = 0;
+    auto flush = [&] {
+        if (count) glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_INT, reinterpret_cast<void*>(static_cast<size_t>(first) * 4));
+        triangles_ += count / 3;
+        count = 0;
+    };
+    for (const Chunk& c : m.chunks) {
+        bool seen = true;
+        if (cull)
+            for (const vec4& p : planes) {
+                const vec3 far(p.x > 0 ? c.hi.x : c.lo.x, p.y > 0 ? c.hi.y : c.lo.y, p.z > 0 ? c.hi.z : c.lo.z);
+                if (glm::dot(vec3(p), far) + p.w < 0) {
+                    seen = false;
+                    break;
+                }
+            }
+        if (seen && count && first + static_cast<GLuint>(count) == c.first) {
+            count += c.count;
+        } else {
+            flush();
+            if (seen) first = c.first, count = c.count;
+        }
+    }
+    flush();
+}
+
+void Renderer::makeMaterials(int size) {
+    Shader paint("fullscreen.vert", "matgen.frag"), bend("fullscreen.vert", "matnormal.frag");
+    const float strength[M_COUNT] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f};
+    const int levels = static_cast<int>(std::log2(size)) + 1;
+    for (GLuint* tex : {&colors_, &normals_}) {
+        glGenTextures(1, tex);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, *tex);
+        for (int l = 0; l < levels; ++l)
+            glTexImage3D(GL_TEXTURE_2D_ARRAY, l, GL_RGBA8, std::max(1, size >> l), std::max(1, size >> l), M_COUNT, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        float most = 1;
+        glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY */, &most);
+        if (glGetError() == GL_NO_ERROR) glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE, std::min(most, 8.0f));
+    }
+    const GLuint height = texture2D(size, size, GL_R16F, GL_RED, GL_FLOAT, nullptr, GL_NEAREST, GL_REPEAT);
+    GLuint fbo;
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glViewport(0, 0, size, size);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    for (int k = 0; k < M_COUNT; ++k) {
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, colors_, 0, k);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, height, 0);
+        const GLenum both[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        glDrawBuffers(2, both);
+        paint.use();
+        paint.set("uLayer", k);
+        drawFullscreen();
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, 0, 0);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, normals_, 0, k);
+        glDrawBuffers(1, both);
+        bend.use();
+        bend.bind("uHeight", 0, height);
+        bend.set("uStrength", strength[k] * static_cast<float>(size) / 1024.0f);
+        drawFullscreen();
+    }
+    glDeleteFramebuffers(1, &fbo);
+    glDeleteTextures(1, &height);
+    for (GLuint tex : {colors_, normals_}) {
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    }
+}
+
+static GLuint heightTexture(const Heightmap& h, vec4& rect) {
+    rect = {h.lo.x, h.lo.y, 1.0f / (h.hi.x - h.lo.x), 1.0f / (h.hi.y - h.lo.y)};
+    const GLuint t = texture2D(h.w, h.h, GL_RG16F, GL_RG, GL_FLOAT, h.data.data(), GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    return t;
+}
+
+void Renderer::init(const World& w, Ui& ui, int materialSize) {
+    gbuffer_ = Shader("gbuffer.vert", "gbuffer.frag");
+    depth_ = Shader("depth.vert", "depth.frag");
+    decal_ = Shader("decal.vert", "decal.frag");
+    ssao_ = Shader("fullscreen.vert", "ssao.frag");
+    volumetric_ = Shader("fullscreen.vert", "volumetric.frag");
+    lighting_ = Shader("fullscreen.vert", "lighting.frag");
+    blur_ = Shader("fullscreen.vert", "blur.frag");
+    water_ = Shader("water.vert", "water.frag");
+    fogApply_ = Shader("fullscreen.vert", "fogapply.frag");
+    bloom_ = Shader("fullscreen.vert", "bloom.frag");
+    composite_ = Shader("fullscreen.vert", "composite.frag");
+    fxaa_ = Shader("fullscreen.vert", "fxaa.frag");
+    makeMaterials(materialSize);
+
+    solid_ = upload(w.solid, 4.0f);
+    terrain_ = upload(w.terrain, 8.0f);
+    floor_ = upload(w.floor, 100.0f);
+    figure_ = upload(w.figure, 100.0f);
+    groundMap_ = heightTexture(w.ground, groundRect_);
+    siltMap_ = heightTexture(w.silt, siltRect_);
+    lamp_ = w.lamp;
+
+    for (const Decal& d : w.decals) {
+        std::vector<vec4> v;
+        DecalMesh m{};
+        m.tex = ui.decal(Face::Type, d.text, v);
+        for (vec4& p : v) p.x *= d.height, p.y *= d.height;
+        GLuint vbo;
+        glGenVertexArrays(1, &m.vao);
+        glGenBuffers(1, &vbo);
+        glBindVertexArray(m.vao);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(v.size() * sizeof(vec4)), v.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+        m.count = static_cast<GLsizei>(v.size());
+        m.transform = d.transform;
+        m.color = d.color;
+        decals_.push_back(m);
+    }
+
+    const float plane[] = {-1, -1, 0, 0, 1, -1, 1, 0, 1, 1, 1, 1, -1, -1, 0, 0, 1, 1, 1, 1, -1, 1, 0, 1};
+    GLuint vbo;
+    glGenVertexArrays(1, &planeVao_);
+    glGenBuffers(1, &vbo);
+    glBindVertexArray(planeVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof plane, plane, GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+
+    shadow_.make(kShadowSize, kShadowSize, {}, true);
+    glBindTexture(GL_TEXTURE_2D, shadow_.depth);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+}
+
+void Renderer::resize(int width, int height, float renderScale) {
+    outW_ = std::max(width, 16);
+    outH_ = std::max(height, 16);
+    const int w = std::max(16, static_cast<int>(outW_ * renderScale)), h = std::max(16, static_cast<int>(outH_ * renderScale));
+    g_.make(w, h, {GL_RGBA8, GL_RGBA16F}, true);
+    scene_.make(w, h, {GL_RGBA16F}, false);
+    fogged_.make(w, h, {GL_RGBA16F}, false);
+    film_.make(outW_, outH_, {GL_RGBA8}, false);
+    const int hw = (w + 1) / 2, hh = (h + 1) / 2;
+    ao_.make(hw, hh, {GL_R8}, false);
+    aoBlur_.make(hw, hh, {GL_R8}, false);
+    fog_.make(hw, hh, {GL_RGBA16F}, false);
+    fogBlur_.make(hw, hh, {GL_RGBA16F}, false);
+    for (int k = 0; k < 5; ++k) mips_[k].make(std::max(4, w >> (k + 1)), std::max(4, h >> (k + 1)), {GL_RGBA16F}, false);
+}
+
+void Renderer::groundChanged(const Heightmap& m, bool indoors, glm::ivec4 b) {
+    if (b.z <= b.x || b.w <= b.y) return;
+    glBindTexture(GL_TEXTURE_2D, indoors ? siltMap_ : groundMap_);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, m.w);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, b.x, b.y, b.z - b.x, b.w - b.y, GL_RG, GL_FLOAT, &m.data[static_cast<size_t>(b.y) * m.w + b.x]);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+}
+
+void Renderer::frameUniforms(Shader& s, const View& v) {
+    const vec3 torch = vec3(1.0f, 0.84f, 0.63f) * 9.5f * v.torch;
+    s.set("uViewProj", viewProj_);
+    s.set("uInvViewProj", glm::inverse(viewProj_));
+    s.set("uShadowMat", shadowMat_);
+    s.set("uEye", v.eye);
+    s.set("uTorchPos", v.torchPos);
+    s.set("uTorchDir", v.torchDir);
+    s.set("uTorchColor", torch);
+    s.set("uBouncePos", v.torchHit.point + v.torchHit.normal * 0.12f);
+    s.set("uBounceNormal", v.torchHit.normal);
+    s.set("uBounceColor", torch * v.torchHit.albedo * 0.17f);
+    s.set("uLamp", lamp_);
+    s.set("uTime", v.time);
+    s.set("uFrame", frame_);
+    s.bind("uShadow", 7, shadow_.depth);
+}
+
+void Renderer::draw(const View& v, GLuint output) {
+    frame_ = std::fmod(frame_ + 1.0f, 64.0f);
+    triangles_ = 0;
+    const float aspect = static_cast<float>(outW_) / static_cast<float>(outH_);
+    const vec3 side = glm::normalize(glm::cross(v.forward, vec3(0, 1, 0)));
+    const vec3 up = glm::cross(side, v.forward) * std::cos(v.roll) + side * std::sin(v.roll);
+    viewProj_ = glm::infinitePerspective(v.fov, aspect, kNear) * glm::lookAt(v.eye, v.eye + v.forward, up);
+    const mat4 figure = place({v.figure.x, v.figureY, v.figure.y}, v.figure.z);
+
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_TRUE);
+
+    // What the flashlight sees.
+    if (v.torch > 0) {
+        const vec3 su = std::abs(v.torchDir.y) > 0.95f ? vec3(0, 0, 1) : vec3(0, 1, 0);
+        shadowMat_ = glm::perspective(1.14f, 1.0f, 0.10f, 45.0f) * glm::lookAt(v.torchPos, v.torchPos + v.torchDir, su);
+        shadow_.use();
+        glClear(GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(1.6f, 2.0f);
+        depth_.use();
+        depth_.set("uViewProj", shadowMat_);
+        depth_.set("uModel", mat4(1));
+        drawModel(solid_, shadowMat_, true);
+        drawModel(terrain_, shadowMat_, true);
+        depth_.set("uModel", figure);
+        drawModel(figure_, shadowMat_, false);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+    }
+
+    // What the eye sees.
+    g_.use();
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    gbuffer_.use();
+    gbuffer_.set("uViewProj", viewProj_);
+    gbuffer_.set("uModel", mat4(1));
+    gbuffer_.set("uEye", v.eye);
+    gbuffer_.set("uGround", 0);
+    gbuffer_.bind("uColors", 0, colors_, GL_TEXTURE_2D_ARRAY);
+    gbuffer_.bind("uNormals", 1, normals_, GL_TEXTURE_2D_ARRAY);
+    gbuffer_.bind("uHeightmap", 2, groundMap_);
+    drawModel(solid_, viewProj_, true);
+    gbuffer_.set("uModel", figure);
+    drawModel(figure_, viewProj_, false);
+    gbuffer_.set("uModel", mat4(1));
+    gbuffer_.set("uGround", 1);
+    gbuffer_.set("uHeightmapRect", groundRect_);
+    drawModel(terrain_, viewProj_, true);
+    gbuffer_.bind("uHeightmap", 2, siltMap_);
+    gbuffer_.set("uHeightmapRect", siltRect_);
+    drawModel(floor_, viewProj_, true);
+    decal_.use();
+    decal_.set("uViewProj", viewProj_);
+    for (const DecalMesh& d : decals_) {
+        decal_.set("uModel", d.transform);
+        decal_.set("uColor", d.color);
+        decal_.bind("uAtlas", 0, d.tex);
+        glBindVertexArray(d.vao);
+        glDrawArrays(GL_TRIANGLES, 0, d.count);
+    }
+    glDisable(GL_DEPTH_TEST);
+
+    const auto smooth = [&](Target& a, Target& b) {
+        blur_.use();
+        blur_.set("uNear", kNear);
+        blur_.bind("uDepth", 1, g_.depth);
+        b.use();
+        blur_.bind("uSource", 0, a.color[0]);
+        blur_.set("uStep", vec2(1.0f / a.w, 0));
+        drawFullscreen();
+        a.use();
+        blur_.bind("uSource", 0, b.color[0]);
+        blur_.set("uStep", vec2(0, 1.0f / a.h));
+        drawFullscreen();
+    };
+    ao_.use();
+    ssao_.use();
+    frameUniforms(ssao_, v);
+    ssao_.bind("uDepth", 0, g_.depth);
+    ssao_.bind("uNormal", 1, g_.color[1]);
+    drawFullscreen();
+    smooth(ao_, aoBlur_);
+
+    fog_.use();
+    volumetric_.use();
+    frameUniforms(volumetric_, v);
+    volumetric_.bind("uDepth", 0, g_.depth);
+    drawFullscreen();
+    smooth(fog_, fogBlur_);
+
+    scene_.use();
+    lighting_.use();
+    frameUniforms(lighting_, v);
+    lighting_.bind("uDepth", 0, g_.depth);
+    lighting_.bind("uAlbedo", 1, g_.color[0]);
+    lighting_.bind("uNormal", 2, g_.color[1]);
+    lighting_.bind("uAo", 3, ao_.color[0]);
+    drawFullscreen();
+    if (v.water > -5) {
+        // Drawn over the finished ground; the shader itself keeps it behind what is nearer.
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        water_.use();
+        frameUniforms(water_, v);
+        water_.set("uLevel", v.water);
+        water_.bind("uDepth", 0, g_.depth);
+        glBindVertexArray(planeVao_);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDisable(GL_BLEND);
+    }
+
+    fogged_.use();
+    fogApply_.use();
+    frameUniforms(fogApply_, v);
+    fogApply_.set("uLevel", v.water);
+    fogApply_.bind("uScene", 0, scene_.color[0]);
+    fogApply_.bind("uFog", 1, fog_.color[0]);
+    fogApply_.bind("uDepth", 2, g_.depth);
+    fogApply_.bind("uAlbedo", 3, g_.color[0]);
+    fogApply_.bind("uNormal", 4, g_.color[1]);
+    drawFullscreen();
+
+    bloom_.use();
+    GLuint from = fogged_.color[0];
+    vec2 texel(1.0f / fogged_.w, 1.0f / fogged_.h);
+    for (int k = 0; k < 5; ++k) {
+        mips_[k].use();
+        bloom_.bind("uSource", 0, from);
+        bloom_.set("uTexel", texel);
+        bloom_.set("uFirst", k == 0 ? 1.0f : 0.0f);
+        drawFullscreen();
+        from = mips_[k].color[0];
+        texel = vec2(1.0f / mips_[k].w, 1.0f / mips_[k].h);
+    }
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA);
+    glBlendColor(0, 0, 0, 0.6f);
+    bloom_.set("uFirst", 0.0f);
+    for (int k = 3; k >= 0; --k) {
+        mips_[k].use();
+        bloom_.bind("uSource", 0, mips_[k + 1].color[0]);
+        bloom_.set("uTexel", vec2(1.0f / mips_[k + 1].w, 1.0f / mips_[k + 1].h));
+        drawFullscreen();
+    }
+    glDisable(GL_BLEND);
+
+    film_.use();
+    composite_.use();
+    composite_.bind("uScene", 0, fogged_.color[0]);
+    composite_.bind("uBloom", 1, mips_[0].color[0]);
+    composite_.set("uTime", v.time);
+    composite_.set("uExposure", v.exposure);
+    composite_.set("uFade", v.fade);
+    composite_.set("uGrain", v.grain);
+    composite_.set("uDread", v.dread);
+    composite_.set("uGamma", v.gamma);
+    composite_.set("uSize", vec2(outW_, outH_));
+    drawFullscreen();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, output);
+    glViewport(0, 0, outW_, outH_);
+    fxaa_.use();
+    fxaa_.bind("uSource", 0, film_.color[0]);
+    fxaa_.set("uTexel", vec2(1.0f / outW_, 1.0f / outH_));
+    drawFullscreen();
+}

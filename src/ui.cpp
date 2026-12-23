@@ -1,0 +1,226 @@
+#include "ui.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include <stb_truetype.h>
+
+#include "assets.h"
+
+using glm::vec2;
+using glm::vec4;
+
+static int nextCodepoint(const std::string& s, size_t& i) {
+    const unsigned char c = static_cast<unsigned char>(s[i++]);
+    int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+    int cp = extra == 3 ? c & 7 : extra == 2 ? c & 15 : extra == 1 ? c & 31 : c;
+    for (; extra > 0 && i < s.size(); --extra) cp = (cp << 6) | (static_cast<unsigned char>(s[i++]) & 63);
+    return cp;
+}
+
+void Ui::init() {
+    files_[0] = asset("assets/fonts/SpecialElite.ttf");
+    files_[1] = asset("assets/fonts/LaBelleAurore.ttf");
+    files_[2] = asset("assets/fonts/CrimsonText.ttf");
+    files_[3] = asset("assets/fonts/CrimsonTextItalic.ttf");
+    shader_ = Shader("ui.vert", "ui.frag");
+    glGenVertexArrays(1, &vao_);
+    glGenBuffers(1, &vbo_);
+    glBindVertexArray(vao_);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, sizeof(Vert), nullptr);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vert), reinterpret_cast<void*>(sizeof(vec4)));
+}
+
+Ui::Atlas& Ui::atlas(Face f, int px) {
+    Atlas& a = atlases_[{static_cast<int>(f), px}];
+    if (a.tex) return a;
+    std::vector<int> cps;
+    for (int c = 32; c < 127; ++c) cps.push_back(c);
+    for (int c : {0xE9, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026}) cps.push_back(c);
+    std::vector<stbtt_packedchar> packed(cps.size());
+    const auto* ttf = reinterpret_cast<const unsigned char*>(files_[static_cast<int>(f)].data());
+    int size = 256;
+    std::vector<unsigned char> pixels;
+    for (;; size *= 2) {
+        pixels.assign(static_cast<size_t>(size) * size, 0);
+        stbtt_pack_context ctx;
+        stbtt_PackBegin(&ctx, pixels.data(), size, size, 0, 3, nullptr);
+        stbtt_PackSetSkipMissingCodepoints(&ctx, 1);
+        stbtt_pack_range range{};
+        range.font_size = static_cast<float>(px);
+        range.array_of_unicode_codepoints = cps.data();
+        range.num_chars = static_cast<int>(cps.size());
+        range.chardata_for_range = packed.data();
+        const int ok = stbtt_PackFontRanges(&ctx, ttf, 0, &range, 1);
+        stbtt_PackEnd(&ctx);
+        if (ok || size >= 4096) break;
+        // A face may lack a letter for good: a big enough sheet is one where every letter it has did fit.
+        stbtt_fontinfo info;
+        stbtt_InitFont(&info, ttf, 0);
+        bool full = false;
+        for (size_t k = 1; k < cps.size(); ++k)
+            if (packed[k].x1 == packed[k].x0 && stbtt_FindGlyphIndex(&info, cps[k])) full = true;
+        if (!full) break;
+    }
+    for (size_t k = 0; k < cps.size(); ++k) {
+        const stbtt_packedchar& c = packed[k];
+        if (c.xadvance <= 0) continue;
+        const float s = 1.0f / static_cast<float>(size);
+        a.glyphs[cps[k]] = {c.xoff, c.yoff, c.xoff2, c.yoff2, c.x0 * s, c.y0 * s, c.x1 * s, c.y1 * s, c.xadvance};
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    a.tex = texture2D(size, size, GL_R8, GL_RED, GL_UNSIGNED_BYTE, pixels.data(), GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    return a;
+}
+
+void Ui::begin(int pixelWidth, int pixelHeight, float time) {
+    pxW_ = pixelWidth;
+    pxH_ = pixelHeight;
+    scale_ = static_cast<float>(pixelHeight) / height();
+    width_ = static_cast<float>(pixelWidth) / scale_;
+    time_ = time;
+    GLint fbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+    output_ = static_cast<GLuint>(fbo);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+}
+
+void Ui::quads(const std::vector<Vert>& v, GLuint tex, int mode, float faded, vec4 rect) {
+    if (v.empty()) return;
+    shader_.use();
+    shader_.set("uSize", vec2(width_, height()));
+    shader_.set("uMode", mode);
+    shader_.set("uFadeInk", faded);
+    shader_.set("uTime", time_);
+    shader_.set("uScale", scale_);
+    shader_.set("uRect", rect);
+    shader_.bind("uAtlas", 0, tex);
+    glBindVertexArray(vao_);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(v.size() * sizeof(Vert)), v.data(), GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(v.size()));
+}
+
+template <class V>
+static void quad(std::vector<V>& out, vec2 a, vec2 b, vec2 ua, vec2 ub, vec4 c) {
+    const V v[4] = {{{a.x, a.y, ua.x, ua.y}, c}, {{b.x, a.y, ub.x, ua.y}, c}, {{b.x, b.y, ub.x, ub.y}, c}, {{a.x, b.y, ua.x, ub.y}, c}};
+    for (int k : {0, 1, 2, 0, 2, 3}) out.push_back(v[k]);
+}
+
+void Ui::panel(Panel kind, float x, float y, float w, float h, vec4 color) {
+    std::vector<Vert> v;
+    quad(v, {x, y}, {x + w, y + h}, {0, 0}, {1, 1}, color);
+    quads(v, 0, static_cast<int>(kind), 0, {x, y, w, h});
+}
+
+std::vector<Ui::Vert> Ui::layout(Face f, float size, float x, float y, const std::string& s, vec4 color, float& advance) {
+    const int px = std::max(6, static_cast<int>(std::lround(size * scale_)));
+    Atlas& a = atlas(f, px);
+    const float k = 1.0f / scale_;
+    std::vector<Vert> v;
+    float pen = std::round(x * scale_);
+    const float base = std::round(y * scale_), from = pen;
+    for (size_t i = 0; i < s.size();) {
+        int cp = nextCodepoint(s, i);
+        auto it = a.glyphs.find(cp);
+        if (it == a.glyphs.end()) {
+            cp = cp == 0x2019 || cp == 0x2018 ? '\'' : cp == 0x201C || cp == 0x201D ? '"' : cp == 0x2014 || cp == 0x2013 ? '-' : '?';
+            it = a.glyphs.find(cp);
+            if (it == a.glyphs.end()) continue;
+        }
+        const Glyph& g = it->second;
+        const float q = std::round(pen);
+        quad(v, vec2(q + g.x0, base + g.y0) * k, vec2(q + g.x1, base + g.y1) * k, {g.u0, g.v0}, {g.u1, g.v1}, color);
+        pen += g.advance;
+    }
+    advance = (pen - from) * k;
+    return v;
+}
+
+float Ui::text(Face f, float size, float x, float y, const std::string& s, vec4 color, Ink ink, float faded) {
+    float adv = 0;
+    const auto v = layout(f, size, x, y, s, color, adv);
+    quads(v, atlas(f, std::max(6, static_cast<int>(std::lround(size * scale_)))).tex, ink == Ink::Paper ? 2 : 1, faded, vec4(0));
+    return adv;
+}
+
+void Ui::centered(Face f, float size, float cx, float y, const std::string& s, vec4 color, Ink ink) {
+    text(f, size, cx - measure(f, size, s) / 2, y, s, color, ink);
+}
+
+void Ui::smeared(Face f, float size, float x, float y, const std::string& s, vec4 color) {
+    const float pad = size * 0.9f, w = measure(f, size, s) + 2 * pad, h = size + 2 * pad;
+    const int tw = static_cast<int>(w * scale_) + 1, th = static_cast<int>(h * scale_) + 1;
+    if (scratch_.w != tw || scratch_.h != th) scratch_.make(tw, th, {GL_RGBA8}, false);
+    // Letters first onto a sheet of their own, so the blur has nothing else to pick up.
+    const int ow = pxW_, oh = pxH_;
+    const float width = width_;
+    float adv = 0;
+    auto v = layout(f, size, pad, pad + size * 0.8f, s, vec4(1), adv);
+    scratch_.use();
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    for (Vert& q : v) {  // the sheet is measured in its own pixels
+        q.posUv.x *= scale_ / tw * width;
+        q.posUv.y = (th - q.posUv.y * scale_) / th * height();
+    }
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    quads(v, atlas(f, std::max(6, static_cast<int>(std::lround(size * scale_)))).tex, 1, 0, vec4(0));
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glBindFramebuffer(GL_FRAMEBUFFER, output_);
+    glViewport(0, 0, ow, oh);
+    std::vector<Vert> card;
+    quad(card, {x - pad, y - pad - size * 0.8f}, {x - pad + w, y - pad - size * 0.8f + h}, {0, 0}, {1, 1}, color);
+    quads(card, scratch_.color[0], 3, 0, vec4(0));
+}
+
+float Ui::measure(Face f, float size, const std::string& s) {
+    float adv = 0;
+    layout(f, size, 0, 0, s, vec4(1), adv);
+    return adv;
+}
+
+std::vector<std::string> Ui::wrap(Face f, float size, const std::string& s, float maxWidth) {
+    std::vector<std::string> lines;
+    std::string line, word;
+    auto flush = [&] {
+        if (word.empty()) return;
+        const std::string tried = line.empty() ? word : line + " " + word;
+        if (!line.empty() && measure(f, size, tried) > maxWidth) {
+            lines.push_back(line);
+            line = word;
+        } else {
+            line = tried;
+        }
+        word.clear();
+    };
+    for (char c : s) {
+        if (c == ' ') flush();
+        else word += c;
+    }
+    flush();
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+}
+
+GLuint Ui::decal(Face f, const std::string& s, std::vector<vec4>& out) {
+    Atlas& a = atlas(f, 96);
+    const float cap = 1.0f / (96 * 0.66f);
+    float pen = 0;
+    for (size_t i = 0; i < s.size();) {
+        const auto it = a.glyphs.find(nextCodepoint(s, i));
+        if (it == a.glyphs.end()) continue;
+        const Glyph& g = it->second;
+        const vec4 v[4] = {{(pen + g.x0) * cap, -g.y0 * cap, g.u0, g.v0}, {(pen + g.x1) * cap, -g.y0 * cap, g.u1, g.v0},
+                           {(pen + g.x1) * cap, -g.y1 * cap, g.u1, g.v1}, {(pen + g.x0) * cap, -g.y1 * cap, g.u0, g.v1}};
+        for (int k : {0, 1, 2, 0, 2, 3}) out.push_back(v[k]);
+        pen += g.advance;
+    }
+    return a.tex;
+}

@@ -1,0 +1,51 @@
+// Text and panels. All coordinates are layout pixels: the screen is always 1080 high.
+#pragma once
+#include <map>
+#include <string>
+#include <vector>
+
+#include <glm/glm.hpp>
+
+#include "gl_util.h"
+
+enum class Face { Type, Hand, Serif, Italic };
+enum class Ink { Screen, Paper };                       // how letters sit on what is behind them
+enum class Panel { Flat = 0, Paper = 4, Cloth = 5, Lead = 6 };
+
+class Ui {
+public:
+    void init();
+    void begin(int pixelWidth, int pixelHeight, float time);
+    float width() const { return width_; }
+    static constexpr float height() { return 1080.0f; }
+    float scale() const { return scale_; }
+
+    void panel(Panel kind, float x, float y, float w, float h, glm::vec4 color);
+    // y is the baseline. Returns the width drawn.
+    float text(Face f, float size, float x, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen, float faded = 0);
+    void centered(Face f, float size, float cx, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen);
+    // The same letters, seen by someone who gave them away.
+    void smeared(Face f, float size, float x, float y, const std::string& s, glm::vec4 color);
+    float measure(Face f, float size, const std::string& s);
+    std::vector<std::string> wrap(Face f, float size, const std::string& s, float maxWidth);
+
+    // For writing in the world: an atlas, and two triangles a letter in units of the text height.
+    GLuint decal(Face f, const std::string& s, std::vector<glm::vec4>& vertices);
+
+private:
+    struct Glyph { float x0, y0, x1, y1, u0, v0, u1, v1, advance; };
+    struct Atlas { GLuint tex = 0; std::map<int, Glyph> glyphs; };
+    struct Vert { glm::vec4 posUv, color; };
+
+    Atlas& atlas(Face f, int px);
+    void quads(const std::vector<Vert>& v, GLuint tex, int mode, float faded, glm::vec4 rect);
+    std::vector<Vert> layout(Face f, float size, float x, float y, const std::string& s, glm::vec4 color, float& advance);
+
+    std::string files_[4];
+    std::map<std::pair<int, int>, Atlas> atlases_;
+    Shader shader_;
+    GLuint vao_ = 0, vbo_ = 0, output_ = 0;
+    Target scratch_;
+    int pxW_ = 1, pxH_ = 1;
+    float width_ = 1920, scale_ = 1, time_ = 0;
+};
