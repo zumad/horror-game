@@ -1,4 +1,4 @@
-// Every sound is synthesized at start-up and mixed here; there are no sound files.
+// Every sound is synthesized at start-up and mixed here, but for the footsteps and the voices.
 #pragma once
 #include <memory>
 #include <string>
@@ -25,6 +25,14 @@ struct Ambience {
     float under = 0;  // 1: his ears are under water
 };
 
+// How somebody is heard.
+enum class Heard {
+    Inside,  // in his own head: close, dry, and nothing in the room touches it
+    Self,    // his own voice, out loud
+    Wire,    // on the telephone
+    There,   // from where they are
+};
+
 class Audio {
 public:
     Audio();
@@ -38,6 +46,13 @@ public:
     void play(Sound s, float gain = 1, float pitch = 1);
     void playAt(Sound s, glm::vec3 at, float gain = 1, float pitch = 1);
     void stop(Sound s);
+    // Says a recorded line (assets/voices/name.mp3) and returns how long it is, 0 when there is no recording.
+    // Whoever was speaking stops.
+    float speak(const std::string& name, Heard how, glm::vec3 at = {});
+    void hush();             // stops whoever is speaking
+    void holdSpeech(bool on);  // the pause menu
+    void voices(float v);    // how loud they are, 1 as they were meant
+    float mouth() const;     // how far open the mouth of whoever is speaking is, 0 to 1
     void render(float* stereo, int frames);
     static constexpr int kRate = 48000;
 

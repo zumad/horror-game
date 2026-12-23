@@ -213,7 +213,7 @@ void School::update(Game& g, float dt) {
     door_ = ease(door_, ruin_.open && !shut ? 1.0f : 0.0f, ruin_.open ? 1.8f : 5.0f, dt);
     if (!met_ && ruin_.inside({at.x, 0, at.y}) && at.y < 1.4f && !g.speaking()) met_ = true, sinceStage_ = 0, g.aside("found");
     // The telephone does not let him finish.
-    if (met_ && !entered_ && ((g.line() && g.line()->who == Voice::Walt && g.lineAge() > 2.1f) || !g.speaking())) {
+    if (met_ && !entered_ && ((g.line() && g.line()->who == Voice::Walt && g.lineAge() > (g.lineLasts() > 0 ? g.lineLasts() : 2.1f)) || !g.speaking())) {
         entered_ = ringing_ = true;
         ringIn_ = 0;
         g.say({});
@@ -388,10 +388,7 @@ void School::howard(Game& g, float dt) {
     if (breaking_ && !g.speaking()) breaking_ = false;
 
     float open = 0;
-    if (his) {
-        const float t = g.lineAge(), talk = 0.058f * static_cast<float>(l->text.size());
-        open = t < talk ? (0.30f + 0.28f * std::sin(t * 17) + 0.22f * std::sin(t * 9.3f + 1)) * ss(0, 0.12f, t) * ss(talk, talk - 0.2f, t) : 0.0f;
-    }
+    if (his) open = 0.80f * g.mouth();
     jaw_ = ease(jaw_, std::max(open, 0.0f), 20, dt);
     if ((blinkIn_ -= dt) <= 0) blink_ = 0.19f, blinkIn_ = here().high() ? chance(2.5f, 6) : chance(9, 16);
     blink_ = std::max(0.0f, blink_ - dt);

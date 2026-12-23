@@ -227,6 +227,11 @@ void Diner::update(Game& g, float dt) {
     g.dread(0, dt);
 }
 
+vec3 Diner::mouthOf(Voice who) const {
+    const int k = who == Voice::Earl ? P::Earl : who == Voice::Harry ? P::Harry : P::Dot;
+    return vec3(place_.standing(acting_, k) * vec4(place_.eyes[k] - vec3(0, 0.08f, 0), 1));
+}
+
 void Diner::look(const Game& g, float dt) {
     const vec3 walt = g.eye();
     const Line* l = g.line();
@@ -260,16 +265,15 @@ void Diner::look(const Game& g, float dt) {
         m.gaze += (want - m.gaze) * (1 - std::exp(-15 * dt));
 
         // The mouth, while there is something to say.
-        const float age = g.lineAge(), length = l ? 0.055f * static_cast<float>(l->text.size()) + 0.15f : 0.0f;
+        const float age = g.lineAge(), length = !l ? 0.0f : g.lineLasts() > 0 ? g.lineLasts() : 0.055f * static_cast<float>(l->text.size()) + 0.15f;
         const bool talking = speaker == k && age < length;
-        const float beat = std::abs(std::sin(age * 8.3f + 1.7f * std::sin(age * 3.7f + static_cast<float>(k)))), open = talking ? (0.12f + 0.60f * beat * (0.55f + 0.45f * std::sin(age * 2.9f + 1))) * ss(length, length - 0.25f, age) : 0.0f;
-        m.jaw = ease(m.jaw, open, 20, dt);
+        m.jaw = ease(m.jaw, talking ? 0.72f * g.mouth() : 0.0f, 20, dt);
 
         if ((m.blinkIn -= dt) <= 0 && stare_ <= 0) m.blink = 0.17f, m.blinkIn = chance(1.6f, 5.5f);
         m.blink = std::max(0.0f, m.blink - dt);
 
         P::Acting::Face& f = acting_.face[k];
-        const float nod = talking ? 1.0f : 0.0f, shake = k == P::Earl && l && l->cue == "laugh" && age > 2.6f ? std::sin(age * 24) * 0.012f : 0.0f;
+        const float nod = talking ? 1.0f : 0.0f, shake = k == P::Earl && l && l->cue == "laugh" && age > std::min(2.6f, length) ? std::sin(age * 24) * 0.012f : 0.0f;
         f.turn = m.turn + nod * vec2(0.022f * std::sin(age * 2.7f), 0.026f * std::sin(age * 4.6f)) + vec2(0, shake);
         f.gaze = m.gaze;
         f.jaw = m.jaw;

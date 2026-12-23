@@ -17,7 +17,7 @@
 #include "wellhouse.h"
 
 struct Settings {
-    float look = 1.0f, volume = 0.8f, weather = 1.0f, brightness = 1.0f;
+    float look = 1.0f, volume = 0.8f, voices = 1.0f, weather = 1.0f, brightness = 1.0f;
     int detail = 2;  // 0 low, 1 medium, 2 high
     bool fullscreen = true;
     float renderScale() const { return detail == 0 ? 0.6f : detail == 1 ? 0.8f : 1.0f; }
@@ -88,6 +88,8 @@ public:
     const std::string& subtitle() const;
     const Line* line() const { return lines_.empty() || lineAge_ < 0 ? nullptr : &lines_.front(); }  // being said now
     float lineAge() const { return lineAge_; }
+    float lineLasts() const { return voiced_; }  // how long the recording is, 0 when the line is only a subtitle
+    float mouth() const;  // how far open the mouth of whoever is speaking is, 0 to 1
     const std::string& card() const { return card_; }
     void caption(const std::string& text, float seconds);  // a sound, for those who can't hear it
     void ask(std::vector<Choice> choices) { choices_ = std::move(choices), choice_ = 0, hot_.clear(); }
@@ -122,6 +124,8 @@ private:
     void aim();
     void use();
     void nextLine();
+    void voice();  // the recording, in step with the subtitle
+    float lineTime() const;  // how long the line at the front stays
     void hold(const Input& in);
     void notebook(const Input& in);
     void compose(float dt);
@@ -159,7 +163,8 @@ private:
     float cardShown_ = 0;
 
     std::deque<Line> lines_;
-    float lineAge_ = 0;
+    float lineAge_ = 0, voiced_ = 0;
+    bool begun_ = false;  // the line at the front has started to be said
     std::string caption_;
     float captionLeft_ = 0, captionFor_ = 1;
 

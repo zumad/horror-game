@@ -11,7 +11,8 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
 #define MINIAUDIO_IMPLEMENTATION
-#define MA_NO_DECODING
+#define MA_NO_WAV
+#define MA_NO_FLAC
 #define MA_NO_ENCODING
 #define MA_NO_GENERATION
 #define MA_NO_ENGINE

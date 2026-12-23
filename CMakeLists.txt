@@ -37,7 +37,7 @@ target_link_libraries(third_party PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 file(GLOB ASSETS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
   assets/shaders/*.glsl assets/fonts/*.ttf)
 file(GLOB BLOBS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
-  assets/people/*.fig assets/people/*.jpg assets/sounds/*.wav)
+  assets/people/*.fig assets/people/*.jpg assets/sounds/*.wav assets/voices/*.mp3)
 set(EMBEDDED ${CMAKE_BINARY_DIR}/embedded_assets.cpp)
 set(EMBEDDED_RC)
 if(MSVC)
@@ -63,6 +63,10 @@ elseif(NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
   target_compile_options(water PRIVATE -Wall -Wextra)
   target_compile_options(story PRIVATE -Wall -Wextra)
 endif()
+
+# Lists every line with the name its recording must have. Used by tools/voices.
+add_executable(lines EXCLUDE_FROM_ALL tools/voices/lines.cpp)
+target_link_libraries(lines PRIVATE story)
 
 enable_testing()
 add_executable(story_tests tests/story_tests.cpp)

@@ -18,6 +18,7 @@ public:
     bool held() const override { return state_ == State::Arriving || state_ == State::Talking || state_ == State::Glance || state_ == State::Leaving; }
     bool canOpenBook() const override { return state_ == State::Free || state_ == State::Told; }
     bool hasTorch() const override { return false; }
+    glm::vec3 mouthOf(Voice who) const override;
     void card(Ui& ui, const std::string& name, float shown) override;
 
     enum class State {

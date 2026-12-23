@@ -2,6 +2,55 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+
+std::string voiceName(const Line& line) {
+    if (std::none_of(line.text.begin(), line.text.end(), [](unsigned char c) { return std::isalnum(c); })) return "";
+    const char* who[] = {"vo", "walt", "helen", "dot", "earl", "harry", "howard"};
+    uint32_t hash = 2166136261u;  // FNV-1a
+    for (unsigned char c : line.text) hash = (hash ^ c) * 16777619u;
+    std::string name = who[static_cast<size_t>(line.who)];
+    int words = 0;
+    bool gap = true;
+    for (unsigned char c : line.text) {  // the first few words, for whoever has to find the file
+        if (c == '\'') continue;
+        if (!std::isalnum(c)) gap = true;
+        else {
+            if (gap && ++words > 4) break;
+            if (gap) name += '-';
+            gap = false;
+            name += static_cast<char>(std::tolower(c));
+        }
+    }
+    char tail[12];
+    std::snprintf(tail, sizeof tail, "-%08x", static_cast<unsigned>(hash));
+    return name + tail;
+}
+
+std::vector<Line> spokenLines(const SceneScript& s) {
+    std::vector<Line> all;
+    std::set<std::string> had;
+    const auto add = [&](const std::vector<Line>& lines) {
+        for (const Line& l : lines)
+            if (const std::string name = voiceName(l); !name.empty() && had.insert(name).second) all.push_back(l);
+    };
+    add(s.arrival);
+    add(s.talk);
+    for (const ExamineDef& e : s.examines) add(e.lines);
+    for (const auto& a : s.asides) add(a.second);
+    for (const Gap& g : s.finding.gaps) add({{Voice::Walt, g.objection}});
+    add(s.finding.onSolved);
+    add(s.call.opening);
+    for (const CallChoice& c : s.call.choices) add(c.lines);
+    add(s.call.closing);
+    add(s.stairFlooded);
+    add(s.leaving);
+    add(s.notYet);
+    add(s.addUp);
+    return all;
+}
 
 Story::Story(const SceneScript& script)
     : script_(&script), selected_(script.finding.gaps.size(), -1) {}

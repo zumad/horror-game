@@ -2,13 +2,15 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <functional>
 #include <mutex>
 
-#define MA_NO_DECODING
+#define MA_NO_WAV
+#define MA_NO_FLAC
 #define MA_NO_ENCODING
 #define MA_NO_GENERATION
 #define MA_NO_ENGINE
@@ -901,13 +903,29 @@ struct Audio::Impl {
         glm::vec3 at{0};
         float l = -1, r = -1, muffle = 0;
     };
+    struct Speech {
+        Buffer buf;
+        size_t pos = 0;
+        Heard how = Heard::Inside;
+        glm::vec3 at{0};
+        float gain = 1;  // glides to nothing when somebody cuts in
+        bool leaving = false;
+        Filter low, high, body;
+        float l = -1, r = -1;
+    };
     std::mutex lock;
+    std::vector<Speech> speeches;
+    bool held = false;
+    float duck = 1, open = 0, spoken = 1, spokenNow = 1;
+    float wet[2][2] = {{0, 0}, {0, 0}};
+    std::atomic<float> mouth{0};
     std::vector<Buffer> once[static_cast<int>(Sound::Count)];
     size_t last[static_cast<int>(Sound::Count)] = {};
     Buffer windL, windR, droneBuf, wellBuf, lineBuf, waterBuf, rainBuf, buzzBuf, jukeBuf, grillBuf, lakeBuf;
     std::vector<Voice> voices;
     Ambience target, now;
     Reverb reverb;
+    std::vector<float> dryBuf, roomBuf;
     float throughWall = 0;
     float deaf[2][2] = {{0, 0}, {0, 0}};  // what is left of a sound that came through water
     Noise pick{77};
@@ -934,7 +952,59 @@ struct Audio::Impl {
         v.at = at;
         voices.push_back(v);
     }
+    // Adds one block of speech: dry to the listener, and what the room gets of it.
+    void speak(float* dry, float* room, int frames) {
+        for (Speech& s : speeches) {
+            float l = 1, r = 1, send = 0;
+            if (s.how == Heard::Self) send = 0.5f;
+            if (s.how == Heard::There) {
+                const glm::vec3 d = s.at - ear;
+                const float dist = glm::length(d), g = 2.4f / (1.6f + std::max(dist, 0.8f));  // a voice carries further than a thing does
+                const float pan = dist > 1e-3f ? glm::dot(d / dist, right) * std::min(1.0f, dist) * 0.55f : 0.0f;
+                l = g * std::sqrt(0.5f * (1 - pan)) * 1.414f;
+                r = g * std::sqrt(0.5f * (1 + pan)) * 1.414f;
+                send = 0.8f;
+            }
+            if (s.l < 0) s.l = l, s.r = r;
+            const float dl = (l - s.l) / static_cast<float>(frames), dr = (r - s.r) / static_cast<float>(frames);
+            for (int i = 0; i < frames && s.pos < s.buf.size(); ++i, ++s.pos) {
+                float x = s.buf[s.pos];
+                if (!s.leaving) open += (std::abs(x) - open) * (std::abs(x) > open ? 0.004f : 0.0006f);
+                if (s.how == Heard::Wire) {  // a carbon microphone, and forty miles of copper
+                    s.high.run(x, 380, 0.8f);
+                    s.body.run(std::tanh(3.2f * s.high.high) * 0.42f, 1500, 0.9f);
+                    s.low.run(0.55f * s.body.band + 0.6f * std::tanh(3.2f * s.high.high) * 0.42f, 3100, 0.8f);
+                    x = 1.25f * s.low.low;
+                }
+                if (s.leaving) s.gain = std::max(0.0f, s.gain - 1.0f / (0.05f * kRateF));
+                s.l += dl;
+                s.r += dr;
+                const float a = x * s.gain * spokenNow;
+                // Water takes the edge off a voice that has to come through it. It cannot get at the one in his head.
+                float side[2] = {a * s.l, a * s.r};
+                if (s.how == Heard::There || s.how == Heard::Self)
+                    for (int k = 0; k < 2; ++k) {
+                        const float pass = 1 - 0.68f * now.under;
+                        wet[k][0] += pass * (side[k] - wet[k][0]);
+                        side[k] = wet[k][0];
+                    }
+                for (int k = 0; k < 2; ++k) dry[2 * i + k] += side[k], room[2 * i + k] += send * side[k];
+            }
+        }
+        speeches.erase(std::remove_if(speeches.begin(), speeches.end(), [](const Speech& s) { return s.pos >= s.buf.size() || s.gain <= 0; }), speeches.end());
+        const bool speaking = std::any_of(speeches.begin(), speeches.end(), [](const Speech& s) { return !s.leaving; });
+        if (!speaking) open *= 0.5f;
+        mouth = std::min(1.0f, open * 6.5f);
+        duck += ((speaking ? 0.62f : 1.0f) - duck) * std::min(1.0f, static_cast<float>(frames) / (0.35f * kRateF));  // the weather steps back while somebody talks
+    }
     void mix(float* out, int frames) {
+        spokenNow += (spoken - spokenNow) * std::min(1.0f, static_cast<float>(frames) / (0.12f * kRateF));
+        std::vector<float>& dry = dryBuf;
+        std::vector<float>& room = roomBuf;
+        dry.assign(2 * static_cast<size_t>(frames), 0.0f);
+        room.assign(2 * static_cast<size_t>(frames), 0.0f);
+        if (!held) speak(dry.data(), room.data(), frames);
+        else mouth = 0;
         const auto at = [this](const Buffer& b, uint64_t shift = 0) { return b[(clock + shift) % b.size()]; };
         for (Voice& v : voices) {  // where each voice sits, once a block
             float l = v.gain, r = v.gain;
@@ -983,13 +1053,13 @@ struct Audio::Impl {
             weatherNow += (weather - weatherNow) * quick;
             float l = out[2 * i], r = out[2 * i + 1];
             const float air = 0.25f + 0.75f * now.room;
-            const float wl = reverb.run(0, l * 0.5f), wr = reverb.run(1, r * 0.5f);
+            const float wl = reverb.run(0, (l + room[2 * i]) * 0.5f), wr = reverb.run(1, (r + room[2 * i + 1]) * 0.5f);
             l += wl * air;
             r += wr * air;
-            const float diner = now.juke * at(jukeBuf) + now.grill * at(grillBuf);
+            const float diner = duck * (now.juke * at(jukeBuf) + now.grill * at(grillBuf));
             throughWall += (diner - throughWall) * 0.045f;  // only the low notes get out
             const float mono = diner + now.wall * (throughWall - diner) + kAir * (now.drone * at(droneBuf) + now.well * at(wellBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf)) + now.line * at(lineBuf);
-            const float blow = kWind * weatherNow * now.wind, pour = kRain * weatherNow * now.rain;
+            const float blow = duck * kWind * weatherNow * now.wind, pour = duck * kRain * weatherNow * now.rain;
             l += blow * at(windL) + pour * at(rainBuf) + mono;
             r += blow * at(windR) + pour * at(rainBuf, 7 * kRate) + mono;
             const float deep = 0.38f * now.under * at(lakeBuf), pass = 1 + now.under * (0.15f - 1), lift = 1 + 0.35f * now.under;
@@ -999,8 +1069,8 @@ struct Audio::Impl {
                 deaf[s][1] += pass * (deaf[s][0] - deaf[s][1]);
                 *side[s] = deaf[s][1] * lift + deep;
             }
-            out[2 * i] = std::tanh(l * volumeNow);
-            out[2 * i + 1] = std::tanh(r * volumeNow);
+            out[2 * i] = std::tanh((l + dry[2 * i]) * volumeNow);
+            out[2 * i + 1] = std::tanh((r + dry[2 * i + 1]) * volumeNow);
         }
     }
 };
@@ -1088,6 +1158,39 @@ void Audio::render(float* stereo, int frames) {
     std::lock_guard<std::mutex> hold(impl_->lock);
     impl_->mix(stereo, frames);
 }
+float Audio::speak(const std::string& name, Heard how, glm::vec3 at) {
+    const std::string file = name.empty() ? "" : assetOr("assets/voices/" + name + ".mp3", "");
+    Impl::Speech s;
+    if (!file.empty()) {
+        ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 1, kRate);
+        ma_uint64 frames = 0;
+        void* pcm = nullptr;
+        if (ma_decode_memory(file.data(), file.size(), &cfg, &frames, &pcm) == MA_SUCCESS) {
+            s.buf.assign(static_cast<float*>(pcm), static_cast<float*>(pcm) + frames);
+            ma_free(pcm, nullptr);
+        }
+    }
+    const float seconds = static_cast<float>(s.buf.size()) / kRateF;
+    s.how = how;
+    s.at = at;
+    std::lock_guard<std::mutex> hold(impl_->lock);
+    for (auto& before : impl_->speeches) before.leaving = true;
+    if (!s.buf.empty()) impl_->speeches.push_back(std::move(s));
+    return seconds;
+}
+void Audio::hush() {
+    std::lock_guard<std::mutex> hold(impl_->lock);
+    for (auto& s : impl_->speeches) s.leaving = true;
+}
+void Audio::holdSpeech(bool on) {
+    std::lock_guard<std::mutex> hold(impl_->lock);
+    impl_->held = on;
+}
+void Audio::voices(float v) {
+    std::lock_guard<std::mutex> hold(impl_->lock);
+    impl_->spoken = v;
+}
+float Audio::mouth() const { return impl_->mouth; }
 void Audio::weather(float v) {
     std::lock_guard<std::mutex> hold(impl_->lock);
     impl_->weather = v;

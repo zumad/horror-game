@@ -44,6 +44,7 @@ public:
     virtual void hands(Game&, const Input&) {}
     virtual void overlay(const Game&, Ui&) {}
     virtual std::string hint() const { return ""; }    // the line at the bottom, empty for none
+    virtual glm::vec3 mouthOf(Voice) const { return glm::vec3(0); }  // where somebody in the place speaks from
     virtual void card(Ui&, const std::string& /*name*/, float /*shown*/) {}
     virtual void ending(Ui&, float /*age*/) {}
 };

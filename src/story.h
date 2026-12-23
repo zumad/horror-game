@@ -15,6 +15,10 @@ struct Line {
     std::string cue = {};  // something that happens in the room as it is said
 };
 
+// What the recording of a line is called. It is made from the words, so a line that is reworded
+// goes back to being a subtitle until somebody records it again. Empty when there is nothing to say.
+std::string voiceName(const Line& line);
+
 // Something Walt can look at. The first look records its fact in the notebook.
 struct ExamineDef {
     std::string id;
@@ -67,6 +71,9 @@ struct SceneScript {
     std::vector<Line> notYet;  // trying to leave before the call, when no aside "no-<id>" names what he has missed
     std::vector<Line> addUp = {{Voice::Narration, "I had it all in the notebook. I just hadn't added it up."}};
 };
+
+// Every line that can be spoken in a scene, once each.
+std::vector<Line> spokenLines(const SceneScript& script);
 
 const SceneScript& officeScript();
 const SceneScript& dinerScript();
