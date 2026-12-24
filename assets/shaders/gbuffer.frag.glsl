@@ -120,8 +120,10 @@ void main() {
         vec2 p2 = turnB * p * 0.37 + 0.31, p3 = turnA * p * 0.83 + 0.57;
         float turn = smoothstep(0.38, 0.62, noise(vec3(vWorld.xz * 0.83, 23.0))), away = distance(vWorld, uEye);
         vec4 a = mix(texture(uColors, vec3(p, 1.0)), texture(uColors, vec3(p3, 1.0)), turn), b = texture(uColors, vec3(p2, 1.0));
-        a.rgb = mix(a.rgb, textureLod(uColors, vec3(p, 1.0), 7.0).rgb, 0.9 * smoothstep(6.0, 28.0, away));
-        b.rgb = mix(b.rgb, textureLod(uColors, vec3(p2, 1.0), 7.0).rgb, 0.8 * smoothstep(14.0, 60.0, away));
+        // Silt that nothing has stirred is as smooth as a skin on milk, or a print in it would not be seen.
+        float still = uGround == 2 ? 1.0 : 0.0;
+        a.rgb = mix(a.rgb, textureLod(uColors, vec3(p, 1.0), 7.0).rgb, max(0.68 * still, 0.9 * smoothstep(6.0, 28.0, away)));
+        b.rgb = mix(b.rgb, textureLod(uColors, vec3(p2, 1.0), 7.0).rgb, max(0.50 * still, 0.8 * smoothstep(14.0, 60.0, away)));
         color = vec4(a.rgb * mix(vec3(1.0), b.rgb / 0.33, 0.6), a.a);
         vec2 da = mix(texture(uNormals, vec3(p, 1.0)).xy * 2.0 - 1.0, transpose(turnA) * (texture(uNormals, vec3(p3, 1.0)).xy * 2.0 - 1.0), turn);
         vec2 db = transpose(turnB) * (texture(uNormals, vec3(p2, 1.0)).xy * 2.0 - 1.0);
@@ -143,7 +145,7 @@ void main() {
         color = mix(mix(color, stones, bare), weed, mat_);
         vec2 dl = transpose(turnA) * (texture(uNormals, vec3(pl, 30.0)).xy * 2.0 - 1.0), ds = transpose(turnB) * (texture(uNormals, vec3(ps, 31.0)).xy * 2.0 - 1.0);
         da = mix(mix(da, ds * 1.25 * (1.0 - 0.8 * far), bare), dl * 1.25 * (1.0 - 0.8 * far), mat_);
-        color.rgb *= mix(0.76, 1.24, smoothstep(0.30, 0.72, broad));
+        color.rgb *= mix(0.76, 1.24, smoothstep(0.30, 0.72, broad)) * mix(1.0, 0.86, still);
         color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.35))) * vec3(1.55, 1.50, 1.40), smoothstep(0.56, 0.72, noise(vec3(q1 * 0.31, 13.0))) * 0.6 * (1.0 - wet) * (1.0 - mat_));
         // On the banks, every level the water ever stood at has left its line.
         float bank = smoothstep(0.6, 2.2, vWorld.y);
@@ -154,7 +156,7 @@ void main() {
             n = normalize(n + vec3(0.0, 0.6 * (smoothstep(0.55, 0.8, line) - 0.5), 0.0) * bank);
         }
         float pool = smoothstep(0.72, 0.98, wet + 0.10 * (a.a - 0.5));
-        vec2 d = (da + 0.7 * db) * (1.0 - pool) * (uGround == 2 ? 0.45 : 0.8);
+        vec2 d = (da + 0.7 * db) * (1.0 - pool) * mix(0.8, 0.14, still);
         bent = normalize(vec3(n.x * (1.0 - 0.9 * pool) + d.x, n.y, n.z * (1.0 - 0.9 * pool) + d.y));
         color.a = mix(color.a, 0.42, smoothstep(0.3, 0.8, wet));
         color.a = mix(color.a, 0.045, pool);
