@@ -395,7 +395,7 @@ void Endings::credits(Ui& ui, float in) const {
     const std::pair<const char*, const char*> rows[] = {{"Voices", "made from written descriptions with Qwen3-TTS, Apache 2.0. Nobody's was copied"},
                                                         {"Sounds", "built from recordings by Erdie, AGFX, bennstir and HazMatt, CC BY 3.0, and by Kenney, worthahep88, Ryding, mhtaylor67, Yuval and iankath, CC0"},
                                                         {"People", "made in Blender, from the MakeHuman base meshes and skins, CC0"},
-                                                        {"Letters", "Special Elite, La Belle Aurore, Crimson Text"},
+                                                        {"Letters", "Special Elite and Crimson Text. The handwriting is La Belle Aurore, Architects Daughter, Homemade Apple, Meddon, Beth Ellen, Cedarville Cursive, Dawning of a New Day, Playwrite, Swanky and Moo Moo, Reenie Beanie, Zeyada, Pinyon Script, Nothing You Could Do, Just Me Again Down Here and Kristi"},
                                                         {"Everything else", "worked out by the computer it is running on"}};
     for (const auto& [what, who] : rows) {
         ui.centered(Face::Type, 22, cx, y, what, alpha(kDim, in));

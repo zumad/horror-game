@@ -274,8 +274,8 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         const float w = 560, h = 400, x = cx - w / 2, y = 270 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.72f, 0.69f, 0.60f, t});
         float ly = y + 88;
-        for (const char* row : {"Weds. Fog so thick I walked", "past your gate twice.", "Knocked, no answer."}) ui.text(Face::Hand, 50, x + 52, ly, row, kPencil * vec4(1, 1, 1, t), Ink::Paper), ly += 64;
-        ui.text(Face::Hand, 56, x + 370, ly + 40, "Jim", kPencil * vec4(1, 1, 1, t), Ink::Paper);
+        for (const auto& row : ui.wrap(Face::Jim, 66, "Weds. Fog so thick I walked past your gate twice. Knocked, no answer.", w - 100)) ui.text(Face::Jim, 66, x + 52, ly, row, kPencil * vec4(1, 1, 1, t), Ink::Paper), ly += 64;
+        ui.text(Face::Jim, 74, x + 390, y + 330, "Jim", kPencil * vec4(1, 1, 1, t), Ink::Paper);
     } else if (name == "keys") {
         const float w = 520, h = 620, x = cx - w / 2, y = 160 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.74f, 0.70f, 0.58f, t});
@@ -308,9 +308,9 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         const auto page = [&](float px, std::vector<Entry> entries) {
             float ly = y + 96;
             for (const Entry& e : entries) {
-                ui.text(Face::Hand, 48, px, ly, e.day, ink, Ink::Paper);
+                ui.text(Face::Pask, 54, px, ly, e.day, ink, Ink::Paper);
                 ly += 50;
-                for (const auto& row : ui.wrap(Face::Hand, 48, e.words, w / 2 - 88)) ui.text(Face::Hand, 48, px, ly, row, blue, Ink::Paper), ly += 50;
+                for (const auto& row : ui.wrap(Face::Pask, 54, e.words, w / 2 - 88)) ui.text(Face::Pask, 54, px, ly, row, blue, Ink::Paper), ly += 50;
                 ly += 50;
             }
         };
@@ -323,13 +323,13 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Flat, x - 14, y - 10, w + 28, h + 22, {0.05f, 0.07f, 0.12f, t});
         ui.panel(Panel::Paper, x, y, w / 2 - 1, h, {0.74f, 0.72f, 0.64f, t});
         ui.panel(Panel::Paper, x + w / 2 + 1, y, w / 2 - 1, h, {0.74f, 0.72f, 0.64f, t});
-        float size = 40, step = 41;
+        float size = 44, step = 42;
         const auto put = [&](float px, float& ly, const std::string& words, vec4 color, float gap) {
-            for (const auto& row : ui.wrap(Face::Hand, size, words, w / 2 - 90)) ui.text(Face::Hand, size, px, ly, row, color, Ink::Paper), ly += step;
+            for (const auto& row : ui.wrap(Face::Pask, size, words, w / 2 - 90)) ui.text(Face::Pask, size, px, ly, row, color, Ink::Paper), ly += step;
             ly += gap;
         };
         float ly = y + 70;
-        ui.text(Face::Hand, 48, x + 46, ly, "PEOPLE WHO AREN'T HERE", ink, Ink::Paper);
+        ui.text(Face::Pask, 54, x + 46, ly, "PEOPLE WHO AREN'T HERE", ink, Ink::Paper);
         ly += 44;
         put(x + 46, ly, "Started June 1956", ink, 14);
         put(x + 46, ly, "Carl Voigt. His brother says he's an only child.", blue, 8);
@@ -338,12 +338,12 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         put(x + 46, ly, "Sonny Reese, nineteen. His mother has turned his room into a sewing room and can't say why it has a baseball glove in it.", blue, 12);
         const char* rest[][2] = {{"Alma Crewe", "Feb 9"}, {"Joe Haskell", "Mar 30"}, {"The older Lunt boy", "May 2"}, {"Ruth Pomeroy", "June 21"}, {"Lester Cobb", "Aug 8"}, {"Mrs. Amory at the library", "Sept 15"}, {"Pete Sawyer", "Oct 27"}};
         for (const auto& r : rest) {
-            ui.text(Face::Hand, size, x + 46, ly, r[0], blue, Ink::Paper);
-            ui.text(Face::Hand, size, x + w / 2 - 150, ly, r[1], blue, Ink::Paper);
+            ui.text(Face::Pask, size, x + 46, ly, r[0], blue, Ink::Paper);
+            ui.text(Face::Pask, size, x + w / 2 - 150, ly, r[1], blue, Ink::Paper);
             ly += step;
         }
         const float px = x + w / 2 + 44;
-        size = 45, step = 49;
+        size = 53, step = 55;
         ly = y + 74;
         put(px, ly, "Eleven since I came. I went to the state police. A trooper drove out, asked every family, and every family said nobody was missing. He told me to take a vacation.", ink, 22);
         put(px, ly, "They go down to the shore and talk to the water when they're low. It's just manners here. Then they come back up cheerful, and there's one less.", ink, 22);

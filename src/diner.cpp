@@ -406,6 +406,6 @@ void Diner::card(Ui& ui, const std::string& name, float t) {
     ui.panel(Panel::Paper, x, y, w, h, {0.74f, 0.71f, 0.62f, t});
     ui.print("assets/people/team.jpg", x + 40, y + 40, pw, pw * 900 / 1470, {1, 1, 1, t});
     const std::pair<const char*, float> men[] = {{"Carl", 0.165f}, {"Earl", 0.335f}, {"Frank", 0.480f}, {"Lou", 0.680f}, {"Sonny", 0.825f}};
-    for (const auto& [man, at] : men) ui.centered(Face::Hand, 54, x + 40 + at * pw, y + h - 74, man, {0.10f, 0.12f, 0.22f, 0.9f * t}, Ink::Paper);
+    for (const auto& [man, at] : men) ui.centered(Face::Dot, 60, x + 40 + at * pw, y + h - 74, man, {0.10f, 0.12f, 0.22f, 0.9f * t}, Ink::Paper);
     ui.centered(Face::Italic, 32, x + w / 2, y + h - 22, "New Harken Lanes, 1955", {0.10f, 0.09f, 0.08f, t}, Ink::Paper);
 }

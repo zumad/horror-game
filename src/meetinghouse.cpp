@@ -584,15 +584,16 @@ void Meetinghouse::card(Ui& ui, const std::string&, float t) {
     ui.panel(Panel::Flat, page_ % 2 ? x + w - 3 : x, y, 3, h, {0.10f, 0.05f, 0.03f, 0.5f * t});
     // Her grandmother wrote larger, and pressed harder.
     const bool old = page_ == 0;
-    const float size = old ? 70.0f : 54.0f, step = old ? 84.0f : 61.0f;
+    const Face hand = old ? Face::Keeper : Face::Edith;
+    const float size = old ? 74.0f : 58.0f, step = old ? 88.0f : 62.0f;
     const vec4 ink = old ? vec4(0.24f, 0.13f, 0.06f, 0.92f * t) : vec4(0.08f, 0.09f, 0.16f, t);
     float ly = y + (old ? 190.0f : 98.0f);
     for (const char* row : kKeepers[page_]) {
         if (!*row) continue;
         const std::string s = row;
-        if (s == "E.H.") ui.text(Face::Hand, size * 1.3f, x + w - 210, ly + 6, s, ink, Ink::Paper);
+        if (s == "E.H.") ui.text(hand, size * 1.3f, x + w - 210, ly + 6, s, ink, Ink::Paper);
         else
-            for (const auto& line : ui.wrap(Face::Hand, size, s, w - 150)) ui.text(Face::Hand, size, x + 76, ly, line, ink, Ink::Paper), ly += step;
+            for (const auto& line : ui.wrap(hand, size, s, w - 150)) ui.text(hand, size, x + 76, ly, line, ink, Ink::Paper), ly += step;
         ly += step * 0.55f;
     }
 }

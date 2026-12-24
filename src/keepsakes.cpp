@@ -28,16 +28,17 @@ void tape(Ui& ui, float down, float t, float clear) {
 }
 
 void letter(Ui& ui, float down, float t, float clear) {
+    constexpr float kSize = 58;
     const float w = 800, h = 700, x = ui.width() / 2 - w / 2, y = 130 + down;
     ui.panel(Panel::Paper, x, y, w, h, {0.70f, 0.67f, 0.60f, t});
     const vec4 blue(0.10f, 0.13f, 0.30f, t);
     float ly = y + 104;
     for (const char* row : {"Walt.", "She'd be nine on Thursday. I'm taking", "flowers out to the water. You don't have", "to come. I know you'll say you don't know", "who I mean. I just can't be the only one", "who"})
-        ui.text(Face::Hand, 50, x + 76, ly, row, blue, Ink::Paper), ly += 66;
-    surfacing(ui, Face::Hand, 50, x + 76 + ui.measure(Face::Hand, 50, "who "), ly - 66, "remembers Nancy. You used to carry", blue, clear);
-    surfacing(ui, Face::Hand, 50, x + 76, ly, "her up the stairs asleep in her coat", blue, clear);
-    surfacing(ui, Face::Hand, 50, x + 76, ly + 66, "and now you ask me whose it is.", blue, clear);
-    surfacing(ui, Face::Hand, 50, x + 420, ly + 150, "Lorraine", blue, clear);
+        ui.text(Face::Lorraine, kSize, x + 76, ly, row, blue, Ink::Paper), ly += 66;
+    surfacing(ui, Face::Lorraine, kSize, x + 76 + ui.measure(Face::Lorraine, kSize, "who "), ly - 66, "remembers Nancy. You used to carry", blue, clear);
+    surfacing(ui, Face::Lorraine, kSize, x + 76, ly, "her up the stairs asleep in her coat", blue, clear);
+    surfacing(ui, Face::Lorraine, kSize, x + 76, ly + 66, "and now you ask me whose it is.", blue, clear);
+    surfacing(ui, Face::Lorraine, kSize, x + 420, ly + 150, "Lorraine", blue, clear);
 }
 
 void drawing(Ui& ui, float down, float t, float clear) {

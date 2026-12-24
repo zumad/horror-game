@@ -145,4 +145,5 @@ The people start from MakeHuman's base body and its photographs of skin, which a
 The voices are made with Qwen3-TTS (Apache 2.0) from written descriptions; no real person was copied.
 The sound effects are built from recordings by Erdie, AGFX, bennstir and HazMatt (CC BY 3.0), and by Kenney, worthahep88,
 Ryding, mhtaylor67, Yuval and iankath (CC0), changed as [the credits](assets/sounds/CREDITS.txt) say.
-Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.
+Fonts: Special Elite (Apache 2.0) and Crimson Text (SIL OFL). Everybody who writes something has a hand of their own (`src/face.h`):
+La Belle Aurore for Walt, Homemade Apple (Apache 2.0) for Edith Hale, and thirteen more under the SIL OFL. Licences are beside them in `assets/fonts/`.
