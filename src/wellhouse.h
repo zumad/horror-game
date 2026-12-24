@@ -17,7 +17,8 @@ public:
     std::string prompt(const Game& g, const std::string& id) const override;
     void targets(const Game& g, std::vector<Thing>& out) const override;
     bool held() const override { return onCall_; }
-    bool canOpenBook() const override { return !onCall_ && !left_; }
+    // Not while the place goes quiet around what he has just worked out: it would only be shut again.
+    bool canOpenBook() const override { return !onCall_ && !left_ && !(lastStage_ == Stage::Solved && sinceStage_ > 1.6f); }
     std::string missing(const Game& g) const override;
     void card(Ui& ui, const std::string& name, float shown) override;
 

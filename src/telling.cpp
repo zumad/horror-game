@@ -206,14 +206,10 @@ void Telling::step(Game& g, vec2 foot, bool left) {
 
 bool Telling::use(Game& g, const std::string& id) {
     if (id == "box" && where_ == Where::Valley) {
-        if (!unlocked_) {
-            unlocked_ = true;
-            act_ = Act::Box;
-            since_ = 0;
-            g.audio().playAt(Sound::KeyTurn, valley_.papers, 1.1f);
-        } else {
-            g.audio().play(Sound::Page, 0.5f, 0.9f);
-        }
+        unlocked_ = true;
+        act_ = Act::Box;
+        since_ = 0;
+        g.audio().playAt(Sound::KeyTurn, valley_.papers, 1.1f);
         page_ = 0;
     }
     if (id == "her" && act_ == Act::Kept) {
@@ -225,8 +221,7 @@ bool Telling::use(Game& g, const std::string& id) {
 }
 
 std::string Telling::prompt(const Game& g, const std::string& id) const {
-    if (id == "box") return act_ == Act::Road && where_ == Where::Valley ? "Try the key" : act_ == Act::Box ? "Read them again" : "";
-    return Chapter::prompt(g, id);
+    return id == "box" && (act_ != Act::Road || where_ != Where::Valley) ? "" : Chapter::prompt(g, id);
 }
 
 void Telling::targets(const Game&, std::vector<Thing>& out) const {

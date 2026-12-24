@@ -37,6 +37,7 @@ public:
     bool canOpenBook() const override { return act_ == Act::Box && !asking_; }
     bool hasTorch() const override { return act_ == Act::Road || act_ == Act::Box; }
     bool handling() const override { return beside_ || brink_; }
+    bool canLetGo() const override { return false; }
     void overlay(const Game& g, Ui& ui) override;
     void card(Ui& ui, const std::string& name, float shown) override;
     bool morePages() const override { return page_ < 2; }
