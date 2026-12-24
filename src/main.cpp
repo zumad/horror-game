@@ -37,15 +37,20 @@ void complain(const std::string& what) {
 #endif
 }
 
-std::string settingsPath() {
+std::filesystem::path settingsPath() {
     namespace fs = std::filesystem;
-    const char* base = std::getenv("APPDATA");
     fs::path dir;
-    if (base) dir = fs::path(base) / "WhatTheWaterWasTold";
+#ifdef _WIN32
+    // In wide characters, and kept that way: a user name with a letter the code page lacks must not stop the game.
+    wchar_t base[MAX_PATH];
+    if (const DWORD n = GetEnvironmentVariableW(L"APPDATA", base, MAX_PATH); n > 0 && n < MAX_PATH) dir = fs::path(base) / "WhatTheWaterWasTold";
+#else
+    if (const char* base = std::getenv("APPDATA")) dir = fs::path(base) / "WhatTheWaterWasTold";
     else if (const char* home = std::getenv("HOME")) dir = fs::path(home) / ".config" / "what-the-water-was-told";
+#endif
     std::error_code ignored;
     if (!dir.empty()) fs::create_directories(dir, ignored);
-    return (dir / "settings.ini").string();
+    return dir / "settings.ini";
 }
 
 struct Pressed {
@@ -123,7 +128,7 @@ void fullscreen(GLFWwindow* w, bool on) {
 
 int run(const Arguments& args) {
     Settings settings;
-    const std::string path = settingsPath();
+    const std::filesystem::path path = settingsPath();
     bool tuning = !args.autoplay && !std::filesystem::exists(path);  // first start: find a detail this machine can keep up with
     if (!args.autoplay) settings.load(path);
     if (args.windowed) settings.fullscreen = false;
