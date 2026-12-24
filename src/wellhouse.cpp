@@ -16,6 +16,7 @@ WellHouse::WellHouse(World& world) : world_(world), cleanGround_(world.ground), 
 }
 
 void WellHouse::enter(Game& g) {
+    world_.pillars.resize(pillar_ + 1);  // whoever else stood here has gone
     world_.ground = cleanGround_;
     world_.silt = cleanSilt_;
     if (g.renderer()) {
@@ -128,8 +129,7 @@ void WellHouse::update(Game& g, float dt) {
         // The laugh comes when Walt has finished talking, then nothing at all, then the bell.
         if (g.speaking()) sinceStage_ = std::min(sinceStage_, 2.0f);
         else if (sinceStage_ < 100) {
-            sinceStage_ = 100;  // the place goes quiet first
-            laughed_ = false;
+            sinceStage_ = 100;  // the place goes quiet first, and again if he talks over it. It only laughs once
         } else if (!laughed_ && sinceStage_ > 101.8f) {
             // It has to be heard wherever Walt was standing when he worked it out.
             laughed_ = true;

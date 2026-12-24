@@ -77,6 +77,14 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 `--answer told`, `kept` or `false` is what it says to the well at the end, `--scene 10` plays only what comes of that,
 `--only inside,porch` takes only the pictures with those names, `--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
+The player that tests it can also misbehave, and the run fails if the game cannot be finished afterwards:
+`--twice` plays the story, goes back to the title and plays it again; `--impatient` presses E the moment a line can be skipped;
+`--scene 6 --interrupt 421` walks out of the sixth scene after 421 seconds, through the menu, and then plays it from its start
+(`--then 9` plays the ninth instead); `--monkey 7 --monkey-for 150` presses keys at random from seed 7 for 150 seconds before it walks out;
+`--scene 4 --onward` goes on from the fourth scene to the end, as somebody does who picked it from the menu;
+`--hold-back-at 5` holds back on some telephones only (1 the well house, 2 the post office, 4 the meetinghouse, added up).
+A scene that keeps anything in a place it shares with another has to put it back in its `enter()`: these runs are how that is checked.
+
 ## How it is put together
 
 | | |

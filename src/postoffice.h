@@ -20,14 +20,16 @@ public:
     std::string prompt(const Game& g, const std::string& id) const override;
     void targets(const Game& g, std::vector<Thing>& out) const override;
     bool held() const override { return onCall_; }
-    bool canOpenBook() const override { return !onCall_ && !left_ && !drawerMoving(); }
+    bool canOpenBook() const override { return !onCall_ && !left_ && !drawerMoving() && !(lastStage_ == Stage::Solved && sinceStage_ > 1.6f); }
     bool handling() const override { return dialing_; }
+    bool canLetGo() const override { return !open_; }
     void hands(Game& g, const Input& in) override;
     void overlay(const Game& g, Ui& ui) override;
     std::string hint() const override;
     void card(Ui& ui, const std::string& name, float shown) override;
 
     bool reported() const { return reported_; }  // that somebody never left
+    void emptied();  // nobody of its own is standing in the road any more
 
     // For the self-playing test.
     bool open() const { return open_; }

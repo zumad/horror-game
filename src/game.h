@@ -1,6 +1,7 @@
 // What every scene shares: walking, looking, talking, the notebook, the menus.
 #pragma once
 #include <deque>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,8 +26,8 @@ struct Settings {
     int detail = 2;  // 0 low, 1 medium, 2 high
     bool fullscreen = true;
     float renderScale() const { return detail == 0 ? 0.6f : detail == 1 ? 0.8f : 1.0f; }
-    void load(const std::string& path);
-    void save(const std::string& path) const;
+    void load(const std::filesystem::path& path);
+    void save(const std::filesystem::path& path) const;
 };
 
 struct Input {

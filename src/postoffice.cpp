@@ -28,7 +28,13 @@ PostOffice::PostOffice(StreetPlace& place)
     place_.pillars.resize(pillars_ + place_.stands.size() + place_.crowd.size() + 1, vec3(kAway, 0));
 }
 
+void PostOffice::emptied() {
+    const size_t mine = place_.stands.size() + place_.crowd.size() + 1;
+    for (size_t k = pillars_; k < pillars_ + mine && k < place_.pillars.size(); ++k) place_.pillars[k] = vec3(kAway, 0);
+}
+
 void PostOffice::enter(Game& g) {
+    place_.pillars.resize(pillars_ + place_.stands.size() + place_.crowd.size() + 1, vec3(kAway, 0));  // whoever else stood here has gone
     place_.ground = cleanGround_;
     place_.silt = cleanSilt_;
     if (g.renderer()) {

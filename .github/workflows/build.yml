@@ -28,6 +28,22 @@ jobs:
           xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --hold-back --answer kept
           xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --scene 9 --answer false --size 960x540 --shots shots/false
           xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --scene 10 --answer kept --size 960x540 --shots shots/kept
+      - name: Play it the way nobody is meant to. Twice over, skipping every line, walking out and coming back, keys at random
+        run: |
+          xargs -P 4 -L 1 xvfb-run -a ./build/WhatTheWaterWasTold --autoplay <<'RUNS'
+          --twice
+          --impatient
+          --hold-back-at 5 --answer false
+          --scene 2 --onward --answer kept
+          --scene 6 --interrupt 421
+          --scene 7 --interrupt 380 --then 8
+          --scene 9 --interrupt 300 --then 6
+          --scene 10 --answer told --interrupt 20 --then 2
+          --scene 4 --interrupt 300 --monkey 51 --monkey-for 150
+          --scene 5 --interrupt 380 --monkey 52 --monkey-for 150
+          --scene 6 --interrupt 300 --monkey 53 --monkey-for 150
+          --scene 9 --interrupt 200 --monkey 54 --monkey-for 150
+          RUNS
       - uses: actions/upload-artifact@v7
         if: always()
         with:

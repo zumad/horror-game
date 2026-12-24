@@ -107,6 +107,7 @@ void DinerPlace::build() {
     buildRight();
     buildOutside();
     three.get();
+    things.push_back({"cup", cold + vec3(0, 0.05f, 0), 0.13f, 1.6f, cold + vec3(0.16f, 0.36f, 0.46f), true, true});
 
     light.name = "diner";
     light.lo = {-kX - 0.0137f, -0.0137f, kBack - 0.0137f};
@@ -620,7 +621,6 @@ void DinerPlace::buildPeople() {
     props[Cup] = mug();
     props[Coffee] = coffee();
     props[Stream] = tube({{0, 0, 0}, {0, -0.3f, 0.002f}, {0, -1, 0.004f}}, {0.0045f, 0.0036f, 0.0030f}, 8).paint(M_ENAMEL, vec3(0.030f, 0.012f, 0.005f));
-    things.push_back({"cup", cold + vec3(0, 0.05f, 0), 0.13f, 1.6f, cold + vec3(0.16f, 0.36f, 0.46f), true, true});
 }
 
 void DinerPlace::buildOutside() {
