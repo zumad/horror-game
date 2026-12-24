@@ -30,6 +30,7 @@ struct Decal {
     float height;         // of the letters, meters
     glm::vec3 color;
     Face face = Face::Type;
+    std::vector<glm::vec2> shape = {};  // in place of words, one flat ink: triangles, meters
 };
 
 // Laid over the walls once they are drawn: it changes their color, and takes the light they have.
