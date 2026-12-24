@@ -458,8 +458,33 @@ void StreetPlace::buildPostOffice() {
         }
         for (float x : {x0, (x0 + x1) / 2, x1}) block(solid, {x - 0.015f, 0, z}, {x + 0.015f, 2.25f, z + d}, M_WOOD, oak * 0.75f, 0.45f);
         const auto parcel = [&](vec3 at, vec3 size, float yaw) {
-            solid.add(stoneBlock(size, 0.22f, 0.010f, rng.next(), 6).paint(M_PAPER, vec3(0.42f, 0.30f, 0.18f) * rng.range(0.8f, 1.2f), 0.4f), place(at + vec3(0, size.y / 2, 0), yaw));
-            for (float s : {0.0f, 1.0f}) solid.add(box(s > 0 ? vec3(size.x * 1.01f, size.y * 1.01f, 0.005f) : vec3(0.005f, size.y * 1.01f, size.z * 1.01f)).paint(M_CANVAS, vec3(0.7f, 0.6f, 0.45f), 0.3f), place(at + vec3(0, size.y / 2, 0), yaw));
+            // Brown paper that has been wet for years: sunk in on top, creased, tight where the string is, and stained from below.
+            const float seed = rng.range(0, 90);
+            const vec3 brown = vec3(0.175f, 0.105f, 0.048f) * rng.range(0.75f, 1.2f), h = size * 0.5f;
+            Mesh m = stoneBlock(size, 0.07f, 0.002f, rng.next(), 22).paint(M_PAPER, brown, 0.55f);
+            for (Vertex& v : m.v) {
+                const vec3 q = v.p / h;
+                const float fold = 1 - std::abs(2 * noise3(v.p * 21.0f + seed) - 1), fine = 1 - std::abs(2 * noise3(v.p * 47.0f + seed + 30.0f) - 1);
+                const float tied = std::exp(-std::pow(v.p.x / 0.012f, 2.0f)) + std::exp(-std::pow(v.p.z / 0.012f, 2.0f));
+                v.p += v.n * (0.0036f * (fold * fold * fold - 0.6f) + 0.0020f * (fine * fine * fine - 0.6f) - 0.002f * std::min(tied, 1.0f));
+                if (q.y > 0.5f) v.p.y -= 0.05f * size.y * (1 - q.x * q.x) * (1 - q.z * q.z);
+                v.p.y = std::max(v.p.y, -h.y);
+                const float wet = glm::smoothstep(0.35f, 0.75f, noise3(v.p * 9.0f + seed + 50.0f) + 0.35f * (0.2f - q.y)), silt = glm::smoothstep(0.45f, 0.8f, noise3(v.p * 16.0f + seed + 70.0f)) * glm::smoothstep(0.0f, 0.8f, v.n.y);
+                v.tint = vec4(glm::mix(glm::mix(brown, brown * vec3(0.42f, 0.38f, 0.36f), wet), vec3(0.13f, 0.11f, 0.08f), 0.7f * silt), v.tint.a);
+            }
+            const mat4 there = place(at + vec3(0, size.y / 2, 0), yaw);
+            solid.add(m.smooth(), there);
+            for (int s = 0; s < 2; ++s) {
+                const vec3 side = s ? vec3(h.x, 0, 0) : vec3(0, 0, h.z), up(0, h.y, 0);
+                std::vector<vec3> round;
+                for (int k = 0; k <= 28; ++k) {
+                    const float a = 2 * PI * static_cast<float>(k) / 28, c = std::cos(a), n = std::sin(a), r = 1 / std::max(std::abs(c), std::abs(n));
+                    vec3 on = side * std::clamp(c * r, -1.0f, 1.0f) + up * std::clamp(n * r, -1.0f, 1.0f);
+                    if (n > 0.6f) on.y -= 0.05f * size.y * (1 - c * c * r * r);
+                    round.push_back(vec3(there * vec4(on, 1)));
+                }
+                rod(solid, round, 0.0024f, M_CANVAS, vec3(0.30f, 0.25f, 0.17f), 0.5f, 6);
+            }
         };
         for (float y : {0.115f, 0.565f, 0.995f, 1.815f})
             for (float x = x0 + 0.18f; x < x1 - 0.15f;) {
@@ -570,8 +595,8 @@ void StreetPlace::buildLots() {
         stoop(1, front, first + 3.48f, y);
         stands_(f, 1, front, y, first);
         const mat4 board = at * place({4.55f, 1.45f, 0.205f}, 0, vec3(1), 0, -0.05f);
-        solid.add(box({0.62f, 0.17f, 0.022f}, 0.004f).paint(M_WOOD, kWhite * 0.7f, 0.4f), board);
-        decals.push_back({"J. METCALF", board * place({-0.26f, -0.036f, 0.0125f}), 0.088f, vec3(0.03f)});
+        solid.add(box({0.76f, 0.17f, 0.022f}, 0.004f).paint(M_WOOD, kWhite * 0.7f, 0.4f), board);
+        decals.push_back({"J. METCALF", board * place({-0.325f, -0.034f, 0.0125f}), 0.082f, vec3(0.03f)});
         look("joss", vec3(board * vec4(0, 0, 0, 1)), 0.45f, 3.0f);
         solid.add(chair(false), place({front - 0.45f, y, first + 1.6f}, -PI / 2 + 0.4f, vec3(1), 0, 0.0f));
     }
@@ -598,8 +623,8 @@ void StreetPlace::buildLots() {
         stoop(1, front, first + 3.75f, y);
         stands_(f, 1, front, y, first);
         const mat4 board = at * place({2.65f, 1.45f, 0.205f}, 0, vec3(1), 0, 0.09f);
-        solid.add(box({0.62f, 0.17f, 0.022f}, 0.004f).paint(M_WOOD, kWhite * 0.7f, 0.4f), board);
-        decals.push_back({"H. METCALF", board * place({-0.26f, -0.036f, 0.0125f}), 0.088f, vec3(0.03f)});
+        solid.add(box({0.76f, 0.17f, 0.022f}, 0.004f).paint(M_WOOD, kWhite * 0.7f, 0.4f), board);
+        decals.push_back({"H. METCALF", board * place({-0.325f, -0.034f, 0.0125f}), 0.082f, vec3(0.03f)});
         look("harry", vec3(board * vec4(0, 0, 0, 1)), 0.45f, 3.0f);
     }
     // ---- the forge, open to the street
