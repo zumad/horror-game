@@ -6,6 +6,7 @@
 
 #include <glm/glm.hpp>
 
+#include "face.h"
 #include "figure.h"
 #include "geometry.h"
 #include "lightfield.h"
@@ -27,6 +28,7 @@ struct Decal {
     glm::mat4 transform;  // unit quad in xy, facing +z
     float height;         // of the letters, meters
     glm::vec3 color;
+    Face face = Face::Type;
 };
 
 // Laid over the walls once they are drawn: it changes their color, and takes the light they have.

@@ -185,6 +185,7 @@ void playOffice(Player& p) {
     using State = Office::State;
     p.wait(6);
     p.shot("title");
+    if (g.progress().under()) p.press(&Input::down);  // "Continue" stands first
     p.press(&Input::down);
     p.press(&Input::use);  // Choose a scene
     if (g.screen() != Game::Screen::Scenes) p.stuck("the title has no scenes to choose from");
@@ -1700,6 +1701,7 @@ void playEnding(Player& p) {
     if (!g.progress().endings || (!p.options.scene && (!g.progress().over || g.progress().under()))) p.stuck("nobody took note of how it ended");
     std::printf("The ending took %.0f s\n", p.clock - began);
 }
+
 // Somebody goes to bed in the middle of a scene, and comes back to the beginning of it.
 void comeBack(Player& p, Chapter& here, const Chapter& last) {
     Game& g = p.game;
@@ -1810,6 +1812,7 @@ void monkey(Player& p, unsigned seed, float seconds) {
         in.book = chance(0.004f);
         in.back = chance(0.003f);
         in.torch = chance(0.01f);
+        in.older = chance(0.01f), in.letters = chance(0.004f);
         in.up = chance(0.03f), in.down = chance(0.03f), in.left = chance(0.03f), in.right = chance(0.03f);
         if (chance(0.01f)) in.number = 1 + static_cast<int>(between(0, 8.99f));
         p.tick(in);

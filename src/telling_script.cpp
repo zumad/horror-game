@@ -20,7 +20,6 @@ SceneScript build() {
     s.book = "";
     s.examines = {
         {"box", "Try the key", {}, "", "papers"},
-        {"again", "Read them again", {}, "", "papers"},
         {"her", "Pick her up", {}, "", ""},
     };
 

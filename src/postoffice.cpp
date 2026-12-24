@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -479,15 +482,15 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
     const float cx = ui.width() / 2, lift = (1 - t) * 60;
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.55f * t});
     const vec4 ink(0.10f, 0.09f, 0.08f, t), blue(0.10f, 0.13f, 0.30f, t), lead = kPencil * vec4(1, 1, 1, t);
-    const auto written = [&](float size, float step, float x, float y, const std::string& words, float wide, vec4 color) {
-        for (const auto& row : ui.wrap(Face::Hand, size, words, wide)) ui.text(Face::Hand, size, x, y, row, color, Ink::Paper), y += step;
+    const auto written = [&](Face by, float size, float step, float x, float y, const std::string& words, float wide, vec4 color) {
+        for (const auto& row : ui.wrap(by, size, words, wide)) ui.text(by, size, x, y, row, color, Ink::Paper), y += step;
         return y;
     };
     if (name == "note") {
         const float w = 700, h = 470, x = cx - w / 2, y = 230 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.70f, 0.66f, 0.54f, t});
-        const float ly = written(50, 58, x + 54, y + 92, "If you're minding the drawer for me: it's my route. Heads per house, in the order I walk it. Leave out Hale's, she comes down for hers.", w - 110, blue);
-        ui.text(Face::Hand, 58, x + w - 190, ly + 24, "Peg", blue, Ink::Paper);
+        const float ly = written(Face::Peg, 58, 62, x + 54, y + 92, "If you're minding the drawer for me: it's my route. Heads per house, in the order I walk it. Leave out Hale's, she comes down for hers.", w - 110, blue);
+        ui.text(Face::Peg, 66, x + w - 190, ly + 24, "Peg", blue, Ink::Paper);
     } else if (name == "route") {
         const float w = 560, h = 720, x = cx - w / 2, y = 110 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.72f, 0.64f, 0.46f, t});
@@ -495,7 +498,7 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         ui.centered(Face::Type, 26, cx, y + 64, "SCARLET RUNNER", {0.42f, 0.12f, 0.07f, 0.85f * t}, Ink::Paper);
         ui.centered(Face::Type, 17, cx, y + 94, "Sow after the last frost, two inches deep", {0.30f, 0.16f, 0.08f, 0.8f * t}, Ink::Paper);
         ui.panel(Panel::Flat, x + 22, y + 116, w - 44, 2, {0.30f, 0.16f, 0.08f, 0.6f * t});
-        written(50, 60, x + 50, y + 190, "Parsonage first while the dog's still in. Then the two Metcalfs, Joss before Harry or there's words. Schoolhouse. Forge last, and sit down.", w - 96, lead);
+        written(Face::Peg, 56, 62, x + 50, y + 190, "Parsonage first while the dog's still in. Then the two Metcalfs, Joss before Harry or there's words. Schoolhouse. Forge last, and sit down.", w - 96, lead);
     } else if (name == "tally") {
         const float w = 760, h = 800, x = cx - w / 2, y = 70 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.74f, 0.70f, 0.58f, t});
@@ -518,11 +521,11 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
     } else if (name == "letter") {
         const float w = 820, h = 860, x = cx - w / 2, y = 40 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.72f, 0.70f, 0.62f, t});
-        ui.text(Face::Hand, 44, x + w - 330, y + 76, "Worcester, Sept. 30", blue, Ink::Paper);
-        ui.text(Face::Hand, 50, x + 60, y + 140, "Dear Peg,", blue, Ink::Paper);
-        float ly = written(47, 52, x + 60, y + 204, "You write that you're all to go down to the well the last night and hand the place over, and after that none of you will mind leaving. I don't like it, Peg.", w - 116, blue);
-        ly = written(47, 52, x + 60, ly + 22, "I asked your Harry about his mother at the wedding and he said, who? He was smiling.", w - 116, blue);
-        written(47, 52, x + 60, ly + 22, "That whole town is always smiling. You used to cry at anything.", w - 116, blue);
+        ui.text(Face::Sister, 48, x + w - 330, y + 80, "Worcester, Sept. 30", blue, Ink::Paper);
+        ui.text(Face::Sister, 58, x + 60, y + 156, "Dear Peg,", blue, Ink::Paper);
+        float ly = written(Face::Sister, 58, 64, x + 60, y + 232, "You write that you're all to go down to the well the last night and hand the place over, and after that none of you will mind leaving. I don't like it, Peg.", w - 116, blue);
+        ly = written(Face::Sister, 58, 64, x + 60, ly + 24, "I asked your Harry about his mother at the wedding and he said, who? He was smiling.", w - 116, blue);
+        written(Face::Sister, 58, 64, x + 60, ly + 24, "That whole town is always smiling. You used to cry at anything.", w - 116, blue);
     } else if (name == "register") {
         const float w = 1400, h = 850, x = cx - w / 2, y = 30 + lift, half = w / 2;
         ui.panel(Panel::Flat, x - 14, y - 10, w + 28, h + 22, {0.05f, 0.035f, 0.03f, t});
@@ -530,13 +533,14 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Paper, x + half + 1, y, half - 1, h, {0.72f, 0.69f, 0.58f, t});
         ui.text(Face::Type, 27, x + 44, y + 62, "REGISTER OF DEPARTURES", ink, Ink::Paper);
         ui.text(Face::Type, 27, x + half + 44, y + 62, "OCTOBER 7, 1928", ink, Ink::Paper);
-        struct House { const char* name; int heads; const char* signed_; };
+        // Everybody who could write signed for himself.
+        struct House { const char* name; int heads; std::vector<std::pair<const char*, Face>> all; };
         const House houses[] = {
-            {"Parsonage", 7, "Ezra Coombs   Lydia Coombs   Ruth   Amos   Grace   Silas   Mother Coombs"},
-            {"Metcalf, J.", 9, "Joss Metcalf   Ada Metcalf   Will   Ned   Clara   Tib   Rose   Sam   Old Joss, his mark"},
-            {"Metcalf, H.", 8, "H. Metcalf   Peg Metcalf   Harry jr.   Dora   Frances   Lew   May   Uncle Abel"},
-            {"Schoolhouse", 8, "Miss Orne   the Lunt girls, 3   Jas. Lunt   Etta Lunt   Mrs. Orne   Cyrus Orne"},
-            {"Forge", 9, "Tho. Reese   Hannah Reese   Tom   Bert   Alice   Jack   Nell   Bess   Grampa Reese"},
+            {"Parsonage", 7, {{"Ezra Coombs", Face::Clerk}, {"Lydia Coombs", Face::Sister}, {"Ruth", Face::Lorraine}, {"Amos", Face::Jim}, {"Grace", Face::Child}, {"Silas", Face::Child}, {"Mother Coombs", Face::Keeper}}},
+            {"Metcalf, J.", 9, {{"Joss Metcalf", Face::Joss}, {"Ada Metcalf", Face::Dot}, {"Will", Face::Smith}, {"Ned", Face::Jim}, {"Clara", Face::Teacher}, {"Tib", Face::Child}, {"Rose", Face::Lorraine}, {"Sam", Face::Child}, {"Old Joss, his mark  x", Face::Joss}}},
+            {"Metcalf, H.", 8, {{"H. Metcalf", Face::Smith}, {"Peg Metcalf", Face::Peg}, {"Harry jr.", Face::Jim}, {"Dora", Face::Teacher}, {"Frances", Face::Lorraine}, {"Lew", Face::Child}, {"May", Face::Child}, {"Uncle Abel", Face::Clerk}}},
+            {"Schoolhouse", 8, {{"Miss Orne", Face::Teacher}, {"the Lunt girls, 3", Face::Lorraine}, {"Jas. Lunt", Face::Joss}, {"Etta Lunt", Face::Lorraine}, {"Mrs. Orne", Face::Sister}, {"Cyrus Orne", Face::Clerk}}},
+            {"Forge", 9, {{"Tho. Reese", Face::Smith}, {"Hannah Reese", Face::Dot}, {"Tom", Face::Child}, {"Bert", Face::Jim}, {"Alice", Face::Teacher}, {"Jack", Face::Child}, {"Nell", Face::Child}, {"Bess", Face::Dot}, {"Grampa Reese", Face::Keeper}}},
         };
         float ly = y + 116;
         float px = x + 44;
@@ -550,14 +554,20 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         for (int k = 0; k < 5; ++k) {
             if (k == 3) px = x + half + 44, ly = y + 116;
             house(houses[k].name, houses[k].heads);
-            ly = written(38, 43, px + 14, ly, houses[k].signed_, half - 130, blue) + 26;
+            float nx = px + 14;
+            for (const auto& [name, by] : houses[k].all) {  // with room between them, for whoever counts heads
+                const float size = by == Face::Jim || by == Face::Dot || by == Face::Smith ? 56.0f : by == Face::Keeper || by == Face::Child ? 42.0f : 48.0f;
+                if (nx > px + 14 && nx + ui.measure(by, size, name) > px + half - 100) nx = px + 14, ly += 52;
+                nx += ui.text(by, size, nx, ly, name, blue, Ink::Paper) + 34;
+            }
+            ly += 76;
         }
         ly += 16;
         house("Hale place", 1);
         // Nothing is wrong with the ink.
-        ui.smeared(Face::Hand, 50, px + 14, ly + 8, "Walter", blue);
-        ui.text(Face::Hand, 50, px + 150, ly + 8, "Hale", blue, Ink::Paper);
-        ui.text(Face::Type, 25, px + 14, ly + 66, "aged 7, signed for by the driver", ink, Ink::Paper);
+        ui.smeared(Face::Driver, 76, px + 14, ly + 14, "Walter", blue);
+        ui.text(Face::Driver, 76, px + 34 + ui.measure(Face::Driver, 76, "Walter"), ly + 14, "Hale", blue, Ink::Paper);
+        ui.text(Face::Type, 25, px + 14, ly + 70, "aged 7, signed for by the driver", ink, Ink::Paper);
     } else if (name == "page") {
         drawPage(ui, before_, cx - kPage.x / 2, 58 + lift, t);
     }

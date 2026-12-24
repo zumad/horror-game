@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <utility>
 
 #include <stb_truetype.h>
@@ -19,11 +20,62 @@ static int nextCodepoint(const std::string& s, size_t& i) {
     return cp;
 }
 
+// How tall the small letters of a face are when its size is 1.
+static float lowercase(const std::string& ttf) {
+    stbtt_fontinfo info;
+    stbtt_InitFont(&info, reinterpret_cast<const unsigned char*>(ttf.data()), 0);
+    std::vector<int> tops;
+    for (char c : std::string("acemnorsuvwxz")) {
+        int x0, y0, x1, y1;
+        if (stbtt_GetCodepointBox(&info, c, &x0, &y0, &x1, &y1)) tops.push_back(y1);
+    }
+    std::nth_element(tops.begin(), tops.begin() + static_cast<std::ptrdiff_t>(tops.size() / 2), tops.end());
+    return stbtt_ScaleForPixelHeight(&info, 1) * static_cast<float>(tops[tops.size() / 2]);
+}
+
+// How much room some words take up in it when its size is 1.
+static float wide(const std::string& ttf) {
+    stbtt_fontinfo info;
+    stbtt_InitFont(&info, reinterpret_cast<const unsigned char*>(ttf.data()), 0);
+    int all = 0;
+    for (char c : std::string("There was nobody at home, and the kettle was still warm.")) {
+        int advance, bearing;
+        stbtt_GetCodepointHMetrics(&info, c, &advance, &bearing);
+        all += advance;
+    }
+    return stbtt_ScaleForPixelHeight(&info, 1) * static_cast<float>(all);
+}
+
 void Ui::init() {
-    files_[0] = asset("assets/fonts/SpecialElite.ttf");
-    files_[1] = asset("assets/fonts/LaBelleAurore.ttf");
-    files_[2] = asset("assets/fonts/CrimsonText.ttf");
-    files_[3] = asset("assets/fonts/CrimsonTextItalic.ttf");
+    const auto cut = [&](Face f, const std::string& file, float pen = 0, float gap = 1) {
+        Cut& c = cuts_[static_cast<size_t>(f)];
+        c.file = asset("assets/fonts/" + file + ".ttf");
+        c.pen = pen, c.gap = gap;
+    };
+    cut(Face::Type, "SpecialElite");
+    cut(Face::Serif, "CrimsonText");
+    cut(Face::Italic, "CrimsonTextItalic");
+    cut(Face::Hand, "LaBelleAurore", 0.013f);
+    cut(Face::Pask, "ArchitectsDaughter");
+    cut(Face::Lorraine, "CedarvilleCursive", 0.005f);
+    cut(Face::Jim, "ReenieBeanie", 0.009f);
+    cut(Face::Dot, "Zeyada", 0.008f);
+    cut(Face::Clerk, "PinyonScript", 0.004f);
+    cut(Face::Edith, "HomemadeApple", 0.008f, 1.35f);
+    cut(Face::Keeper, "Meddon", 0, 1.5f);
+    cut(Face::Peg, "BethEllen");
+    cut(Face::Sister, "OoohBaby", 0.011f);
+    cut(Face::Teacher, "PlaywriteUSTrad", 0, 1.9f);
+    cut(Face::Child, "SwankyAndMooMoo", 0.004f);
+    cut(Face::Joss, "NothingYouCouldDo", 0.008f);
+    cut(Face::Smith, "JustMeAgainDownHere");
+    cut(Face::Driver, "Kristi", 0.008f);
+    const std::string& his = cuts_[static_cast<size_t>(Face::Hand)].file;
+    for (size_t k = static_cast<size_t>(Face::Hand); k < cuts_.size(); ++k) {
+        Cut& c = cuts_[k];
+        c.taller = lowercase(his) / lowercase(c.file);
+        c.plain = 0.76f * c.taller * wide(c.file) / wide(his);
+    }
     shader_ = Shader("ui.vert", "ui.frag");
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);
@@ -39,15 +91,15 @@ void Ui::init() {
 static void thicken(std::vector<unsigned char>& pixels, int size, float by) {
     const std::vector<unsigned char> thin = pixels;
     const int reach = static_cast<int>(std::ceil(by));
-    std::vector<std::pair<int, float>> near;  // whose ink it takes, and how much of it
+    std::vector<std::pair<int, float>> around;  // whose ink it takes, and how much of it
     for (int y = -reach; y <= reach; ++y)
         for (int x = -reach; x <= reach; ++x)
-            if (const float part = by + 1 - std::sqrt(static_cast<float>(x * x + y * y)); part > 0.02f) near.push_back({y * size + x, std::min(part, 1.0f)});
+            if (const float part = by + 1 - std::sqrt(static_cast<float>(x * x + y * y)); part > 0.02f) around.push_back({y * size + x, std::min(part, 1.0f)});
     for (int y = reach; y < size - reach; ++y)
         for (int x = reach; x < size - reach; ++x) {
             const size_t at = static_cast<size_t>(y) * size + x;
             float ink = 0;
-            for (const auto& [to, part] : near) ink = std::max(ink, part * thin[at + to]);
+            for (const auto& [to, part] : around) ink = std::max(ink, part * thin[at + to]);
             pixels[at] = static_cast<unsigned char>(ink);
         }
 }
@@ -59,7 +111,8 @@ Ui::Atlas& Ui::atlas(Face f, int px) {
     for (int c = 32; c < 127; ++c) cps.push_back(c);
     for (int c : {0xE9, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026}) cps.push_back(c);
     std::vector<stbtt_packedchar> packed(cps.size());
-    const auto* ttf = reinterpret_cast<const unsigned char*>(files_[static_cast<int>(f)].data());
+    const Cut& cut = cuts_[static_cast<size_t>(f)];
+    const auto* ttf = reinterpret_cast<const unsigned char*>(cut.file.data());
     int size = 256;
     std::vector<unsigned char> pixels;
     for (;; size *= 2) {
@@ -83,13 +136,14 @@ Ui::Atlas& Ui::atlas(Face f, int px) {
             if (packed[k].x1 == packed[k].x0 && stbtt_FindGlyphIndex(&info, cps[k])) full = true;
         if (!full) break;
     }
-    const float bold = f == Face::Hand ? std::min(0.013f * static_cast<float>(px), 1.4f) : 0.0f, edge = std::ceil(bold);  // there are three empty pixels between letters
+    const float bold = std::min(cut.pen * static_cast<float>(px), 1.4f), edge = std::ceil(bold);  // there are three empty pixels between letters
     if (bold > 0) thicken(pixels, size, bold);
     for (size_t k = 0; k < cps.size(); ++k) {
         const stbtt_packedchar& c = packed[k];
         if (c.xadvance <= 0) continue;
+        const float gap = cps[k] == ' ' ? cut.gap : 1.0f;
         const float s = 1.0f / static_cast<float>(size);
-        a.glyphs[cps[k]] = {c.xoff - edge, c.yoff - edge, c.xoff2 + edge, c.yoff2 + edge, (c.x0 - edge) * s, (c.y0 - edge) * s, (c.x1 + edge) * s, (c.y1 + edge) * s, c.xadvance};
+        a.glyphs[cps[k]] = {c.xoff - edge, c.yoff - edge, c.xoff2 + edge, c.yoff2 + edge, (c.x0 - edge) * s, (c.y0 - edge) * s, (c.x1 + edge) * s, (c.y1 + edge) * s, c.xadvance * gap};
     }
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     a.tex = texture2D(size, size, GL_R8, GL_RED, GL_UNSIGNED_BYTE, pixels.data(), GL_LINEAR, GL_CLAMP_TO_EDGE);
@@ -149,9 +203,9 @@ void Ui::panel(Panel kind, float x, float y, float w, float h, vec4 color, float
 }
 
 void Ui::letters(Face& f, float& size) {
-    if (f != Face::Hand) return;
+    if (f < Face::Hand) return;
     hand_ = true;
-    if (plain_) f = Face::Serif, size *= 0.76f;
+    if (plain_) size *= cuts_[static_cast<size_t>(f)].plain, f = Face::Serif;
 }
 
 std::vector<Ui::Vert> Ui::layout(Face f, float size, float x, float y, const std::string& s, vec4 color, float& advance) {
@@ -247,7 +301,7 @@ std::vector<std::string> Ui::wrap(Face f, float size, const std::string& s, floa
 }
 
 GLuint Ui::decal(Face f, const std::string& s, std::vector<vec4>& out) {
-    Atlas& a = atlas(f, 96);
+    Atlas& a = atlas(f, static_cast<int>(std::lround(96 * cuts_[static_cast<size_t>(f)].taller)));
     const float cap = 1.0f / (96 * 0.66f);
     float pen = 0;
     for (size_t i = 0; i < s.size();) {

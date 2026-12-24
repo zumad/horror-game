@@ -311,7 +311,7 @@ void Game::aim() {
         const float along = glm::dot(to, dir);
         if (along < 0.05f || glm::length(vec2(to.x, to.z)) > t.reach) continue;
         const float off = glm::length(to - dir * along) / t.size;
-        if (off < best) best = off, aimed_ = t.id;
+        if (off < best && !chapter_->prompt(*this, t.id).empty()) best = off, aimed_ = t.id;
     }
 }
 

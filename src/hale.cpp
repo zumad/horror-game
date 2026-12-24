@@ -318,7 +318,7 @@ void Hale::card(Ui& ui, const std::string& name, float t) {
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.50f * t});
     const vec4 ink(0.09f, 0.08f, 0.07f, t), blue(0.09f, 0.11f, 0.24f, t);
     const auto written = [&](float size, float step, float x, float y, const std::string& words, float wide, vec4 color) {
-        for (const auto& row : ui.wrap(Face::Hand, size, words, wide)) ui.text(Face::Hand, size, x, y, row, color, Ink::Paper), y += step;
+        for (const auto& row : ui.wrap(Face::Edith, size, words, wide)) ui.text(Face::Edith, size, x, y, row, color, Ink::Paper), y += step;
         return y;
     };
     if (name == "sampler") {
@@ -342,8 +342,8 @@ void Hale::card(Ui& ui, const std::string& name, float t) {
         const struct { const char* word; const char* what; float at; } rows[] = {{"lethera", "today", 96}, {"sethera", "first tooth out", 206}, {"pip", "Tige died, cried two days", 316}, {"methera", "", 426}, {"tethera", "walked to meeting by himself", 520}, {"tan", "", 640}, {"yan", "", 748}};
         for (const auto& r : rows) {
             ui.panel(Panel::Flat, x + 16, y + r.at + 14, *r.what ? 230.0f : 150.0f, 4, {0.74f, 0.58f, 0.38f, 0.9f * t});
-            ui.text(Face::Hand, 70, x + 56, y + r.at, r.word, ink, Ink::Paper);
-            if (*r.what) ui.text(Face::Hand, 70, x + 300, y + r.at, r.what, ink, Ink::Paper);
+            ui.text(Face::Edith, 70, x + 56, y + r.at, r.word, ink, Ink::Paper);
+            if (*r.what) ui.text(Face::Edith, 70, x + 300, y + r.at, r.what, ink, Ink::Paper);
         }
     } else if (name == "letter") {
         const float w = 960, h = 830, x = cx - w / 2, y = 56 + lift;
@@ -353,8 +353,8 @@ void Hale::card(Ui& ui, const std::string& name, float t) {
         for (const char* row : kLetter[page_]) {
             if (!*row) continue;
             const std::string s = row;
-            if (s.rfind("Your ma", 0) == 0) ui.text(Face::Hand, 62, x + w - 520, ly + 14, s, blue, Ink::Paper);
-            else ly = written(54, 60, x + 72, ly, s, w - 140, blue) + 30;
+            if (s.rfind("Your ma", 0) == 0) ui.text(Face::Edith, 68, x + w - 520, ly + 14, s, blue, Ink::Paper);
+            else ly = written(60, 62, x + 72, ly, s, w - 140, blue) + 30;
         }
     } else if (name == "register") {
         const float w = 1000, h = 460, x = cx - w / 2, y = 250 + lift, clear = ss(0.15f, 1.0f, cleared_);
@@ -364,9 +364,10 @@ void Hale::card(Ui& ui, const std::string& name, float t) {
         ui.text(Face::Type, 30, x + 60, y + 158, "Hale place", ink, Ink::Paper);
         ui.text(Face::Type, 34, x + w - 90, y + 158, "1", ink, Ink::Paper);
         ui.panel(Panel::Flat, x + 60, y + 170, w - 120, 1.6f, alpha(ink, 0.55f * t));
-        if (clear < 0.98f) ui.smeared(Face::Hand, 76, x + 80, y + 270, "Walter", alpha(blue, t * (1 - clear)));
-        ui.text(Face::Hand, 76, x + 80, y + 270, "Walter", alpha(blue, t * clear), Ink::Paper);
-        ui.text(Face::Hand, 76, x + 238, y + 270, "Hale", blue, Ink::Paper);
+        constexpr float kSize = 116;
+        if (clear < 0.98f) ui.smeared(Face::Driver, kSize, x + 80, y + 275, "Walter", alpha(blue, t * (1 - clear)));
+        ui.text(Face::Driver, kSize, x + 80, y + 275, "Walter", alpha(blue, t * clear), Ink::Paper);
+        ui.text(Face::Driver, kSize, x + 110 + ui.measure(Face::Driver, kSize, "Walter"), y + 275, "Hale", blue, Ink::Paper);
         ui.text(Face::Type, 28, x + 80, y + 356, "aged 7, signed for by the driver", ink, Ink::Paper);
     }
 }

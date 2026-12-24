@@ -565,7 +565,7 @@ void School::card(Ui& ui, const std::string& name, float t) {
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.55f * t});
     const vec4 blue(0.10f, 0.13f, 0.30f, t);
     const auto written = [&](float size, float step, float x, float y, const std::string& words, float wide, vec4 color) {
-        for (const auto& row : ui.wrap(Face::Hand, size, words, wide)) ui.text(Face::Hand, size, x, y, row, color, Ink::Paper), y += step;
+        for (const auto& row : ui.wrap(Face::Teacher, size, words, wide)) ui.text(Face::Teacher, size, x, y, row, color, Ink::Paper), y += step;
         return y;
     };
     if (name == "watch") {
@@ -576,7 +576,7 @@ void School::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Flat, x - 14, y - 10, w + 28, h + 22, {0.10f, 0.035f, 0.03f, t});
         ui.panel(Panel::Paper, x, y, w, h, {0.76f, 0.72f, 0.60f, t});
         for (int k = 0; k < 11; ++k) ui.panel(Panel::Flat, x + 40, y + 148 + 58.0f * static_cast<float>(k), w - 80, 1.4f, {0.25f, 0.33f, 0.42f, 0.24f * t});
-        ui.text(Face::Hand, 50, x + 54, y + 78, "Seats, fall term", blue, Ink::Paper);
+        ui.text(Face::Teacher, 50, x + 54, y + 78, "Seats, fall term", blue, Ink::Paper);
         float ly = y + 140;
         for (const char* row : {"Tom at the front by the stove, where I can reach him. Peter straight behind Tom, and they may kick each other.",
                                 "Annie and Joan make up the front row. Annie in the window seat, for her chest.", "William in the middle, at the back.", "The Hale boy wherever is left. He'll only look out."})
@@ -585,6 +585,6 @@ void School::card(Ui& ui, const std::string& name, float t) {
         const float w = 820, h = 540, x = cx - w / 2, y = 190 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.80f, 0.75f, 0.60f, t});
         float ly = y + 130;
-        for (const char* row : {"One to bring it up.", "Two to send it down.", "Never three.", "Ma says never three."}) ui.text(Face::Hand, 82, x + 70, ly, row, blue, Ink::Paper), ly += 104;
+        for (const char* row : {"One to bring it up.", "Two to send it down.", "Never three.", "Ma says never three."}) ui.text(Face::Child, 82, x + 70, ly, row, blue, Ink::Paper), ly += 104;
     }
 }

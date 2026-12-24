@@ -228,10 +228,12 @@ void Office::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Flat, cx - 190, y + 186, 380, 2, alpha(ink, 0.7f * t));
         ui.centered(Face::Italic, 40, cx, y + 252, "Commendation", ink, Ink::Paper);
         ui.centered(Face::Italic, 28, cx, y + 306, "awarded to", ink, Ink::Paper);
-        ui.centered(Face::Hand, 66, cx, y + 382, "Det. Walter Dunning", {0.08f, 0.09f, 0.20f, t}, Ink::Paper);
+        ui.centered(Face::Clerk, 66, cx, y + 382, "Det. Walter Dunning", {0.08f, 0.09f, 0.20f, t}, Ink::Paper);
         ui.centered(Face::Italic, 28, cx, y + 446, "for meritorious service in the finding", ink, Ink::Paper);
         ui.centered(Face::Italic, 28, cx, y + 484, "of persons lost", ink, Ink::Paper);
         ui.text(Face::Type, 24, x + 90, y + 566, "March 9, 1953", alpha(ink, 0.85f * t), Ink::Paper);
         ui.panel(Panel::Flat, x + w - 330, y + 566, 240, 1.6f, alpha(ink, 0.7f * t));
+        ui.centered(Face::Joss, 54, x + w - 210, y + 556, "R. Halloran", {0.08f, 0.09f, 0.20f, t}, Ink::Paper);
+        ui.centered(Face::Italic, 26, x + w - 210, y + 595, "Commissioner", ink, Ink::Paper);
     }
 }

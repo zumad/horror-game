@@ -322,7 +322,7 @@ void Renderer::load(const Place& w, Ui& ui) {
     for (const Decal& d : w.decals) {
         std::vector<vec4> v;
         DecalMesh m{};
-        m.tex = ui.decal(Face::Type, d.text, v);
+        m.tex = ui.decal(d.face, d.text, v);
         for (vec4& p : v) p.x *= d.height, p.y *= d.height;
         GLuint vbo;
         glGenVertexArrays(1, &m.vao);
