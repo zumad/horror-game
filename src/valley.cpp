@@ -118,8 +118,9 @@ void lakeBed(Mesh& m, const Valley& v, uint32_t seed) {
         const vec2 q = somewhere(84);
         const float r = rng.range(0.14f, 0.42f), high = rng.range(0.25f, 0.75f);
         if (v.height(q) > v.shore - 0.5f || noise3(vec3(q.x * 0.035f, 31, q.y * 0.035f)) < -0.25f) continue;
-        m.add(lathe({{r * 1.9f, -0.2f}, {r * 1.25f, high * 0.25f}, {r, high * 0.6f}, {r * 0.97f, high}, {0.0f, high + 0.03f}}, 8).paint(M_BARK, vec3(rng.range(0.55f, 0.90f)), 0.4f),
+        m.add(lathe({{r * 1.9f, -0.2f}, {r * 1.25f, high * 0.25f}, {r, high * 0.6f}, {r * 0.97f, high}, {0.0f, high + 0.03f}}, 8).grain(Mesh::Up).paint(M_BARK, vec3(rng.range(0.55f, 0.90f)), 0.4f),
               place(on(q.x, q.y, 0.05f), rng.range(0, 6), vec3(1, 1, rng.range(0.8f, 1.1f)), rng.range(-0.12f, 0.12f), rng.range(-0.12f, 0.12f)));
+        if (std::abs(q.x) < 45) bareRoots(m, on(q.x, q.y), r * 1.1f, 4 + k % 3, 5, seed * 977 + static_cast<uint32_t>(k));
     }
     for (int k = 0; k < 520; ++k) {
         const vec2 q = somewhere(80);

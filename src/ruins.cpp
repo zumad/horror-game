@@ -476,19 +476,71 @@ Mesh bedstead() {
     return m;
 }
 
-// A big drowned tree, branch by branch.
-void drownedTree(Mesh& m, vec3 p, vec3 dir, float r, float len, int depth, uint32_t id) {
+// A bough: it goes on past its side branches, thinner after each, and ends where it snapped.
+static void bough(Mesh& m, vec3 p, vec3 dir, float r, float len, int depth, uint32_t id) {
     Rng b(id);
+    const int n = depth > 1 ? 5 : 4;
+    const float thin = depth ? 0.66f : 0.35f;
     std::vector<vec3> way{p};
     std::vector<float> rad{r};
-    for (int k = 1; k <= 4; ++k) {
-        dir = glm::normalize(dir + 0.20f * vec3(b.range(-1, 1), b.range(-0.4f, 0.8f), b.range(-1, 1)));
-        p += dir * len / 4.0f;
-        way.push_back(p);
-        rad.push_back(r * (1 - 0.14f * k));
+    for (int k = 1; k <= n; ++k) {
+        dir = glm::normalize(dir + 0.26f * vec3(b.range(-1, 1), b.range(-0.45f, 0.70f), b.range(-1, 1)));
+        way.push_back(p += dir * len / static_cast<float>(n));
+        rad.push_back(r * glm::mix(1.0f, thin, static_cast<float>(k) / static_cast<float>(n)));
     }
-    m.add(tube(way, rad, depth > 2 ? 10 : depth > 0 ? 5 : 4).paint(M_BARK, vec3(0.62f), 0.45f));
+    m.add(tube(way, rad, depth > 2 ? 9 : depth > 0 ? 5 : 4).paint(M_BARK, vec3(0.62f), 0.45f));
     if (depth == 0) return;
-    for (int k = 0; k < 3; ++k)
-        drownedTree(m, way[2 + k % 3], glm::normalize(dir + 1.0f * vec3(b.range(-1, 1), b.range(-0.1f, 0.8f), b.range(-1, 1))), r * 0.52f, len * b.range(0.5f, 0.78f), depth - 1, b.next());
+    if (b.f() < 0.85f) bough(m, p, glm::normalize(dir + 0.4f * vec3(b.range(-1, 1), b.range(-0.2f, 0.6f), b.range(-1, 1))), rad.back() * 0.94f, len * b.range(0.55f, 0.85f), depth - 1, b.next());
+    const vec3 side = glm::normalize(glm::cross(dir, std::abs(dir.y) > 0.8f ? vec3(1, 0, 0) : vec3(0, 1, 0))), other = glm::cross(dir, side);
+    const float round = b.range(0, 2 * PI);
+    for (int k = 0; k < 2; ++k) {
+        const float a = round + static_cast<float>(k) * b.range(2.0f, 4.0f);
+        const size_t from = static_cast<size_t>(n - 1 - 2 * k);
+        bough(m, way[from], glm::normalize(0.80f * dir + b.range(0.7f, 1.1f) * (side * std::cos(a) + other * std::sin(a)) + vec3(0, 0.25f, 0)), rad[from] * b.range(0.42f, 0.60f), len * b.range(0.42f, 0.75f), depth - 1, b.next());
+    }
+}
+
+void bareRoots(Mesh& m, vec3 p, float r, int count, int sides, uint32_t id) {
+    Rng b(id);
+    const float first = b.range(0, 2 * PI);
+    for (int k = 0; k < count; ++k) {
+        const float a = first + (static_cast<float>(k) + b.range(-0.3f, 0.3f)) * 2 * PI / static_cast<float>(count), far = r * b.range(2.6f, 4.6f), bend = b.range(-0.5f, 0.5f), thick = b.range(0.75f, 1.15f);
+        const auto out = [&](float t, float up) { return p + vec3(std::cos(a + bend * t * t), 0, std::sin(a + bend * t * t)) * far * t + vec3(0, up * r, 0); };
+        m.add(tube({out(0.10f, 1.05f), out(0.32f, 0.42f), out(0.60f, 0.16f), out(1.0f, -0.35f)}, {r * 0.40f * thick, r * 0.31f * thick, r * 0.21f * thick, r * 0.09f}, sides, false).paint(M_BARK, vec3(0.62f), 0.45f));
+    }
+}
+
+// A big drowned tree, branch by branch. The lake has washed the ground from between its roots.
+void drownedTree(Mesh& m, vec3 p, vec3 dir, float r, float len, int depth, uint32_t id) {
+    Rng b(id);
+    const bool big = depth > 2;
+    const float girth = r * 0.80f, sunk = big ? 0.3f : 0.2f, turn = b.range(0, 6);
+    const vec3 foot = p;
+    std::vector<vec3> way{p};
+    std::vector<float> rad{girth * 1.75f}, flare{1};
+    const auto on = [&](float step, float wide, float fluted) { way.push_back(p += dir * step), rad.push_back(girth * wide), flare.push_back(fluted); };
+    on(sunk, 1.48f, 0.9f), on(girth * 0.8f, 1.16f, 0.5f), on(girth * 1.5f, 1.0f, 0.2f);
+    const float rest = len * 0.92f;
+    for (int k = 1; k <= 4; ++k) {
+        dir = glm::normalize(dir + 0.17f * vec3(b.range(-1, 1), b.range(-0.2f, 0.8f), b.range(-1, 1)));
+        on(rest / 4, 1.0f - 0.075f * static_cast<float>(k), 0.08f);
+    }
+    const int sides = big ? 16 : 8;
+    Mesh trunk = tube(way, rad, sides);
+    // It is no pipe: the roots run up into it as ribs, and it has grown round its own knots.
+    for (size_t k = 0; k < way.size() * static_cast<size_t>(sides); ++k) {
+        Vertex& v = trunk.v[k];
+        const size_t ring = k / static_cast<size_t>(sides);
+        const float a = std::atan2(v.n.z, v.n.x);
+        v.p += v.n * rad[ring] * (0.20f * flare[ring] * std::sin(a * 5 + turn) + 0.10f * noise3(v.p * 2.3f + turn));
+    }
+    m.add(trunk.smooth().paint(M_BARK, vec3(0.62f), 0.45f));
+    if (big) bareRoots(m, foot + vec3(0, sunk, 0), girth * 1.15f, 6, 7, b.next());
+    const vec3 side = glm::normalize(glm::cross(dir, vec3(1, 0, 0))), other = glm::cross(dir, side);
+    const float round = b.range(0, 2 * PI);
+    for (int k = 0; k < 3; ++k) {
+        const float a = round + (static_cast<float>(k) + b.range(-0.25f, 0.25f)) * 2 * PI / 3, away = k ? b.range(0.65f, 1.05f) : 0.30f;
+        const size_t from = way.size() - 1 - static_cast<size_t>(k);
+        bough(m, way[from], glm::normalize(dir + away * (side * std::cos(a) + other * std::sin(a)) + vec3(0, 0.15f, 0)), rad[from] * (k ? b.range(0.50f, 0.66f) : 0.92f), len * (k ? b.range(0.50f, 0.75f) : 0.75f), depth - 1, b.next());
+    }
 }
