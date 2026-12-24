@@ -167,7 +167,8 @@ void main() {
         w /= w.x + w.y + w.z;
         color = vec4(0.0);
         vec3 nx = vec3(0.0), ny = vec3(0.0), nz = vec3(0.0);
-        bool up = vGrain == 1, deep = vGrain == 2;
+        // Boards were photographed lying down, and bark on the tree.
+        bool bark = vMaterial == 33, up = (vGrain == 1) != bark, deep = bark ? vGrain == 0 : vGrain == 2;
         if (w.x > 0.02) {
             vec3 at = vec3(up ? p.yz : p.zy, layer);
             color += w.x * texture(uColors, at);

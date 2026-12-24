@@ -20,6 +20,7 @@ struct House {
 };
 Mesh house(const House& h, uint32_t seed);
 Mesh chimney(float height, uint32_t seed, int detail);
+void bareRoots(Mesh& m, glm::vec3 p, float r, int count, int sides, uint32_t id);  // round the foot of a trunk, where the ground was
 void drownedTree(Mesh& m, glm::vec3 p, glm::vec3 dir, float r, float len, int depth, uint32_t id);
 
 // A building near enough to see the nails: clapboards, frame, what is left of the roof.
