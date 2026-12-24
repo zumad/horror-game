@@ -218,8 +218,8 @@ def silt():  # dried on whatever it settled on
 @layer
 def lead():
     a = color("Concrete034")
-    c = tone(a, (0.251, 0.256, 0.268), 2.2, 0, 0.8)
-    return c, bend("Concrete034") * 1.3 + slope(cloud(17, 2.2), 5), about(rough("Concrete034"), 0.58, 1.2)
+    c = tone(a, (0.251, 0.256, 0.268), 1.7, 0, 0.8)
+    return c, bend("Concrete034") * 0.40 + slope(cloud(17, 2.2), 1.5), about(rough("Concrete034"), 0.56, 0.9)
 
 
 @layer
