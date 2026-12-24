@@ -28,7 +28,7 @@ const vec3 kPropped(-0.62f, P::kTable + 0.045f, -3.06f);  // where he puts the f
 }  // namespace
 
 School::School(SchoolPlace& ruin, SchoolPlace& lesson)
-    : ruin_(ruin), lesson_(lesson), cleanGround_(ruin.ground), cleanSilt_(ruin.silt), things_(ruin.things.size()) {}
+    : ruin_(ruin), lesson_(lesson), cleanGround_(ruin.ground), cleanSilt_(ruin.silt), things_(ruin.things.size()), glows_(ruin.glows) {}
 
 void School::enter(Game& g) {
     ruin_.ground = cleanGround_;
@@ -40,6 +40,7 @@ void School::enter(Game& g) {
     ruin_.things.resize(things_);
     ruin_.open = lesson_.open = false;
     ruin_.south = P::kSouth;
+    ruin_.glows = glows_;
     lake_ = Lake::Away;
     onHim_ = lowered_ = 0;
     since_ = murk_ = door_ = watch_ = written_ = wiped_ = jaw_ = blink_ = grief_ = turned_ = 0;
@@ -49,8 +50,8 @@ void School::enter(Game& g) {
     asked_.clear();
     name_ = -1, letters_ = 0;
     gaze_ = vec3(0, 1.40f, 8);
-    well_ = g.wellhouse().reported();
-    post_ = g.postoffice().reported();
+    well_ = g.told(g.wellhouse());
+    post_ = g.told(g.postoffice());
     sinceStage_ = ringIn_ = notYetIn_ = 0, hintIn_ = 40;
     lastStage_ = Stage::Searching;
     g.hush(2.2f);
@@ -107,6 +108,15 @@ std::string School::prompt(const Game& g, const std::string& id) const {
     if (id == "door") return "Open the door";
     if (id == "schooldoor" && (wantsDoor_ || lake_ != Lake::Away)) return "";
     return Chapter::prompt(g, id);
+}
+
+std::string School::missing(const Game& g) const {
+    if (lake_ == Lake::Gone) return "flooded";
+    if (lake_ != Lake::Away) return kNothing;  // down there he has his own pace
+    if (!met_) return "no-school";
+    if (ringing_) return "no-answer";
+    const Stage stage = g.story().stage();
+    return stage == Stage::Searching ? "no-watch" : stage == Stage::Solved ? "no-word" : "";
 }
 
 bool School::use(Game& g, const std::string& id) {
@@ -205,7 +215,7 @@ void School::update(Game& g, float dt) {
     notYetIn_ -= dt;
 
     // In.
-    if (wantsDoor_ && !g.speaking() && !ruin_.open) {
+    if (wantsDoor_ && !g.speaking() && !ruin_.open && stage < Stage::OnCall) {  // after the call it is shut, and stays shut
         ruin_.open = true;
         g.audio().playAt(Sound::Door, {0, 1.2f, P::kFront}, 0.9f);
     }
@@ -252,7 +262,7 @@ void School::update(Game& g, float dt) {
         if (!floodSeen_ && since_ > 4 && !ruin_.inside({at.x, 0, at.y}) && at.y > P::kFront + 0.8f && !g.speaking()) floodSeen_ = true, g.aside("flooded");
         if (at.y < P::kNorth + 3.0f && g.story().leave()) g.say(script().leaving);
         if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) {
-            g.begin(g.meetinghouse());
+            g.moveOn(g.meetinghouse());
             return;
         }
     } else if (lake_ == Lake::Away && at.y < -9.0f && notYetIn_ <= 0) {
@@ -573,23 +583,4 @@ void School::card(Ui& ui, const std::string& name, float t) {
         float ly = y + 130;
         for (const char* row : {"One to bring it up.", "Two to send it down.", "Never three.", "Ma says never three."}) ui.text(Face::Hand, 82, x + 70, ly, row, blue, Ink::Paper), ly += 104;
     }
-}
-
-void School::ending(Ui& ui, float age) {
-    const float in = ss(0.5f, 2.5f, age), cx = ui.width() / 2;
-    ui.centered(Face::Type, 24, cx, 230, "What the water was told", alpha(kDim, in));
-    float y = 305;
-    const auto say = [&](const std::string& s) {
-        for (const auto& row : ui.wrap(Face::Hand, 54, s, 1000)) ui.centered(Face::Hand, 54, cx, y, row, alpha(kPale, in)), y += 60;
-        y += 28;
-    };
-    const auto told = [&](const FindingDef& f) {
-        std::string s = f.text[0];
-        for (size_t k = 0; k < f.gaps.size(); ++k) s += f.gaps[k].options[static_cast<size_t>(f.gaps[k].correct)] + f.text[k + 1];
-        say(s);
-    };
-    if (well_) told(wellhouseScript().finding);
-    if (post_) told(postScript().finding);
-    say("Helen Pask is dead.");
-    ui.centered(Face::Type, 24, cx, 745, "Next: the meetinghouse", alpha(kDim, ss(2, 3.5f, age)));
 }

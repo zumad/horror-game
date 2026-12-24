@@ -49,7 +49,7 @@ add_custom_command(OUTPUT ${EMBEDDED} ${EMBEDDED_RC}
   DEPENDS ${ASSETS} ${BLOBS} cmake/embed.cmake VERBATIM)
 
 # Story rules: no graphics, no window, unit tested on its own.
-add_library(story STATIC src/story.cpp src/office_script.cpp src/diner_script.cpp src/gatehouse_script.cpp src/wellhouse_script.cpp src/post_script.cpp src/school_script.cpp src/meeting_script.cpp src/hale_script.cpp src/telling_script.cpp)
+add_library(story STATIC src/story.cpp src/progress.cpp src/office_script.cpp src/diner_script.cpp src/gatehouse_script.cpp src/wellhouse_script.cpp src/post_script.cpp src/school_script.cpp src/meeting_script.cpp src/hale_script.cpp src/telling_script.cpp)
 target_include_directories(story PUBLIC src)
 
 add_executable(water WIN32

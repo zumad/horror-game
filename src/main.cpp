@@ -37,19 +37,24 @@ void complain(const std::string& what) {
 #endif
 }
 
-std::string settingsPath() {
+std::filesystem::path keptIn() {  // the settings, and how far somebody has come
     namespace fs = std::filesystem;
-    const char* base = std::getenv("APPDATA");
     fs::path dir;
-    if (base) dir = fs::path(base) / "WhatTheWaterWasTold";
+#ifdef _WIN32
+    // In wide characters, and kept that way: a user name with a letter the code page lacks must not stop the game.
+    wchar_t base[MAX_PATH];
+    if (const DWORD n = GetEnvironmentVariableW(L"APPDATA", base, MAX_PATH); n > 0 && n < MAX_PATH) dir = fs::path(base) / "WhatTheWaterWasTold";
+#else
+    if (const char* base = std::getenv("APPDATA")) dir = fs::path(base) / "WhatTheWaterWasTold";
     else if (const char* home = std::getenv("HOME")) dir = fs::path(home) / ".config" / "what-the-water-was-told";
+#endif
     std::error_code ignored;
     if (!dir.empty()) fs::create_directories(dir, ignored);
-    return (dir / "settings.ini").string();
+    return dir;
 }
 
 struct Pressed {
-    bool use = false, torch = false, book = false, back = false, up = false, down = false, left = false, right = false, click = false, screen = false;
+    bool use = false, torch = false, book = false, back = false, older = false, letters = false, up = false, down = false, left = false, right = false, click = false, screen = false;
     int number = 0;
 } pressed;
 
@@ -61,6 +66,8 @@ void onKey(GLFWwindow*, int key, int, int action, int mods) {
     if (key == GLFW_KEY_F) pressed.torch = true;
     if (key == GLFW_KEY_TAB) pressed.book = true;
     if (key == GLFW_KEY_ESCAPE) pressed.back = true;
+    if (key == GLFW_KEY_Q) pressed.older = true;
+    if (key == GLFW_KEY_R) pressed.letters = true;
     if (key == GLFW_KEY_UP || key == GLFW_KEY_W) pressed.up = true;
     if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S) pressed.down = true;
     if (key == GLFW_KEY_LEFT || key == GLFW_KEY_A) pressed.left = true;
@@ -123,7 +130,7 @@ void fullscreen(GLFWwindow* w, bool on) {
 
 int run(const Arguments& args) {
     Settings settings;
-    const std::string path = settingsPath();
+    const std::filesystem::path folder = keptIn(), path = folder / "settings.ini", place = folder / "progress.txt";
     if (!args.autoplay) settings.load(path);
     if (args.windowed) settings.fullscreen = false;
 
@@ -231,6 +238,8 @@ int run(const Arguments& args) {
         return result;
     }
 
+    game.resume(Progress::load(place));
+
     glfwSetKeyCallback(window, onKey);
     glfwSetMouseButtonCallback(window, onButton);
     if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
@@ -275,6 +284,7 @@ int run(const Arguments& args) {
         in.move = {held(GLFW_KEY_D, GLFW_KEY_RIGHT) - held(GLFW_KEY_A, GLFW_KEY_LEFT), held(GLFW_KEY_W, GLFW_KEY_UP) - held(GLFW_KEY_S, GLFW_KEY_DOWN)};
         in.run = held(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT) > 0;
         in.use = pressed.use, in.torch = pressed.torch, in.book = pressed.book, in.back = pressed.back;
+        in.older = pressed.older, in.letters = pressed.letters;
         in.up = pressed.up, in.down = pressed.down, in.left = pressed.left, in.right = pressed.right;
         in.click = pressed.click, in.number = pressed.number;
         if (pressed.screen) {
@@ -293,6 +303,7 @@ int run(const Arguments& args) {
             audio.weather(settings.weather);
             fullscreen(window, settings.fullscreen);
         }
+        if (game.progressChanged()) game.progress().save(place);
         game.draw(renderer, ui, width, height, 0);
         renderer.keepUp(dt);
         glfwSwapBuffers(window);

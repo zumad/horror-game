@@ -43,7 +43,7 @@ void Endings::enter(Game& g) {
     dripIn_ = 1.2f;
     falling_ = -1;
     carIn_ = 9;
-    shown_ = taken_ = spoke_ = false;
+    shown_ = taken_ = spoke_ = rolled_ = false;
     if (how_ == Telling::Act::Kept) {
         go(Act::Booth);
         g.stand({diner_.booth.x + 0.03f, diner_.booth.z + 0.08f});
@@ -92,7 +92,7 @@ void Endings::update(Game& g, float dt) {
                 shown_ = true;
                 g.show("photo");
             }
-            if (shown_ && !spoke_ && !g.card().empty() && since_ > 3.0f && g.lean() > 0.95f) spoke_ = true, g.aside("old-case"), g.hush(2.0f);
+            if (shown_ && !spoke_ && since_ > 3.0f && (g.card().empty() || g.lean() > 0.95f)) spoke_ = true, g.aside("old-case"), g.hush(2.0f);
             if (spoke_ && !g.speaking() && g.card().empty() && !g.looking()) go(Act::Rings), ringIn_ = 2.2f;
             break;
         case Act::Rings:
@@ -107,7 +107,7 @@ void Endings::update(Game& g, float dt) {
             if (g.speaking() || since_ < 2) break;
             g.audio().play(Sound::Page, 0.5f);
             cut(Act::Done);
-            g.end();
+            g.end(which());
             return;
 
         // ---- Kept. A dime.
@@ -169,7 +169,7 @@ void Endings::update(Game& g, float dt) {
             if (rings_ == 7 && ringIn_ < kEvery - 1.0f) {
                 g.audio().stop(Sound::Bell);
                 cut(Act::Done);
-                g.end();
+                g.end(which());
                 return;
             }
             break;
@@ -195,7 +195,7 @@ void Endings::update(Game& g, float dt) {
             if (falling_ >= 0 && (falling_ += dt) > 0.29f) falling_ = -1, g.audio().playAt(Sound::Drip, {kitchen_.hem.x, 0, kitchen_.hem.z}, 0.8f, chance(0.9f, 1.15f));
             if (spoke_ && !g.speaking() && since_ > 7) {
                 cut(Act::Done);
-                g.end();
+                g.end(which());
                 return;
             }
             break;
@@ -390,22 +390,52 @@ void Endings::overlay(const Game&, Ui& ui) {
 
 void Endings::credits(Ui& ui, float in) const {
     const float cx = ui.width() / 2;
-    ui.centered(Face::Type, 60, cx, 250, "What the Water Was Told", alpha(kPale, in));
-    float y = 380;
-    const std::pair<const char*, const char*> rows[] = {{"Footsteps", "Erdie and AGFX, freesound.org, CC BY 3.0. worthahep88 and Ryding, CC0"},
+    ui.centered(Face::Type, 60, cx, 220, "What the Water Was Told", alpha(kPale, in));
+    float y = 360;
+    const std::pair<const char*, const char*> rows[] = {{"Voices", "made from written descriptions with Qwen3-TTS, Apache 2.0. Nobody's was copied"},
+                                                        {"Sounds", "built from recordings by Erdie, AGFX, bennstir and HazMatt, CC BY 3.0, and by Kenney, worthahep88, Ryding, mhtaylor67, Yuval and iankath, CC0"},
                                                         {"People", "made in Blender, from the MakeHuman base meshes and skins, CC0"},
                                                         {"Surfaces", "from photographs by ambientCG and Poly Haven, CC0"},
                                                         {"Letters", "Special Elite, La Belle Aurore, Crimson Text"},
                                                         {"Everything else", "worked out by the computer it is running on"}};
     for (const auto& [what, who] : rows) {
         ui.centered(Face::Type, 22, cx, y, what, alpha(kDim, in));
-        ui.centered(Face::Serif, 30, cx, y + 38, who, alpha(kPale, 0.9f * in));
-        y += 92;
+        for (const std::string& row : ui.wrap(Face::Serif, 30, who, 1000)) y += 37, ui.centered(Face::Serif, 30, cx, y, row, alpha(kPale, 0.9f * in));
+        y += 55;
     }
 }
 
-void Endings::ending(Ui& ui, float age) {
-    const float in = ss(1.6f, 4.0f, age);
-    if (how_ != Telling::Act::Kept) return credits(ui, in);
-    ui.centered(Face::Type, 60, ui.width() / 2, 500, "What the Water Was Told", alpha(kPale, in));
+// All of it, in the order he said it, and nobody's to remember now but the player's.
+void Endings::told(const Game& g, Ui& ui, float age) const {
+    std::vector<std::string> all;
+    if (g.told(g.wellhouse())) all.push_back(inFull(wellhouseScript().finding));
+    if (g.told(g.postoffice())) all.push_back(inFull(postScript().finding));
+    all.push_back("Helen Pask is dead.");
+    if (g.told(g.meetinghouse())) all.push_back(inFull(meetingScript().finding));
+    if (g.telling().nameTold() || how_ == Telling::Act::Told) all.push_back(inFull(tellingScript().finding));
+    all.push_back(how_ == Telling::Act::Told ? "And everything else." : how_ == Telling::Act::Kept ? "Nothing else." : "She got out.");
+
+    const float cx = ui.width() / 2;
+    ui.centered(Face::Type, 60, cx, 190, "What the Water Was Told", alpha(kPale, ss(1.0f, 3.0f, age)));
+    float y = 300, from = 3.0f;
+    for (const std::string& what : all) {
+        for (const std::string& row : ui.wrap(Face::Hand, 47, what, 1100)) ui.centered(Face::Hand, 47, cx, y, row, alpha(kPale, 0.9f * ss(from, from + 1.4f, age))), y += 52;
+        y += 26;
+        from += 1.1f;
+    }
+}
+
+void Endings::ending(const Game& g, Ui& ui, float age) {
+    if (rolled_) credits(ui, ss(0.2f, 1.6f, age));
+    else told(g, ui, age);
+    if (morePages()) return;
+    // There is more than one way to answer it, and one of them has to be thought of in time.
+    const unsigned seen = g.progress().endings;
+    const int left = 3 - static_cast<int>((seen & 1) + (seen >> 1 & 1) + (seen >> 2 & 1));
+    if (left == 0) return;
+    const bool earlier = !(seen & 4) && g.told(g.meetinghouse());
+    std::string more = left == 1 ? "It has one more ending." : "It has two more endings.";
+    if (left == 2 || !earlier) more += " Choose a scene, and then the telling.";
+    if (earlier) more += left == 1 ? " It begins at the meetinghouse." : " One of them begins at the meetinghouse.";
+    ui.centered(Face::Italic, 30, ui.width() / 2, 1016, more, alpha(kDim, ss(5.0f, 7.0f, age)));
 }

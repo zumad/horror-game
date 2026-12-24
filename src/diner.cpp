@@ -120,6 +120,12 @@ std::string Diner::prompt(const Game& g, const std::string& id) const {
     return Chapter::prompt(g, id);
 }
 
+std::string Diner::missing(const Game& g) const {
+    if (state_ == State::Outside) return "no-diner";
+    if (state_ != State::Free) return kNothing;
+    return g.story().stage() == Stage::Solved ? "no-way" : "";
+}
+
 void Diner::targets(const Game&, std::vector<Thing>& out) const {
     if (!frontOpen_ && state_ == State::Outside) out.push_back({"enter", {3.95f, 1.05f, kLine}, 0.70f, 2.0f, {}, false, false});
     if (state_ == State::Inside) out.push_back({"stool", {kSeat.x, 0.60f, kSeat.z}, 0.42f, 1.7f, {}, false, true});
@@ -194,7 +200,7 @@ void Diner::update(Game& g, float dt) {
         case State::Leaving:
             g.fade(ss(1.4f, 0.0f, since_));
             if (since_ > 3.0f) {
-                g.begin(g.gatehouse());
+                g.moveOn(g.gatehouse());
                 return;
             }
             break;

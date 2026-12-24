@@ -49,9 +49,15 @@ Wear headphones. Everybody speaks, and there are subtitles.
 | E or left click | use, next line |
 | F | flashlight |
 | Tab | notebook |
+| Q, in the notebook | the pages before |
+| R, over handwriting | the same in plain letters |
 | Shift | hurry |
 | Esc | pause, options |
 | F11 | full screen |
+
+Your place is kept at the beginning of every scene, and "Continue" on the title goes on from there.
+It is in `progress.txt`, beside `settings.ini`, in `%APPDATA%\WhatTheWaterWasTold`
+(on Linux in `~/.config/what-the-water-was-told`).
 
 ## Build
 
@@ -74,7 +80,8 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 ```
 
 `--scene 2` plays only the second scene, `--hold-back` gives the other answers on the telephone,
-`--answer told`, `kept` or `false` is what it says to the well at the end, `--scene 10` plays only what comes of that,
+`--answer told`, `kept` or `false` is what it says to the well at the end, `--scene 10` plays only what comes of that.
+When it plays all of them it also leaves the game twice on the way and goes on with "Continue".
 `--only inside,porch` takes only the pictures with those names, `--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
 ## How it is put together
@@ -83,6 +90,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 |---|---|
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/*_script.cpp` | every word of each scene |
+| `src/progress.*` | how far somebody has come, and the pages of the notebook behind him, kept in a file |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
 | `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*`, `src/meeting_world.*`, `src/hale_world.*`, `src/kitchen_world.*` | the places, modelled in code. The school and the meetinghouse are there twice: as ruins, and as they were |
 | `src/furniture.*`, `src/clutter.*` | what more than one place has: chairs, telephones, trees; ashtrays, crates, peeling paint, rags |
@@ -99,11 +107,11 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, stains, film grain |
 | `assets/surfaces/`, `tools/surfaces/` | wood, stone, plaster, rust, mud: made from photographs ([how](tools/surfaces/README.md)) |
-| `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
+| `src/audio.*`, `assets/sounds/` | every sound: built at start-up from short recordings (steps, doors, keys, paper, cloth, water) and synthesis, then mixed |
 | `assets/voices/`, `tools/voices/` | every spoken line, and how to record a new one ([how](tools/voices/README.md)) |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people, the surfaces, the light, the voices and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the surfaces, the light, the voices and the short recordings under the sound effects there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
@@ -138,6 +146,6 @@ Shadow maps are made when a place is first seen, and only the last four places k
 The people start from MakeHuman's base body and its photographs of skin, which are in the public domain (CC0).
 The surfaces are made from photographs by ambientCG and Poly Haven, in the public domain (CC0) too: [which ones](tools/surfaces/README.md).
 The voices are made with Qwen3-TTS (Apache 2.0) from written descriptions; no real person was copied.
-The footsteps are cut from recordings by Erdie and AGFX (CC BY 3.0), worthahep88 and Ryding (CC0), changed as
-[the credits](assets/sounds/CREDITS.txt) say.
+The sound effects are built from recordings by Erdie, AGFX, bennstir and HazMatt (CC BY 3.0), and by Kenney, worthahep88,
+Ryding, mhtaylor67, Yuval and iankath (CC0), changed as [the credits](assets/sounds/CREDITS.txt) say.
 Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.

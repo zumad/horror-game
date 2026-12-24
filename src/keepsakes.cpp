@@ -34,7 +34,7 @@ void letter(Ui& ui, float down, float t, float clear) {
     float ly = y + 104;
     for (const char* row : {"Walt.", "She'd be nine on Thursday. I'm taking", "flowers out to the water. You don't have", "to come. I know you'll say you don't know", "who I mean. I just can't be the only one", "who"})
         ui.text(Face::Hand, 50, x + 76, ly, row, blue, Ink::Paper), ly += 66;
-    surfacing(ui, Face::Hand, 50, x + 76 + ui.measure(Face::Hand, 50, "who ") + 12, ly - 66, "remembers Nancy. You used to carry", blue, clear);
+    surfacing(ui, Face::Hand, 50, x + 76 + ui.measure(Face::Hand, 50, "who "), ly - 66, "remembers Nancy. You used to carry", blue, clear);
     surfacing(ui, Face::Hand, 50, x + 76, ly, "her up the stairs asleep in her coat", blue, clear);
     surfacing(ui, Face::Hand, 50, x + 76, ly + 66, "and now you ask me whose it is.", blue, clear);
     surfacing(ui, Face::Hand, 50, x + 420, ly + 150, "Lorraine", blue, clear);

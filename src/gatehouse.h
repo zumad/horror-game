@@ -47,4 +47,5 @@ private:
     float ringIn_ = 0, tickIn_ = 0, tickEvery_ = 0.5f, groanIn_ = 0, hintIn_ = 0, notYetIn_ = 0;
     int key_ = 0;  // the hook it came from, 0 for none
     bool frontOpen_ = false, stairOpen_ = false, drawerOpen_ = false;
+    bool entered_ = false, thorough_ = false;  // he has thought once of what he left unread in there
 };

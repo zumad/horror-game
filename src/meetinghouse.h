@@ -36,7 +36,6 @@ public:
     bool turnedRound() const { return turned_; }  // they have all had a look at him
     bool canPull() const { return holding_ && pulls_ < 3 && sincePull_ > 1.15f; }
     bool ringing() const { return ringIn_ > -90 && ringing_; }
-    bool reported() const { return reported_; }   // what she is
 
 private:
     // Eight feet of rope, and what each end of it is on.
@@ -81,7 +80,8 @@ private:
     std::vector<Look> looks_;
     bool sat_ = false, taken_ = false;
 
-    bool ringing_ = false, onCall_ = false, reported_ = false, left_ = false;
+    bool ringing_ = false, onCall_ = false, left_ = false;
+    std::string note_;            // what he is going to write down of the call
     float sinceStage_ = 0, ringIn_ = 0, dripIn_ = 2, groanIn_ = 20, notYetIn_ = 0;
     Stage lastStage_ = Stage::Searching;
 };

@@ -40,9 +40,9 @@ void Hale::enter(Game& g) {
     cleared_ = sinceSolved_ = dark_ = sinceGone_ = 0;
     runIn_ = 24;
     lamp_ = fire_ = flame_ = rock_ = 1;
-    well_ = g.wellhouse().reported();
-    post_ = g.postoffice().reported();
-    told_ = g.meetinghouse().reported();
+    well_ = g.told(g.wellhouse());
+    post_ = g.told(g.postoffice());
+    told_ = g.told(g.meetinghouse());
     g.hush(3.0f);
 }
 
@@ -223,7 +223,7 @@ void Hale::update(Game& g, float dt) {
     if (gone_) {
         sinceGone_ += dt;
         if (sinceGone_ > 12.0f) {
-            g.begin(g.telling());
+            g.moveOn(g.telling());
             return;
         }
     }

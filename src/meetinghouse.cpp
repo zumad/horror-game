@@ -53,7 +53,7 @@ void Meetinghouse::enter(Game& g) {
     looks_.clear();
     for (const P::Seat& s : hollow_.seats) looks_.push_back({0, 0, s.tilt});
     sat_ = taken_ = false;
-    ringing_ = onCall_ = reported_ = left_ = false;
+    ringing_ = onCall_ = left_ = false;
     sinceStage_ = ringIn_ = notYetIn_ = 0;
     lastStage_ = Stage::Searching;
     g.hush(2.2f);
@@ -195,8 +195,8 @@ std::string Meetinghouse::missing(const Game& g) const {
 
 void Meetinghouse::chose(Game& g, int choice) {
     const CallChoice& c = g.story().choose(choice);
-    reported_ = c.reports;
     g.say(c.lines);
+    note_ = c.note;
 }
 
 void Meetinghouse::turnPage(Game& g) {
@@ -421,10 +421,7 @@ void Meetinghouse::update(Game& g, float dt) {
         }
     }
     left_ = stage == Stage::Left;
-    if (left_ && sinceStage_ > 7.0f && !g.speaking()) {
-        g.begin(g.hale());
-        return;
-    }
+    if (left_ && sinceStage_ > 7.0f && !g.speaking()) return g.moveOn(g.hale());
     if (g.story().findingState() == FindingState::Told && g.bookOpen()) g.fadeInk(dt / 6.0f);
     const float want = quiet_ > 0.5f ? 0.8f : turned_ && !here().high() ? 0.55f : onCall_ ? 0.4f : pass_ < 90 ? 0.6f : ringing_ ? 0.3f : 0.22f;
     g.dread(want, dt);
@@ -447,16 +444,10 @@ void Meetinghouse::telephone(Game& g, float) {
     // The wait, and what comes after it.
     if (const Line* l = g.line(); l && l->cue == "wire" && g.lineAge() < 0.1f) g.flicker(1.2f);
     if (g.speaking() || g.choosing()) return;
-    if (stage == Stage::OnCall) {
-        std::vector<Choice> asked;
-        const FindingDef& f = script().finding;
-        for (const CallChoice& c : script().call.choices) asked.push_back({c.label, c.reports ? "\"" + f.text[0] + "\"" : ""});
-        g.ask(std::move(asked));
-        return;
-    }
+    if (stage == Stage::OnCall) return g.askToTell("Tell her that she only knows what she's been told.");
     onCall_ = false;
     g.audio().play(Sound::HangUp, 0.7f);
-    if (reported_) g.jot(script().call.note);
+    if (!note_.empty()) g.jot(note_);
 }
 
 void Meetinghouse::sounds(Game& g, float dt) {

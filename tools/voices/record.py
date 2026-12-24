@@ -3,6 +3,8 @@
   python record.py cast           make candidates for each voice and mood, and pick the ones that match
   python record.py lines          say every line that has no recording yet in out/lines
   python record.py lines --only walt-stone   say the lines whose names start like that again
+  python record.py lines --only walt-stone,vo-it-was --keep   the same for several, and leave every take in out/takes
+  python record.py sounds         what a throat does that is not a line (sounds.json), every take in out/takes
 """
 import argparse
 import csv
@@ -69,6 +71,13 @@ def trimmed(wav, rate):
     return wav[max(0, on[0] - 4) * step:(on[-1] + 14) * step]
 
 
+def cut_off(wav, rate):
+    """The model sometimes stops in the middle of the last sound: how loud the very end is, against the loudest."""
+    step = rate // 100
+    loud = np.array([np.sqrt(np.mean(wav[i:i + step] ** 2)) for i in range(0, len(wav) - step + 1, step)])
+    return float(loud[-3:].max() / max(loud.max(), 1e-6))
+
+
 def alike(a, b):
     a, b = a.float().flatten(), b.float().flatten()
     return float(torch.dot(a, b) / (a.norm() * b.norm()))
@@ -119,6 +128,29 @@ def cast(args):
     (out / "chosen.json").write_text(json.dumps(chosen, indent=1))
 
 
+def sounds(args):
+    out = HERE / "out" / "takes"
+    model = load("VoiceDesign", args)
+    people = json.loads((HERE / "cast.json").read_text(encoding="utf-8"))
+    for name, d in json.loads((HERE / "sounds.json").read_text(encoding="utf-8")).items():
+        if not name.startswith(args.only):
+            continue
+        (out / name).mkdir(parents=True, exist_ok=True)
+        k = 0
+        for how in d["how"]:
+            for text in d["says"]:
+                for _ in range(args.takes):
+                    torch.manual_seed(args.seed + k)
+                    torch.cuda.empty_cache()
+                    wavs, rate = model.generate_voice_design(
+                        text=text, language="English", instruct=f"{people[d['who']]['voice']} {how}", max_new_tokens=200)
+                    wav = trimmed(wavs[0], rate)
+                    if wav is not None:
+                        sf.write(out / name / f"{k:02d}.wav", wav, rate)
+                    print(name, k, how[:40], "|", text, flush=True)
+                    k += 1
+
+
 def lines(args):
     people = json.loads((HERE / "cast.json").read_text(encoding="utf-8"))
     actor = {s: who for who, p in people.items() for s in p["speaks"]}
@@ -133,7 +165,7 @@ def lines(args):
             person = actor[who]
             mood = next((m for start, m in moods if name.startswith(start)), next(iter(people[person]["moods"])))
             text = next((t for start, t in says if name.startswith(start)), text)
-            if name.startswith(args.only or "") and (args.only or not (out / f"{name}.wav").exists()):
+            if name.startswith(tuple(args.only.split(","))) and (args.only or not (out / f"{name}.wav").exists()):
                 todo[name] = (person, mood, text)
     print(len(todo), "lines to say", flush=True)
 
@@ -152,18 +184,23 @@ def lines(args):
             torch.manual_seed(args.seed + round_)
             wavs, rate = base.generate_voice_clone(
                 text=[text] * args.takes, language=["English"] * args.takes, voice_clone_prompt=prompt * args.takes, max_new_tokens=400)
-            for wav in wavs:
+            for k, wav in enumerate(wavs):
+                cut = cut_off(wav, rate)
                 wav = trimmed(wav, rate)
                 if wav is None:
                     continue
                 words, heard = ear.score(wav, rate, text)
                 pace = len(plain(text)) / (len(wav) / rate)  # letters a second; people manage 5 to 19
                 voice = alike(base.create_voice_clone_prompt(ref_audio=(wav, rate), x_vector_only_mode=True)[0].ref_spk_embedding, prompt[0].ref_spk_embedding)
-                odd = max(0.0, pace - 19) * 0.05 + (max(0.0, 5 - pace) * 0.1 if len(text) > 12 else 0.0)
+                odd = max(0.0, pace - 19) * 0.05 + (max(0.0, 5 - pace) * 0.1 if len(text) > 12 else 0.0) + max(0.0, cut - 0.03) * 2
                 mark = min(words, 0.97) + 0.5 * voice - odd
+                if args.keep:
+                    (HERE / "out" / "takes" / name).mkdir(parents=True, exist_ok=True)
+                    sf.write(HERE / "out" / "takes" / name / f"{round_}{k}.wav", wav, rate)
+                    print(f"  {round_}{k}  mark {mark:.3f}  words {words:.2f}  voice {voice:.3f}  end {cut:.3f}  {heard}", flush=True)
                 if best is None or mark > best[0]:
                     best = (mark, wav, words, voice, pace, heard)
-            if best and best[2] > 0.93:
+            if best and best[2] > 0.93 and not args.keep:
                 break
         if best is None:
             print("NOTHING USABLE:", name, flush=True)
@@ -176,8 +213,9 @@ def lines(args):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    a.add_argument("what", choices=["cast", "lines"])
+    a.add_argument("what", choices=["cast", "lines", "sounds"])
     a.add_argument("--only", default="")
+    a.add_argument("--keep", action="store_true")
     a.add_argument("--takes", type=int, default=0)
     a.add_argument("--rounds", type=int, default=3)
     a.add_argument("--seed", type=int, default=1957)
@@ -187,4 +225,4 @@ if __name__ == "__main__":
     args = a.parse_args()
     args.takes = args.takes or (6 if args.what == "cast" else 3)
     with torch.inference_mode():
-        cast(args) if args.what == "cast" else lines(args)
+        {"cast": cast, "lines": lines, "sounds": sounds}[args.what](args)

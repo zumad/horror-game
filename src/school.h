@@ -24,9 +24,9 @@ public:
     bool canOpenBook() const override { return !talking_ && !chalking_ && !breaking_ && lake_ != Lake::Coming && lake_ != Lake::Going && !left_; }
     bool handling() const override { return chalking_; }
     void hands(Game&, const Input&) override {}
+    std::string missing(const Game& g) const override;
     glm::vec3 mouthOf(Voice) const override { return glm::vec3(here().seat * glm::vec4(here().eyes - glm::vec3(0, 0.08f, 0), 1)); }
     void card(Ui& ui, const std::string& name, float shown) override;
-    void ending(Ui& ui, float age) override;
 
     enum class Lake { Away, Coming, Here, Going, Gone };  // Gone: it has left the hill, and stays in the street
     Lake lake() const { return lake_; }
@@ -46,6 +46,7 @@ private:
     SchoolPlace &ruin_, &lesson_;
     Heightmap cleanGround_, cleanSilt_;
     size_t things_;
+    std::vector<Glow> glows_;     // the ruin's own, before the last scene lit it its own way
 
     Lake lake_ = Lake::Away;
     float since_ = 0;             // the lake last changed its mind

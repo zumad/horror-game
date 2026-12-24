@@ -1,5 +1,7 @@
 // Text and panels. All coordinates are layout pixels: the screen is always 1080 high.
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <map>
 #include <string>
 #include <utility>
@@ -21,6 +23,9 @@ public:
     float width() const { return width_; }
     static constexpr float height() { return 1080.0f; }
     float scale() const { return scale_; }
+    // Printed letters where somebody wrote by hand, for whoever cannot read that.
+    void plain(bool on) { plain_ = on; }
+    bool byHand() const { return byHand_; }  // there was handwriting on the screen a frame ago, or would have been
 
     // clear: 1 for somebody who has worked out who is in it. Only the wallet and the drawing care.
     void panel(Panel kind, float x, float y, float w, float h, glm::vec4 color, float clear = 0);
@@ -42,6 +47,8 @@ private:
     struct Vert { glm::vec4 posUv, color; };
 
     Atlas& atlas(Face f, int px);
+    Atlas& atlas(Face f, float size) { return atlas(f, std::max(6, static_cast<int>(std::lround(size * scale_)))); }
+    void letters(Face& f, float& size);  // which ones it is to be in
     void quads(const std::vector<Vert>& v, GLuint tex, int mode, float faded, glm::vec4 rect);
     std::vector<Vert> layout(Face f, float size, float x, float y, const std::string& s, glm::vec4 color, float& advance);
 
@@ -53,4 +60,5 @@ private:
     Target scratch_;
     int pxW_ = 1, pxH_ = 1;
     float width_ = 1920, scale_ = 1, time_ = 0;
+    bool plain_ = false, byHand_ = false, hand_ = false;
 };

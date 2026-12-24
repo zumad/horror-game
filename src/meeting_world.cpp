@@ -565,7 +565,7 @@ void MeetingPlace::buildPulpit() {
         decals.push_back({keepers[k][0], place({-3.74f, y, on}), 0.098f, white});
         decals.push_back({keepers[k][1], place({-2.44f, y, on}), 0.098f, white});
     }
-    lean("keepers", {-2.97f, 1.96f, kBack + 0.04f}, 0.85f, 2.6f, {-2.93f, 1.80f, kBack + 1.72f});
+    lean("keepers", {-2.97f, 1.79f, kBack + 0.04f}, 0.85f, 2.6f, {-2.93f, 1.80f, kBack + 2.09f});
     // Where the hymn numbers go: slats, and cards dropped in behind them. The marks beside them are chalk.
     panel(2.20f, 3.74f, 1.14f, 2.80f, high_ ? vec3(0.055f, 0.045f, 0.035f) : vec3(0.080f, 0.076f, 0.068f));
     const struct { const char* day; int heads; } days[] = {{"3  2  19", 4}, {"9  28  19", 9}, {"9  9  28", 27}, {"9  16  28", 31}, {"9  30  28", 38}, {"10  7  28", 43}};
@@ -581,7 +581,7 @@ void MeetingPlace::buildPulpit() {
             rod(solid, {a, b}, 0.0036f, M_PAPER, vec3(0.95f, 0.93f, 0.86f) * (high_ ? 1.0f : 0.8f), -0.5f, 5);
         }
     }
-    lean("hymns", {2.97f, 1.95f, kBack + 0.04f}, 0.80f, 2.6f, {2.95f, 1.86f, kBack + 1.52f});
+    lean("hymns", {2.97f, 1.79f, kBack + 0.04f}, 0.80f, 2.6f, {2.95f, 1.86f, kBack + 1.84f});
 }
 
 // ---------------------------------------------------------------- outside

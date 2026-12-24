@@ -1,11 +1,22 @@
-The footsteps are recordings, cut and mixed by src/audio.cpp. They came by way of Minetest Game
-(mods/default/sounds), whose README gives their authors. Changes: cut short, made mono, level set;
-the game filters, layers and repitches them.
+Most of the things you hear in the game (steps, doors, keys, pages, cloth, water) are built from the
+recordings in this folder; src/audio.cpp cuts, filters, layers and repitches them. The rest is synthesized.
+Changes made to the files themselves: cut short, made mono, level set.
 
-hard-*.wav   Erdie, https://freesound.org/people/Erdie/sounds/41579/            CC BY 3.0
-water-*.wav  AGFX, https://www.freesound.org/people/AGFX/packs/1253/            CC BY 3.0
-sand-*.wav   worthahep88, https://freesound.org/people/worthahep88/sounds/319224/   CC0 1.0
-snow-*.wav   Ryding, http://freesound.org/people/Ryding/sounds/94337/           CC0 1.0
+By way of Minetest Game (https://github.com/luanti-org/minetest_game), whose READMEs give their authors:
+
+hard-*.wav      Erdie, https://freesound.org/people/Erdie/sounds/41579/               CC BY 3.0
+water-*.wav     AGFX, https://www.freesound.org/people/AGFX/packs/1253/               CC BY 3.0
+shut-2.wav      bennstir                                                              CC BY 3.0
+iron-1, iron-2  HazMatt, http://www.freesound.org/people/HazMattt/sounds/187283/      CC BY 3.0
+sand-*.wav      worthahep88, https://freesound.org/people/worthahep88/sounds/319224/  CC0 1.0
+snow-*.wav      Ryding, http://freesound.org/people/Ryding/sounds/94337/              CC0 1.0
+keys-1.wav      mhtaylor67, http://www.freesound.org/people/mhtaylor67/sounds/126041/ CC0 1.0
+stream-1.wav    Yuval, https://freesound.org/people/Yuval/sounds/197023/              CC0 1.0
+motor-1.wav     iankath, https://freesound.org/people/iankath/sounds/173991/          CC0 1.0
+
+By Kenney (https://kenney.nl), from his RPG Audio, Impact Sounds and UI Audio packs, all CC0 1.0:
+
+china-*, cloth-*, door-*, earth-*, iron-3, keys-2, keys-3, latch-*, page-*, shut-1, shut-3, sole-*
 
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
