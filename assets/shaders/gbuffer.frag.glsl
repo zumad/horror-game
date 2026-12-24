@@ -84,7 +84,8 @@ void main() {
             vec3 relief = texture(uRelief, uv).rgb;
             vec2 m = (relief.xy * 2.0 - 1.0) * 1.25;
             color = vec4(texture(uSkin, uv).rgb, relief.b);
-            bent = face + (t * m.x + s * m.y) * fit;
+            vec3 across = normalize(t + 1e-12), up = s - face * dot(s, face);
+            bent = face + across * m.x + normalize(up - across * dot(up, across) + 1e-12) * m.y;
         } else {
             // A lock of hair: strands that end one by one toward the tip, and what is finer than a pixel only as an average.
             float id = vTint.a * 97.0, wide = fwidth(vUv.x);
@@ -93,7 +94,9 @@ void main() {
             // A strand finer than a pixel would only be a speck in the air: there the lock stays whole.
             if (0.45 * some + 0.40 * strand + 0.30 * edge < (0.20 + 0.42 * vUv.y * vUv.y) * (1.0 - smoothstep(0.10, 0.36, wide))) discard;
             if (wide > mix(4.0, 0.50, smoothstep(0.30, 0.75, vUv.y))) discard;  // and its tip ends where it stops being wider than two
-            color = vec4(sqrt(vTint.rgb * mix(0.55, 1.30, 0.30 * some + 0.40 * strand + 0.30 * fine) * mix(0.50, 1.10, smoothstep(0.0, 0.55, vUv.y))), 0.52 + 0.16 * fine + 0.12 * smoothstep(0.02, 0.3, wide));
+            // No two hairs of a lock are the same color, and least of all when they have begun to go gray.
+            float hue = 0.22 * some + 0.38 * strand + 0.40 * fine;
+            color = vec4(sqrt(vTint.rgb * mix(0.30, 1.62, smoothstep(0.18, 0.86, hue)) * mix(0.45, 1.08, smoothstep(0.0, 0.55, vUv.y))), 0.50 + 0.22 * fine + 0.12 * smoothstep(0.02, 0.3, wide));
             // Seen across, a strand is a cylinder: light runs along it.
             vec3 along = normalize(s + 1e-9), round = normalize(view - along * dot(view, along) + 1e-6);
             bent = normalize(mix(face, round, 0.35) + along * 0.35 * (strand - 0.5));
@@ -198,10 +201,10 @@ void main() {
         if (uFigure == 1 && (vMaterial == 22 || vMaterial == 5 || vMaterial == 6)) {
             float here = creased(vLocal), e = 0.0016;
             vec3 slope = vec3(creased(vLocal + vec3(e, 0.0, 0.0)), creased(vLocal + vec3(0.0, e, 0.0)), creased(vLocal + vec3(0.0, 0.0, e))) - here;
-            slope *= 0.0042 / e;
+            slope *= 0.0024 / e;
             bent = normalize(bent - (slope - n * dot(slope, n)));
-            float used = noise(vLocal * 5.0 + 2.0), spill = smoothstep(0.62, 0.74, noise(vLocal * 11.0 + 6.0));
-            color.rgb *= mix(0.80, 1.05, used) * mix(0.86, 1.04, smoothstep(0.02, 0.16, here)) * (1.0 - 0.13 * spill);
+            float used = noise(vLocal * 3.1 + 2.0);
+            color.rgb *= mix(0.88, 1.04, used) * mix(0.93, 1.02, smoothstep(0.02, 0.16, here));
         }
         if (vMaterial == 8 && (uFigure == 1 || uGrime == 0.0)) {
             // Lake mud that has been a person: black where it runs, cracked where it has dried, and full of what was in the lake.
@@ -253,8 +256,13 @@ void main() {
     if (uLaid > 0) {
         vec3 flat_ = normalize(mat3(uModel) * n), at = vWorld + flat_ * 0.06;
         oLaid = airLight(at, world);
+        // Red light travels farther under the skin than blue, and does not see the small dents.
+        if (vMaterial == 26) {
+            vec3 smooth_ = airLight(at, normalize(mix(flat_, world, 0.25)));
+            oLaid = vec3(smooth_.r, mix(smooth_.g, oLaid.g, 0.6), oLaid.b);
+        }
         // On the walls themselves it is known to the inch; the air only says how it changes when the surface tilts.
         if (uLaid == 1) oLaid = (vLaid0.rgb * uMost.x * uSteady + vLaid1 * uMost.y * uGreat) * clamp(oLaid / max(airLight(at, flat_), vec3(1e-5)), 0.45, 1.8);
     }
-    oNormal = vec4(world, vMaterial == 12 ? 0.9 : vMaterial == 23 || vMaterial == 32 ? 1.0 : vMaterial == 20 || vMaterial == 26 || vMaterial == 28 ? -0.25 : 0.0);
+    oNormal = vec4(world, vMaterial == 12 ? 0.9 : vMaterial == 23 || vMaterial == 32 ? 1.0 : vMaterial == 20 || vMaterial == 26 || vMaterial == 28 ? -0.25 : vMaterial == 19 && vTint.a > 0.45 ? 0.02 : 0.0);  // 0.02: wet paint, which shows the night
 }

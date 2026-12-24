@@ -90,7 +90,7 @@ void main() {
         vec3 laid = texture(uLaid, vUv).rgb, full = vec3(1e-4);
         // Light does come out of a corner, once it has taken the color of its walls.
         vec3 shut = pow(vec3(ao), 1.0 - 0.45 * albedo);
-        if (skin) laid = mix(laid, laid * vec3(1.10, 0.97, 0.92), 0.6);
+        if (skin) laid *= vec3(1.03, 0.99, 0.97);
         sum += lit * albedo * (1.0 - g1.a) * laid * shut;
         vec3 shine = vec3(0.0);
         for (int i = 0; i < 7; ++i) {
@@ -105,10 +105,12 @@ void main() {
         }
         vec3 bright = laid / full;
         sum += lit * shine * clamp(max(bright.r, bright.g), 0.0, 1.0) * mix(1.0, ao, 0.5) * smoothstep(0.10, 0.30, g0.a);
+        vec3 r = reflect(-v, n);
+        if (skin && g0.a < 0.14) sum += lit * 0.05 * lampsSeen(p, r) * ao;  // an eye has every lamp of the room in it
         // The room as a rough surface mirrors it.
-        vec3 r = reflect(-v, n), f0 = mix(vec3(0.04), albedo, g1.a);
+        vec3 f0 = mix(vec3(0.04), albedo, g1.a);
         vec3 fr = f0 + (max(vec3(1.0 - g0.a), f0) - f0) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
-        sum += lit * fr * airSeen(p + n * 0.08, r) * smoothstep(0.12, 0.50, g0.a) * (1.0 - 0.6 * g0.a * (1.0 - g1.a)) * ao;
+        sum += lit * fr * airSeen(p + n * 0.08, r) * (skin && g0.a < 0.14 ? 0.9 : smoothstep(0.12, 0.50, g0.a)) * (1.0 - 0.6 * g0.a * (1.0 - g1.a)) * ao;
     }
     for (int i = 0; i < 10; ++i) {
         vec3 to = uGlowAt[i] - p;

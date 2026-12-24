@@ -88,6 +88,20 @@ def unwrap(obj, seams):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def favor(uv, dear, much=3.4):
+    """Gives more of the picture to one part of it. uv: every corner's place; dear: which corners belong to that part.
+    Each direction is stretched by itself, so nothing that lay beside something else can come to lie on it."""
+    out = np.empty_like(uv)
+    t = np.linspace(0, 1, 2049)
+    for k in (0, 1):
+        low, high = np.quantile(uv[dear, k], (0.02, 0.98))
+        middle, half = (low + high) / 2, (high - low) / 2 * 1.15
+        dense = 1 + much * np.exp(-((t - middle) / half) ** 4)
+        total = np.concatenate([[0], np.cumsum((dense[1:] + dense[:-1]) / 2)])
+        out[:, k] = np.interp(uv[:, k], t, total / total[-1])
+    return out
+
+
 def bake(obj, kind, samples=1, margin=24):
     size = SIZE
     scene = bpy.context.scene
@@ -221,10 +235,19 @@ def paint(p, n, ao, masks, m, who):
     base = np.array(who["skin"], np.float32)
     # A photograph says how a face is never one color; what this one is like on the whole is ours.
     shot = masks["photo"]
+    if who.get("bald"):  # the man in the photograph only shaves his; on this one nothing has grown for years
+        dome = (step(m.brow + 0.026, m.brow + 0.046, y) * (1 - masks["scalp"]))[..., None]
+        brow_ = (np.abs(x) < 0.035) & (np.abs(y - m.brow - 0.018) < 0.008) & (n[..., 2] > 0.4)
+        shot = shot * (1 - dome) + dome * np.median(shot[brow_], axis=0) * (1.02 + 0.10 * fbm(p, 55, 4, 68))[..., None]
+        masks["detail"] = masks["detail"] * (1 - dome[..., 0])
     cheeks = (np.abs(np.abs(x) - 0.045) < 0.02) & (np.abs(y - m.nose[1]) < 0.02) & (n[..., 2] > 0.3)
-    c = base * np.clip(shot / np.median(shot[cheeks], axis=0), 0.05, 1.8) ** 1.15
-    c *= (1 + 0.10 * fbm(p, 28, 3, 61) + 0.05 * fbm(p, 240, 3, 62))[..., None]
-    h += 0.00022 * np.clip(masks["detail"], -0.25, 0.25) * (1 - masks["scalp"])
+    c = base * np.clip(shot / np.median(shot[cheeks], axis=0), 0.05, 1.8) ** 1.30
+    c *= (1 + 0.13 * fbm(p, 28, 3, 61) + 0.07 * fbm(p, 240, 3, 62) + 0.05 * noise(p, 900, 66))[..., None]
+    # Blood does not come up evenly, and what does not get any goes yellow.
+    mottled = fbm(p, 110, 4, 67)
+    c *= 1 + (0.5 + 0.5 * age) * np.clip(mottled, -0.6, 0.6)[..., None] * np.array([0.04, 0.17, 0.20])
+    c *= (1 + 0.9 * np.clip(masks["detail"], -0.3, 0.2) * (1 - masks["scalp"]))[..., None]
+    h += 0.00042 * np.clip(masks["detail"], -0.25, 0.25) * (1 - masks["scalp"])
     red = np.zeros(x.shape, np.float32)
     red += 0.55 * blob(p, m.nose + np.array([0, -0.002, -0.004]), (0.017, 0.015, 0.02)) * who["ruddy"]
     red += 0.18 * blob(p, m.chin + np.array([0, 0.008, 0]), (0.018, 0.012, 0.03))
@@ -263,9 +286,13 @@ def paint(p, n, ao, masks, m, who):
     c = c * (1 - 0.75 * hairs[..., None]) + 0.75 * hairs[..., None] * grey
     h += 0.00007 * hairs
     # The scalp under the hair.
-    scalp = masks["scalp"][..., None]
+    # At its edge it is single hairs, and skin between them.
+    scalp = masks["scalp"]
+    root = noise(p, (1500, 700, 1500), 89) * 0.5 + 0.5
+    scalp = np.where(scalp > 0.97, scalp, scalp * step(1.0 - scalp, 1.25 - scalp, root + 0.25))[..., None]
     c = c * (1 - scalp * who["scalp"]) + scalp * who["scalp"] * np.array(who["root"], np.float32)
-    brow = (who.get("brows", 0.62) * masks["brow"] * (0.8 + 0.35 * noise(p, 520, 88)))[..., None]
+    brow = (who.get("brows", 0.90) * masks["brow"])[..., None]
+    h += 0.00012 * masks["brow"]
     c = c * (1 - brow) + brow * np.array(who["brow"], np.float32)
     # Lips.
     lip = np.array(who["lip"], np.float32) * (1 + 0.16 * fbm(p, (700, 120, 200), 2, 91) - 0.25 * bump(y - down + 0.0005, 0.0022))[..., None]
@@ -276,7 +303,7 @@ def paint(p, n, ao, masks, m, who):
 
     # ---- shine
     oil = 0.10 * blob(p, m.nose, (0.020, 0.030, 0.04)) + 0.08 * bump(x, 0.035) * step(m.brow, m.brow + 0.015, y) * front
-    rough = 0.52 - who["oily"] * oil + 0.05 * fbm(p, 190, 2, 95) + 0.10 * hairs + 0.06 * pores
+    rough = 0.50 - who["oily"] * oil + 0.09 * fbm(p, 190, 3, 95) + 0.05 * noise(p, 1100, 97) + 0.12 * hairs + 0.14 * pores
     rough = rough * (1 - edge) + edge * ((0.30 if who["lipstick"] else 0.42) + 0.05 * noise(p, 500, 96))
     return np.clip(c, 0, 1), np.clip(rough, 0.2, 0.9), h
 

@@ -1,5 +1,7 @@
 """Hair, brows, lashes and eyes. Hair is strips that lie on the head, each a small lock with its own strands."""
 import numpy as np
+from PIL import Image
+from scipy import ndimage
 from scipy.spatial import cKDTree
 
 import figure as F
@@ -113,11 +115,36 @@ def strips(paths, normals, width, taper=(0.75, 1.0, 0.9, 0.35)):
 
 # ---------------------------------------------------------------- brows and lashes
 
-class Brow:
-    """One arch over each eye. shape: (from the middle of the face, above the eye) in meters, inner end to outer."""
+class Card:
+    """A picture of a pair of brows, pulled straight: how much hair there is along one and across it."""
 
-    def __init__(self, eyes, shape, thick, uneven=0.0):
-        self.eyes, self.shape, self.thick, self.uneven = eyes, np.array(shape), thick, uneven
+    def __init__(self, which):
+        import human
+        picture = np.asarray(Image.open(f"{human.PHOTO}/eyebrows_eyebrow{which:03d}.png").convert("RGBA"), np.float32)[..., 3] / 255
+        half = picture.shape[0] // 2
+        self.rows = []
+        for k, row in enumerate((picture[:half], picture[half:, ::-1])):  # both with the inner end on the left
+            on = np.nonzero(row.sum(0) > 1.0)[0]
+            row = row[:, on[0]:on[-1] + 1]
+            weight = ndimage.gaussian_filter1d(row.sum(0), 9) + 1e-3
+            down = np.arange(half)[:, None]
+            middle = ndimage.gaussian_filter1d((row * down).sum(0), 9) / weight
+            self.rows.append((row, middle))
+
+    def at(self, side, t, up):
+        """t: 0..1 from the inner end. up: above the middle of the brow, in shares of its length."""
+        row, middle = self.rows[0 if side > 0 else 1]
+        x = t * (row.shape[1] - 1)
+        y = np.interp(x, np.arange(row.shape[1]), middle) - up * row.shape[1]
+        return ndimage.map_coordinates(row, [y, x], order=1, cval=0) * (t > -0.02) * (t < 1.02)
+
+
+class Brow:
+    """One arch over each eye. shape: (from the middle of the face, above the eye) in meters, inner end to outer.
+    card: which picture of a brow lies on the skin there; full: how much taller than the picture it is."""
+
+    def __init__(self, eyes, shape, thick, uneven=0.0, card=1, full=1.0):
+        self.eyes, self.shape, self.thick, self.uneven, self.card, self.full = eyes, np.array(shape), thick, uneven, Card(card), full
 
     def middle(self, t, side):
         x = np.interp(t, np.linspace(0, 1, len(self.shape)), self.shape[:, 0])
@@ -126,15 +153,14 @@ class Brow:
         return x * side, y + self.eyes[k][1] + side * self.uneven
 
     def mask(self, p):
-        """How dark the skin is under it."""
+        """The hairs of it, seen from in front."""
         x, out = np.abs(p[..., 0]), 0
+        inner, outer = self.shape[0, 0] - 0.0015, self.shape[-1, 0] + 0.0015
         for k, side in enumerate((1, -1)):
-            t = np.clip((x - self.shape[0, 0]) / (self.shape[-1, 0] - self.shape[0, 0]), 0, 1)
-            _, y = self.middle(t, side)
-            tall = self.thick * np.interp(t, [0, 0.15, 0.55, 1], [0.7, 1.0, 0.85, 0.30])
+            t = (x - inner) / (outer - inner)
+            _, y = self.middle(np.clip((x - self.shape[0, 0]) / (self.shape[-1, 0] - self.shape[0, 0]), 0, 1), side)
             here = (p[..., 0] * side > 0) & (p[..., 2] > self.eyes[k][2] - 0.02)
-            ends = step(self.shape[0, 0] - 0.004, self.shape[0, 0] + 0.003, x) * step(self.shape[-1, 0] + 0.003, self.shape[-1, 0] - 0.006, x)
-            out = out + np.exp(-((p[..., 1] - y) / tall) ** 2 * 1.4) * ends * here
+            out = out + self.card.at(side, t, (p[..., 1] - y) / ((outer - inner) * self.full)) * here
         return out
 
     def hairs(self, scalp, count, length, rng, width=0.00036):
