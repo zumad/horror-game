@@ -90,10 +90,9 @@ SceneScript build() {
           {HELEN, "Is that right? Is that all I am?", 1.0f},
           {HELEN, "You had a mother, Walter. Go and see.", 4.5f},
           {HELEN, "And when you find your box, go by the lid, not by the door.", 0.8f}},
-         true},
+         true, "Helen: when I find my box, go by the lid, not by the door."},
         {"Hold back", {{WALT, "Nothing worth the nickel."}, {WALT, "All right. All right, kid.", 10.0f, "wire"}}, false},
     };
-    s.call.note = "Helen: when I find my box, go by the lid, not by the door.";
 
     s.notYet = {{WALT, "Not yet. There's something in that building."}};
     s.leaving = {{VO, "I'd known the way for the last hundred yards. I put that down to there only being the one road."}};

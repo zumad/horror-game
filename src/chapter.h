@@ -59,7 +59,8 @@ public:
     virtual void card(Ui&, const std::string& /*name*/, float /*shown*/) {}
     virtual bool morePages() const { return false; }   // of the card he is holding
     virtual void turnPage(Game&) {}
-    virtual std::string missing(const Game&) const { return ""; }  // the aside that says what to do next, empty to go by what the finding needs
-    virtual void ending(Ui&, float /*age*/) {}
+    static constexpr const char* kNothing = "-";
+    virtual std::string missing(const Game&) const { return ""; }  // the aside that says what to do next, empty to go by what the finding needs, kNothing for not a word
+    virtual void ending(const Game&, Ui&, float /*age*/) {}
     virtual std::string called(Voice, const std::string& name) const { return name; }  // who the words under the picture say is talking
 };

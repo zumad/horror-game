@@ -96,7 +96,7 @@ Mesh dial() {
                 const float a = (q.y - 0.5f) * 0.0125f / R;  // laid round the wheel
                 way.push_back(vec3((q.x - 0.3f) * 0.0125f, R * std::sin(a), R * std::cos(a)));
             }
-            m.add(tube(way, {0.00095f}, 6).paint(M_ENAMEL, vec3(0.02f, 0.018f, 0.015f), 0.3f), face);
+            m.add(tube(way, {0.0012f}, 6).paint(M_ENAMEL, vec3(0.02f, 0.018f, 0.015f), 0.7f), face);
         }
         // A groove between one number and the next, for a thumbnail.
         const mat4 between = glm::rotate(mat4(1), -(k + 0.5f) * PI / 5, vec3(1, 0, 0));

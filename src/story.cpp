@@ -29,6 +29,15 @@ std::string voiceName(const Line& line) {
     return name + tail;
 }
 
+std::string inFull(const FindingDef& f) {
+    std::string s;
+    for (size_t k = 0; k < f.text.size(); ++k) {
+        s += f.text[k];
+        if (k < f.gaps.size()) s += f.gaps[k].options[static_cast<size_t>(f.gaps[k].correct)];
+    }
+    return s;
+}
+
 const std::vector<const SceneScript*>& allScripts() {
     static const std::vector<const SceneScript*> all = {&officeScript(), &dinerScript(), &gatehouseScript(), &wellhouseScript(), &postScript(), &schoolScript(), &meetingScript(), &haleScript(), &tellingScript()};
     return all;

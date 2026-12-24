@@ -29,12 +29,16 @@ void Settings::load(const std::filesystem::path& path) {
         if (key == "weather") weather = glm::clamp(v, 0.0f, 2.0f);
         if (key == "brightness") brightness = glm::clamp(v, 0.6f, 1.8f);
         if (key == "detail") detail = glm::clamp(static_cast<int>(v), 0, 2);
+        if (key == "subtitles") subtitles = glm::clamp(static_cast<int>(v), 0, 2);
+        if (key == "plain") plain = v != 0;
+        if (key == "inverted") inverted = v != 0;
         if (key == "fullscreen") fullscreen = v != 0;
     }
 }
 void Settings::save(const std::filesystem::path& path) const {
     std::ofstream f(path);
-    f << "look " << look << "\nvolume " << volume << "\nvoices " << voices << "\nweather " << weather << "\nbrightness " << brightness << "\ndetail " << detail << "\nfullscreen " << fullscreen << "\n";
+    f << "look " << look << "\nvolume " << volume << "\nvoices " << voices << "\nweather " << weather << "\nbrightness " << brightness << "\ndetail " << detail
+      << "\nsubtitles " << subtitles << "\nplain " << plain << "\ninverted " << inverted << "\nfullscreen " << fullscreen << "\n";
 }
 
 std::string Chapter::prompt(const Game& g, const std::string& id) const {
@@ -43,9 +47,41 @@ std::string Chapter::prompt(const Game& g, const std::string& id) const {
 }
 
 Game::Game(Scenes scenes, Audio& audio, Renderer* renderer, Settings& settings)
-    : scenes_(scenes), chapter_(&scenes.office), audio_(audio), renderer_(renderer), settings_(settings), story_(scenes.office.script()) {
+    : scenes_(scenes),
+      order_{&scenes.office, &scenes.diner, &scenes.gatehouse, &scenes.wellhouse, &scenes.postoffice, &scenes.school, &scenes.meetinghouse, &scenes.hale, &scenes.telling, &scenes.endings},
+      chapter_(&scenes.office), audio_(audio), renderer_(renderer), settings_(settings), story_(scenes.office.script()) {
     begin(scenes_.office);
     screen_ = Screen::Title;
+}
+
+// ---------------------------------------------------------------- how far he has come
+
+size_t Game::number(const Chapter& c) const { return static_cast<size_t>(std::find(order_.begin(), order_.end(), &c) - order_.begin()); }
+
+// From the title, or from the list of scenes. What is behind him is what was behind him last time.
+void Game::start(int scene, bool counts) {
+    run_ = {};
+    run_.scene = scene;
+    for (size_t k = 0; k < static_cast<size_t>(scene); ++k) run_.pages[k] = kept_.pages[k];
+    counts_ = counts;
+    begin(*order_[static_cast<size_t>(scene)]);
+}
+
+void Game::moveOn(Chapter& next) {
+    const size_t from = number(*chapter_);
+    if (from < run_.pages.size()) {
+        run_.pages[from] = turned(story_);
+        if (run_.pages[from].told && story_.script().finding.carried && from > 0) run_.pages[from - 1].sentence.clear();  // it was the last thing written there
+    }
+    begin(next);
+    run_.scene = static_cast<int>(number(next));
+    if (run_.scene >= Progress::kScenes) return;  // an end only counts when it has been seen
+    // Somebody who only wanted to see an earlier scene again does not lose his place by it.
+    if (!counts_ && kept_.under() && run_.scene < kept_.scene) return;
+    counts_ = true;
+    run_.endings = kept_.endings;
+    kept_ = run_;
+    progressChanged_ = true;
 }
 
 void Game::begin(Chapter& c) {
@@ -69,6 +105,7 @@ void Game::begin(Chapter& c) {
     card_.clear();
     choices_.clear();
     book_ = false;
+    leaf_ = 0;
     bookShown_ = inkFade_ = cardShown_ = written_ = writtenFor_ = 0;
     noteAge_ = 99;
     captionLeft_ = 0;
@@ -91,10 +128,13 @@ void Game::stand(vec2 at) {
     height_ = chapter_->place().groundAt(at);
 }
 
-void Game::end() {
+void Game::end(int which) {
     screen_ = Screen::Ended;
     titleAge_ = 0;
     menuItem_ = 0;
+    kept_.endings |= 1u << which;
+    kept_.over |= counts_;
+    progressChanged_ = true;
 }
 
 const std::string& Game::subtitle() const {
@@ -160,6 +200,7 @@ void Game::play(float dt, const Input& in) {
     placeAge_ += dt;
     noteAge_ += dt;
     lineAge_ += dt;
+    choiceAge_ += dt;
     captionLeft_ -= dt;
     shaken_ = std::max(0.0f, shaken_ - dt / 0.6f);
     fade_ = ss(0.6f, 5.0f, placeAge_);
@@ -170,6 +211,11 @@ void Game::play(float dt, const Input& in) {
         audio_.play(Sound::Click, 0.8f);
     }
     if (in.book && !choosing() && chapter_->canOpenBook() && placeAge_ > 0 && card_.empty()) openBook(!book_);
+    if (in.letters && (book_ || !card_.empty())) {
+        settings_.plain = !settings_.plain;
+        settingsChanged_ = true;
+        audio_.play(Sound::Page, 0.3f, 1.3f);
+    }
 
     if (book_) notebook(in);
     else if (choosing()) hold(in);
@@ -207,7 +253,7 @@ void Game::walk(float dt, const Input& in) {
     if (!still || held) {
         // On the telephone you can look around, as far as the cord goes.
         yaw_ -= book_ || choosing() ? 0.0f : in.look.x;
-        pitch_ = glm::clamp(pitch_ + (book_ || choosing() ? 0.0f : in.look.y), -1.35f, 1.35f);
+        pitch_ = glm::clamp(pitch_ + (book_ || choosing() ? 0.0f : settings_.inverted ? -in.look.y : in.look.y), -1.35f, 1.35f);
     }
     vec2 want(0);
     if (!still && glm::length(in.move) > 0.01f) {
@@ -291,7 +337,9 @@ void Game::learn(const std::string& id) {
 
 bool Game::nudge() {
     const SceneScript& s = story_.script();
-    if (const std::string id = chapter_->missing(*this); !id.empty()) return say(s.asides.at(id)), true;
+    const std::string id = chapter_->missing(*this);
+    if (id == Chapter::kNothing) return false;
+    if (!id.empty()) return say(s.asides.at(id)), true;
     if (story_.stage() == Stage::Reasoning) return say(s.addUp), true;
     if (const auto a = s.asides.find("no-answer"); story_.stage() == Stage::Ringing && a != s.asides.end()) return say(a->second), true;
     if (story_.stage() != Stage::Searching) return false;
@@ -321,6 +369,7 @@ vec2 Game::onScreen(vec3 p, float width) const {
 void Game::openBook(bool open) {
     if (open == book_) return;
     book_ = open;
+    leaf_ = 0;
     audio_.play(Sound::Page, 0.8f, open ? 1.0f : 0.9f);
 }
 void Game::write(const std::string& note) {
@@ -349,6 +398,22 @@ void Game::nextLine() {
     lineAge_ = lines_.empty() ? 0.0f : -lines_.front().pause;
 }
 
+void Game::ask(std::vector<Choice> choices, int first) {
+    choices_ = std::move(choices);
+    choice_ = first;
+    choiceSize_ = 1;
+    choiceAge_ = 0;
+    choiceHint_.clear();
+    hot_.clear();
+}
+
+void Game::askToTell(const std::string& what) {
+    std::vector<Choice> choices;
+    for (const CallChoice& c : story_.script().call.choices) choices.push_back({c.label, c.reports ? what : "Keep it to yourself."});
+    ask(std::move(choices), -1);  // it matters: whoever is only pressing her words away has not answered
+    choiceHint_ = "W S  choose     E  answer";
+}
+
 // Somebody is waiting for an answer.
 void Game::hold(const Input& in) {
     const int n = static_cast<int>(choices_.size());
@@ -361,14 +426,31 @@ void Game::hold(const Input& in) {
             if (in.click) choice_ = k, pressed = true;
         }
     if (in.number >= 1 && in.number <= n) choice_ = in.number - 1, pressed = true;
-    if (!pressed || choice_ < 0) return;
+    if (!pressed || choice_ < 0 || choiceAge_ < 0.5f) return;  // that press was for the line before
     const int k = choice_;
     choices_.clear();
     chapter_->chose(*this, k);
 }
 
+std::vector<const Page*> Game::earlier() const {
+    std::vector<const Page*> all;
+    for (size_t k = std::min(number(*chapter_), run_.pages.size()); k-- > 0;)
+        if (!run_.pages[k].notes.empty() || !run_.pages[k].sentence.empty()) all.push_back(&run_.pages[k]);
+    return all;
+}
+
+void Game::leaf(int by) {
+    const int to = glm::clamp(leaf_ + by, 0, static_cast<int>(earlier().size()));
+    if (to == leaf_) return;
+    leaf_ = to;
+    audio_.play(Sound::Page, 0.6f, by > 0 ? 0.95f : 1.05f);
+}
+
 void Game::notebook(const Input& in) {
-    if (story_.findingState() != FindingState::Open) return;
+    const bool open = story_.findingState() == FindingState::Open && leaf_ == 0;
+    if (in.older || (in.click && inside(older_, in.cursor)) || (in.left && !open)) return leaf(1);
+    if ((in.click && inside(newer_, in.cursor)) || (leaf_ > 0 && (in.right || in.use))) return leaf(-1);
+    if (!open) return;
     const int n = static_cast<int>(story_.script().finding.gaps.size());
     if (in.left) gap_ = (gap_ + n) % (n + 1);
     if (in.right) gap_ = (gap_ + 1) % (n + 1);
@@ -438,23 +520,50 @@ void Game::compose(float dt) {
 // ---------------------------------------------------------------- menus
 
 std::vector<Game::Item> Game::menuItems() const {
-    char look[16], volume[16], voices[16], weather[16], bright[16];
-    std::snprintf(look, sizeof look, "%.1f", settings_.look);
-    std::snprintf(volume, sizeof volume, "%d%%", static_cast<int>(std::lround(settings_.volume * 100)));
-    std::snprintf(voices, sizeof voices, "%d%%", static_cast<int>(std::lround(settings_.voices * 100)));
-    std::snprintf(weather, sizeof weather, "%d%%", static_cast<int>(std::lround(settings_.weather * 100)));
-    std::snprintf(bright, sizeof bright, "%.1f", settings_.brightness);
+    const auto tenths = [](float v) {
+        char text[16];
+        std::snprintf(text, sizeof text, "%.1f", v);
+        return std::string(text);
+    };
+    const auto percent = [](float v) { return std::to_string(std::lround(v * 100)) + "%"; };
     const char* detail[] = {"Low", "Medium", "High"};
+    const char* subtitles[] = {"Off", "On", "Large"};
+    std::vector<Item> all;
     switch (screen_) {
-        case Screen::Title: return {{"Begin", ""}, {"Choose a scene", ""}, {"Options", ""}, {"Quit", ""}};
-        case Screen::Scenes: return {{officeScript().place, ""}, {dinerScript().place, ""}, {gatehouseScript().place, ""}, {wellhouseScript().place, ""}, {postScript().place, ""}, {schoolScript().place, ""}, {meetingScript().place, ""}, {haleScript().place, ""}, {tellingScript().place, ""}, {"Back", ""}};
-        case Screen::Paused: return {{"Go on", ""}, {"Options", ""}, {"Start again", ""}, {"Leave", ""}};
+        case Screen::Title:
+            if (kept_.under()) all.push_back({Does::GoOn, "Continue", order_[static_cast<size_t>(kept_.scene)]->script().place});
+            all.push_back({Does::Begin, kept_.under() ? "Begin again" : "Begin", ""});
+            all.push_back({Does::Scenes, "Choose a scene", ""});
+            all.push_back({Does::Options, "Options", ""});
+            all.push_back({Does::Quit, "Quit", ""});
+            break;
+        case Screen::Scenes:
+            for (const SceneScript* s : allScripts()) all.push_back({Does::Scene, s->place, ""});
+            all.push_back({Does::Back, "Back", ""});
+            break;
+        case Screen::Paused:
+            all = {{Does::Resume, "Go on", ""}, {Does::Options, "Options", ""}, {Does::Again, "Start this scene again", ""}, {Does::Leave, "Leave", ""}};
+            break;
         case Screen::Options:
-            return {{"Look speed", look}, {"Volume", volume}, {"Voices", voices}, {"Rain and wind", weather}, {"Brightness", bright}, {"Detail", detail[settings_.detail]},
-                    {"Full screen", settings_.fullscreen ? "Yes" : "No"}, {"Back", ""}};
-        case Screen::Ended: return {{"Back to the title", ""}};
-        default: return {};
+            all = {{Does::Look, "Look speed", tenths(settings_.look)},
+                   {Does::Inverted, "Invert look", settings_.inverted ? "Yes" : "No"},
+                   {Does::Volume, "Volume", percent(settings_.volume)},
+                   {Does::Voices, "Voices", percent(settings_.voices)},
+                   {Does::Weather, "Rain and wind", percent(settings_.weather)},
+                   {Does::Brightness, "Brightness", tenths(settings_.brightness)},
+                   {Does::Detail, "Detail", detail[settings_.detail]},
+                   {Does::Subtitles, "Subtitles", subtitles[settings_.subtitles]},
+                   {Does::Letters, "Handwriting", settings_.plain ? "In plain letters" : "By hand"},
+                   {Does::Screen, "Full screen", settings_.fullscreen ? "Yes" : "No"},
+                   {Does::Back, "Back", ""}};
+            break;
+        case Screen::Ended:
+            if (chapter_->morePages()) all.push_back({Does::More, "Go on", ""});
+            else all.push_back({Does::Title, "Back to the title", ""});
+            break;
+        default: break;
     }
+    return all;
 }
 
 void Game::menu(const Input& in) {
@@ -479,61 +588,79 @@ void Game::menu(const Input& in) {
 // direction: 1 pressed, -1 left, 2 right. Only the options care for left and right.
 void Game::choose(int item, int direction) {
     if (screen_ != Screen::Options && direction != 1) return;
+    const Does does = menuItems()[static_cast<size_t>(item)].does;
+    if (does == Does::Back && direction != 1) return;
     audio_.play(Sound::Click, 0.35f, 1.3f);
-    if (screen_ == Screen::Title) {
-        if (item == 0) begin(scenes_.office);
-        if (item == 1) screen_ = Screen::Scenes, menuItem_ = 0;
-        if (item == 2) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
-        if (item == 3) quit_ = true;
-    } else if (screen_ == Screen::Scenes) {
-        if (item == 0) begin(scenes_.office);
-        if (item == 1) begin(scenes_.diner);
-        if (item == 2) begin(scenes_.gatehouse);
-        if (item == 3) begin(scenes_.wellhouse);
-        if (item == 4) begin(scenes_.postoffice);
-        if (item == 5) begin(scenes_.school);
-        if (item == 6) begin(scenes_.meetinghouse);
-        if (item == 7) begin(scenes_.hale);
-        if (item == 8) begin(scenes_.telling);
-        if (item == 9) screen_ = Screen::Title, menuItem_ = 1;
-    } else if (screen_ == Screen::Paused) {
-        if (item == 0) screen_ = Screen::Playing;
-        if (item == 1) optionsFrom_ = screen_, screen_ = Screen::Options, menuItem_ = 0;
-        if (item == 2) begin(*chapter_);
-        if (item == 3) screen_ = Screen::Title, titleAge_ = 0, menuItem_ = 0;
-    } else if (screen_ == Screen::Ended) {
-        screen_ = Screen::Title;
-        titleAge_ = 0;
-    } else if (screen_ == Screen::Options) {
-        const int d = direction < 0 ? -1 : 1;
-        // A press goes round; the arrows stop at the ends.
-        auto turn = [&](float& v, float by, float lo, float hi) {
-            v += by * static_cast<float>(d);
-            if (v > hi + 0.01f) v = direction == 1 ? lo : hi;
-            v = std::max(v, lo);
-        };
-        if (item == 0) turn(settings_.look, 0.1f, 0.2f, 3.0f);
-        if (item == 1) turn(settings_.volume, 0.1f, 0.0f, 1.0f);
-        if (item == 2) turn(settings_.voices, 0.1f, 0.0f, 1.0f);
-        if (item == 3) turn(settings_.weather, 0.1f, 0.0f, 2.0f);
-        if (item == 4) turn(settings_.brightness, 0.1f, 0.6f, 1.8f);
-        if (item == 5) settings_.detail = (settings_.detail + d + 3) % 3;
-        if (item == 6) settings_.fullscreen = !settings_.fullscreen;
-        if (item == 7) {
-            if (direction == 1) screen_ = optionsFrom_, menuItem_ = optionsFrom_ == Screen::Title ? 2 : 1;
-        } else {
-            settingsChanged_ = true;
-        }
-    }
     hot_.clear();
+    const auto to = [&](Screen s) { wasOn_ = item, screen_ = s, menuItem_ = 0; };
+    const int d = direction < 0 ? -1 : 1;
+    // A press goes round; the arrows stop at the ends.
+    const auto turn = [&](float& v, float by, float lo, float hi) {
+        v += by * static_cast<float>(d);
+        if (v > hi + 0.01f) v = direction == 1 ? lo : hi;
+        v = std::max(v, lo);
+    };
+    settingsChanged_ |= screen_ == Screen::Options && does != Does::Back;
+    switch (does) {
+        case Does::GoOn: return start(kept_.scene, true);
+        case Does::Begin: return start(0, true);
+        case Does::Scene: return start(item, false);
+        case Does::Scenes: return to(Screen::Scenes);
+        case Does::Options: return optionsFrom_ = screen_, to(Screen::Options);
+        case Does::Quit: quit_ = true; return;
+        case Does::Resume: screen_ = Screen::Playing; return;
+        case Does::Again: return begin(*chapter_);
+        case Does::More:
+            chapter_->turnPage(*this);
+            titleAge_ = 0;
+            return;
+        case Does::Leave:
+        case Does::Title:
+            screen_ = Screen::Title;
+            titleAge_ = 0;
+            menuItem_ = 0;
+            return;
+        case Does::Back:
+            screen_ = screen_ == Screen::Options ? optionsFrom_ : Screen::Title;
+            menuItem_ = wasOn_;
+            return;
+        case Does::Look: return turn(settings_.look, 0.1f, 0.2f, 3.0f);
+        case Does::Inverted: settings_.inverted = !settings_.inverted; return;
+        case Does::Volume: return turn(settings_.volume, 0.1f, 0.0f, 1.0f);
+        case Does::Voices: return turn(settings_.voices, 0.1f, 0.0f, 1.0f);
+        case Does::Weather: return turn(settings_.weather, 0.1f, 0.0f, 2.0f);
+        case Does::Brightness: return turn(settings_.brightness, 0.1f, 0.6f, 1.8f);
+        case Does::Detail: settings_.detail = (settings_.detail + d + 3) % 3; return;
+        case Does::Subtitles: settings_.subtitles = (settings_.subtitles + d + 3) % 3; return;
+        case Does::Letters: settings_.plain = !settings_.plain; return;
+        case Does::Screen: settings_.fullscreen = !settings_.fullscreen; return;
+    }
 }
 
 // ---------------------------------------------------------------- drawing
 
+namespace {
+// The pages are always written the same way: so much a line, and what it adds up to at the foot, larger.
+constexpr float kHand = 47, kLine = 48, kFoot = 590, kLarge = 60, kLargeLine = 78;
+
+void drawPaper(Ui& ui, float x, float y, float t) {
+    ui.panel(Panel::Flat, x - 14, y - 6, kPage.x + 28, kPage.y + 18, {0.02f, 0.018f, 0.015f, 0.9f * t});
+    ui.panel(Panel::Paper, x, y, kPage.x, kPage.y, {0.66f, 0.62f, 0.52f, t});
+    for (int k = 0; k < 15; ++k) ui.panel(Panel::Flat, x + 70, y + 136 + kLine * static_cast<float>(k), kPage.x - 130, 1.4f, {0.25f, 0.33f, 0.42f, 0.22f * t});
+    ui.panel(Panel::Flat, x + 58, y + 24, 1.6f, kPage.y - 48, {0.55f, 0.15f, 0.12f, 0.30f * t});
+}
+void drawRule(Ui& ui, float x, float y, float t) { ui.panel(Panel::Flat, x + 84, y - 34, kPage.x - 170, 1.6f, {0.1f, 0.1f, 0.13f, 0.5f * t}); }
+}  // namespace
+
 void Game::draw(Renderer& r, Ui& ui, int width, int height, GLuint output) {
     r.draw(view_, output);
     ui.begin(width, height, clock_);
+    ui.plain(settings_.plain);
     hot_.clear();
+    older_ = newer_ = vec4(0);
+    if (atTitle())  // letters are cut the first time they are wanted: better here than in the middle of a sentence
+        for (const auto& [face, size] : std::initializer_list<std::pair<Face, float>>{{Face::Hand, kHand}, {Face::Hand, kLarge}, {Face::Hand, 62}, {Face::Serif, 36}, {Face::Italic, 36}, {Face::Italic, 30}, {Face::Type, 30}, {Face::Type, 22}, {Face::Type, 21}, {Face::Type, 19}})
+            ui.measure(face, size, "a");
     if (screen_ != Screen::Playing) return drawMenu(ui);
 
     const float cx = ui.width() / 2;
@@ -554,13 +681,16 @@ void Game::draw(Renderer& r, Ui& ui, int width, int height, GLuint output) {
 }
 
 void Game::drawSubtitle(Ui& ui) {
-    if (lines_.empty() && captionLeft_ > 0 && bookShown_ <= 0) {
-        const float a = ss(0, 0.4f, captionFor_ - captionLeft_) * ss(0, 0.6f, captionLeft_), w = ui.measure(Face::Italic, 32, caption_);
-        ui.panel(Panel::Flat, ui.width() / 2 - w / 2 - 22, 930, w + 44, 52, {0, 0, 0, 0.36f * a});
-        ui.centered(Face::Italic, 32, ui.width() / 2, 966, caption_, alpha(kDim, a));
+    const float k = settings_.subtitles == 2 ? 1.35f : 1.0f;
+    const bool quiet = lines_.empty() || lineAge_ < 0;
+    if (quiet && captionLeft_ > 0 && bookShown_ <= 0 && settings_.subtitles) {
+        const float a = ss(0, 0.4f, captionFor_ - captionLeft_) * ss(0, 0.6f, captionLeft_), w = ui.measure(Face::Italic, 32 * k, caption_);
+        ui.panel(Panel::Flat, ui.width() / 2 - w / 2 - 22, 966 - 36 * k, w + 44, 52 * k, {0, 0, 0, 0.36f * a});
+        ui.centered(Face::Italic, 32 * k, ui.width() / 2, 966, caption_, alpha(kDim, a));
         return;
     }
-    if (lines_.empty() || lineAge_ < 0) return;
+    if (quiet) return;
+    if (!settings_.subtitles && voiced_ > 0) return;  // what nobody has recorded has to be read
     const Line& l = lines_.front();
     const float total = lineTime(), a = ss(0, 0.25f, lineAge_) * ss(total, total - 0.35f, lineAge_) * std::min(1.0f, 0.15f + 0.85f * l.loud);
     const Face face = l.who == Voice::Narration ? Face::Italic : Face::Serif;
@@ -570,12 +700,12 @@ void Game::drawSubtitle(Ui& ui) {
                                 {"Edith: ", {0.84f, 0.78f, 0.66f, 1}}, {"Nancy: ", {0.76f, 0.82f, 0.86f, 1}}, {"Your own voice: ", {0.66f, 0.68f, 0.66f, 1}}, {"Lorraine: ", {0.88f, 0.80f, 0.76f, 1}}, {"A child: ", {0.80f, 0.82f, 0.84f, 1}}};
     const Speaker& speaker = speakers[static_cast<size_t>(l.who)];
     const vec4 color = speaker.color;
-    const float size = 36, step = 46;
-    const auto rows = ui.wrap(face, size, chapter_->called(l.who, speaker.name) + l.text, std::min(1150.0f, ui.width() - 120));
+    const float size = 36 * k, step = 46 * k;
+    const auto rows = ui.wrap(face, size, chapter_->called(l.who, speaker.name) + l.text, std::min(1150.0f * k, ui.width() - 120));
     float y = 968 - step * static_cast<float>(rows.size() - 1);
     float widest = 0;
     for (const auto& row : rows) widest = std::max(widest, ui.measure(face, size, row));
-    ui.panel(Panel::Flat, ui.width() / 2 - widest / 2 - 26, y - 42, widest + 52, step * static_cast<float>(rows.size()) + 14, {0, 0, 0, (book_ || choosing() || cardShown_ > 0 ? 0.66f : 0.36f) * a});
+    ui.panel(Panel::Flat, ui.width() / 2 - widest / 2 - 26, y - 42 * k, widest + 52, step * static_cast<float>(rows.size()) + 14, {0, 0, 0, (book_ || choosing() || cardShown_ > 0 ? 0.66f : 0.36f) * a});
     for (const auto& row : rows) {
         const float x = ui.width() / 2 - ui.measure(face, size, row) / 2;
         ui.text(face, size, x + 2, y + 2, row, {0, 0, 0, 0.85f * a});
@@ -613,42 +743,80 @@ void Game::drawPrompt(Ui& ui) {
     } else if (noteAge_ < 3.6f && !book_) {
         hint = "Written in the notebook   Tab";
         a = ss(0, 0.4f, noteAge_) * ss(3.6f, 2.8f, noteAge_);
+    } else if (choosing()) {
+        if (choice_ < 0 && choiceAge_ > 0.8f) hint = choiceHint_, a = 0.9f;
     } else if (!card_.empty() && lines_.empty() && cardShown_ >= 1) {
         hint = chapter_->morePages() ? "E   Turn the page" : "E   Put it back";
+        if (ui.byHand()) hint += settings_.plain ? "     R   By hand" : "     R   In plain letters";
         a = 0.9f;
     } else if (const float from = chapter_->hasTorch() ? 17.0f : 7.0f; free && placeAge_ > from && placeAge_ < from + 13 && story_.notes().empty() && lines_.empty()) {
         hint = chapter_->hasTorch() ? "W A S D  walk     Shift  hurry     F  flashlight     Tab  notebook" : "W A S D  walk     Mouse  look around     E  use";
         a = ss(from, from + 1, placeAge_) * ss(from + 13, from + 11.5f, placeAge_);
     }
-    if (!hint.empty()) {
-        const float w = ui.measure(Face::Type, 21, hint);
-        ui.panel(Panel::Flat, cx - w / 2 - 14, 1010, w + 28, 36, {0, 0, 0, 0.36f * a});
-        ui.centered(Face::Type, 21, cx + 1, 1035, hint, {0, 0, 0, 0.8f * a});
-        ui.centered(Face::Type, 21, cx, 1034, hint, alpha(kPale, 0.85f * a));
-    }
+    if (!hint.empty()) drawHint(ui, hint, a);
+}
+
+void Game::drawHint(Ui& ui, const std::string& hint, float a) {
+    const float cx = ui.width() / 2, w = ui.measure(Face::Type, 21, hint);
+    ui.panel(Panel::Flat, cx - w / 2 - 14, 1010, w + 28, 36, {0, 0, 0, 0.36f * a});
+    ui.centered(Face::Type, 21, cx + 1, 1035, hint, {0, 0, 0, 0.8f * a});
+    ui.centered(Face::Type, 21, cx, 1034, hint, alpha(kPale, 0.85f * a));
+}
+
+void drawPage(Ui& ui, const Page& page, float x, float y, float t) {
+    drawPaper(ui, x, y, t);
+    const vec4 ink = alpha(kInk, t);
+    ui.text(Face::Hand, 62, x + 84, y + 78, page.title, ink, Ink::Paper);
+    float ly = y + 130;
+    for (const std::string& note : page.notes)
+        for (const std::string& row : ui.wrap(Face::Hand, kHand, note, kPage.x - 150)) ui.text(Face::Hand, kHand, x + 84, ly, row, ink, Ink::Paper), ly += kLine;
+    if (page.sentence.empty() && !page.told) return;
+    ly = std::max(ly + 16, y + kFoot);
+    drawRule(ui, x, ly, t);
+    ly += 42;
+    for (const std::string& row : ui.wrap(Face::Hand, kLarge, page.sentence, kPage.x - 170)) ui.text(Face::Hand, kLarge, x + 84, ly, row, ink, Ink::Paper), ly += kLargeLine;
 }
 
 void Game::drawBook(Ui& ui) {
-    const float t = ss(0, 1, bookShown_), W = 1080, H = 880, x = ui.width() / 2 - W / 2 + 14 * shaken_ * shaken_ * std::sin(shaken_ * 21), y = 58 + (1 - t) * 1000;
+    const float t = ss(0, 1, bookShown_), W = kPage.x, H = kPage.y, x = ui.width() / 2 - W / 2 + 14 * shaken_ * shaken_ * std::sin(shaken_ * 21), y = 58 + (1 - t) * 1000;
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.5f * t});
-    ui.panel(Panel::Flat, x - 14, y - 6, W + 28, H + 18, {0.02f, 0.018f, 0.015f, 0.9f});
-    ui.panel(Panel::Paper, x, y, W, H, {0.66f, 0.62f, 0.52f, 1});
-    for (int k = 0; k < 15; ++k) ui.panel(Panel::Flat, x + 70, y + 136 + 48 * k, W - 130, 1.4f, {0.25f, 0.33f, 0.42f, 0.22f});
-    ui.panel(Panel::Flat, x + 58, y + 24, 1.6f, H - 48, {0.55f, 0.15f, 0.12f, 0.30f});
-    ui.text(Face::Hand, 62, x + 84, y + 78, story_.script().book, kInk, Ink::Paper);
 
+    // Beside it, the way to the pages before and after.
+    const std::vector<const Page*> before = earlier();
+    const bool free = chapter_->canOpenBook(), back = free && leaf_ < static_cast<int>(before.size()), on = leaf_ > 0;
+    const auto corner = [&](float at, const char* sign, const char* key, vec4& box) {
+        ui.centered(Face::Type, 54, at, y + H / 2, sign, alpha(kPale, 0.8f * t));
+        ui.centered(Face::Type, 19, at, y + H / 2 + 40, key, alpha(kDim, t));
+        box = {at - 50, y + H / 2 - 60, 100, 120};
+    };
+    if (back) corner(x - 80, "<", on ? "A" : "Q", older_);
+    if (on) corner(x + W + 80, ">", "D", newer_);
+    const auto keys = [&](const std::string& first) {
+        std::string row = on ? "A D   turn the page     " : back ? "Q   earlier pages     " : "";
+        row += settings_.plain ? "R   by hand     Tab   put it away" : "R   in plain letters     Tab   put it away";
+        if (!first.empty()) ui.centered(Face::Type, 19, ui.width() / 2, y + H + 44, first, alpha(kDim, t));
+        ui.centered(Face::Type, 19, ui.width() / 2, y + H + (first.empty() ? 44 : 74), row, alpha(kDim, t));
+    };
+    if (on) {
+        drawPage(ui, *before[static_cast<size_t>(leaf_ - 1)], x, y, 1);
+        if (!speaking()) keys("");
+        return;
+    }
+
+    drawPaper(ui, x, y, 1);
+    ui.text(Face::Hand, 62, x + 84, y + 78, story_.script().book, kInk, Ink::Paper);
     float ly = y + 130;
     if (story_.notes().empty() && !story_.script().book.empty()) ui.text(Face::Hand, 46, x + 84, ly, "Nothing yet.", kPencil, Ink::Paper);
     for (size_t k = 0; k < story_.notes().size(); ++k) {
         std::string note = story_.notes()[k];
         const bool now = writing() && k + 1 == story_.notes().size();
         size_t left = now ? static_cast<size_t>(std::max(0.0f, written_)) : note.size();
-        for (std::string row : ui.wrap(Face::Hand, 47, note, W - 150)) {
+        for (std::string row : ui.wrap(Face::Hand, kHand, note, W - 150)) {
             const bool here = left < row.size();  // the pencil is on this line
             if (here) row.resize(left);
             left -= row.size() + (here ? 0 : std::min<size_t>(1, left - row.size()));
-            const float w = ui.text(Face::Hand, 47, x + 84, ly, row, kInk, Ink::Paper);
-            ly += 48;
+            const float w = ui.text(Face::Hand, kHand, x + 84, ly, row, kInk, Ink::Paper);
+            ly += kLine;
             if (!here) continue;
             const float px = x + 84 + w + 2 * std::sin(written_ * 2.9f), py = ly - 52 + 5 * std::sin(written_ * 4.3f);
             ui.panel(Panel::Pencil, px - 20, py - 380, 460, 460, {1, 1, 1, t});
@@ -658,20 +826,17 @@ void Game::drawBook(Ui& ui) {
 
     const FindingState state = story_.findingState();
     if (state == FindingState::Hidden) {
-        if (chapter_->canOpenBook()) ui.centered(Face::Type, 19, ui.width() / 2, y + H + 44, "Tab   put it away", alpha(kDim, t));
+        if (free) keys("");
         return;
     }
     const FindingDef& f = story_.script().finding;
-    const float fy = std::max(ly + 16, y + 590);
-    ui.panel(Panel::Flat, x + 84, fy - 34, W - 170, 1.6f, {0.1f, 0.1f, 0.13f, 0.5f});
-    const float size = 60, step = 78, left = x + 84, right = x + W - 84;
+    const float fy = std::max(ly + 16, y + kFoot);
+    drawRule(ui, x, fy, 1);
+    const float size = kLarge, step = kLargeLine, left = x + 84, right = x + W - 84;
     float px = left, py = fy + 42;
     const float gone = state == FindingState::Told ? glm::clamp(inkFade_, 0.0f, 1.0f) : 0.0f;
     bool going = f.fades.empty();  // from here on the ink is going
-    if (going && gone >= 1) {
-        ui.centered(Face::Type, 19, ui.width() / 2, y + H + 44, "Tab   put it away", alpha(kDim, t));
-        return;
-    }
+    if (going && gone >= 1) return keys("");
     const float space = ui.measure(Face::Hand, size, "n") * 0.8f;
     auto words = [&](const std::string& s) {
         std::string word;
@@ -722,9 +887,9 @@ void Game::drawBook(Ui& ui) {
         ui.panel(Panel::Flat, bx - 18, by - 34, w + 36, 48, {0.1f, 0.1f, 0.13f, on ? (ready ? 0.85f : 0.30f) : 0.08f});
         ui.text(Face::Type, 26, bx, by, label, on && ready ? kPale : alpha(kInk, ready ? 1.0f : 0.4f), on && ready ? Ink::Screen : Ink::Paper);
         hot_.push_back({bx - 18, by - 34, w + 36, 48});
-        if (!speaking()) ui.centered(Face::Type, 19, ui.width() / 2, y + H + 44, "Left and right  pick a gap     Up and down  change it     E  write     Tab  put it away", alpha(kDim, t));
+        if (!speaking()) keys("A D   pick a gap     W S   change it     E   write");
     } else if (!speaking()) {
-        ui.centered(Face::Type, 19, ui.width() / 2, y + H + 44, "Tab   put it away", alpha(kDim, t));
+        keys("");
     }
 }
 
@@ -733,7 +898,7 @@ void Game::drawChoices(Ui& ui) {
     float wide = 500 * big, step = 62 * big;
     for (const Choice& c : choices_) {
         wide = std::max(wide, ui.measure(Face::Type, 30 * big, "0.  " + c.label) + 30 * big);
-        if (!c.detail.empty()) step = 90 * big, wide = std::max(wide, 52 + ui.measure(Face::Italic, 24, c.detail) + 20);
+        if (!c.detail.empty()) step = 96 * big, wide = std::max(wide, 52 + ui.measure(Face::Italic, 30, c.detail) + 20);
     }
     const float n = static_cast<float>(choices_.size()), x = ui.width() / 2 - wide / 2;
     float y = 830 - step * n + 30 * (big - 1);
@@ -741,9 +906,9 @@ void Game::drawChoices(Ui& ui) {
     for (int k = 0; k < static_cast<int>(choices_.size()); ++k, y += step) {
         const Choice& c = choices_[static_cast<size_t>(k)];
         const bool on = k == choice_;
-        if (on) ui.panel(Panel::Flat, x - 22, y - 34 * big, 4, (c.detail.empty() ? 42.0f : 62.0f) * big, kPale);
+        if (on) ui.panel(Panel::Flat, x - 22, y - 34 * big, 4, (c.detail.empty() ? 42.0f : 76.0f) * big, kPale);
         ui.text(Face::Type, 30 * big, x, y, std::to_string(k + 1) + ".  " + c.label, on ? kPale : alpha(kDim, 0.8f));
-        if (!c.detail.empty()) ui.text(Face::Italic, 24, x + 52, y + 30, c.detail, alpha(on ? kPale : kDim, 0.75f));
+        if (!c.detail.empty()) ui.text(Face::Italic, 30, x + 52, y + 34, c.detail, alpha(on ? kPale : kDim, 0.9f));
         hot_.push_back({x - 40, y - 44 * big, wide + 80, step - 6});
     }
 }
@@ -758,15 +923,17 @@ void Game::drawMenu(Ui& ui) {
         ui.text(Face::Type, 82, left, 420, "Was Told", alpha(kPale, a));
         ui.text(Face::Type, 24, left + 4, 476, "Harken, 1957", alpha(kDim, a));
     } else if (screen_ == Screen::Ended) {
-        const float cx = ui.width() / 2;
-        chapter_->ending(ui, titleAge_);
-        const float w = ui.measure(Face::Type, 28, "Back to the title");
-        ui.text(Face::Type, 28, cx - w / 2, 800, "Back to the title", alpha(kPale, ss(2.5f, 4, titleAge_)));
-        hot_.push_back({cx - w / 2 - 20, 764, w + 40, 52});
+        const float cx = ui.width() / 2, on = ss(2.5f, 4, titleAge_);
+        const std::string label = menuItems().front().label;
+        const float w = ui.measure(Face::Type, 28, label);
+        chapter_->ending(*this, ui, titleAge_);
+        ui.text(Face::Type, 28, cx - w / 2, 950, label, alpha(kPale, on));
+        hot_.push_back({cx - w / 2 - 20, 914, w + 40, 52});
         return;
     } else {
-        y = 380;
-        ui.text(Face::Type, 46, left, 270, screen_ == Screen::Paused ? "Paused" : screen_ == Screen::Scenes ? "Choose a scene" : "Options", kPale);
+        y = screen_ == Screen::Options ? 316 : 380;
+        ui.text(Face::Type, 46, left, screen_ == Screen::Options ? 220 : 270, screen_ == Screen::Paused ? "Paused" : screen_ == Screen::Scenes ? "Choose a scene" : "Options", kPale);
+        if (screen_ == Screen::Paused) ui.text(Face::Type, 24, left + 2, 312, story_.script().place, kDim);
     }
     const auto items = menuItems();
     for (int k = 0; k < static_cast<int>(items.size()); ++k, y += 62) {
@@ -774,9 +941,11 @@ void Game::drawMenu(Ui& ui) {
         const Item& it = items[static_cast<size_t>(k)];
         if (on) ui.panel(Panel::Flat, left - 24, y - 26, 4, 34, alpha(kPale, a));
         ui.text(Face::Type, 32, left, y, it.label, alpha(on ? kPale : kDim, a * (on ? 1.0f : 0.8f)));
-        if (!it.value.empty()) ui.text(Face::Type, 32, left + 360, y, on ? "<  " + it.value + "  >" : "   " + it.value, alpha(on ? kPale : kDim, a));
-        hot_.push_back({left - 30, y - 40, 620, 58});
+        if (screen_ == Screen::Title) ui.text(Face::Type, 24, left + 220, y, it.value, alpha(kDim, a));
+        else if (!it.value.empty()) ui.text(Face::Type, 32, left + 400, y, on ? "<  " + it.value + "  >" : "   " + it.value, alpha(on ? kPale : kDim, a));
+        hot_.push_back({left - 30, y - 40, 800, 58});
     }
+    if (screen_ == Screen::Paused) ui.text(Face::Italic, 30, left, y + 30, "Your place is kept at the beginning of every scene.", alpha(kDim, 0.9f));
     if (screen_ != Screen::Options)
         ui.text(Face::Type, 19, left, 1000, "W A S D  walk    Mouse  look    E  use    F  flashlight    Tab  notebook    Shift  hurry    Esc  pause", alpha(kDim, 0.8f * a));
 }

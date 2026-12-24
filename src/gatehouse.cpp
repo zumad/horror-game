@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -27,7 +28,7 @@ void Gatehouse::enter(Game& g) {
     if (g.renderer()) g.renderer()->groundChanged(place_, false, {0, 0, place_.ground.w, place_.ground.h});
     place_.things.resize(things_);
     place_.frontOpen = place_.stairOpen = false;
-    frontOpen_ = stairOpen_ = drawerOpen_ = false;
+    frontOpen_ = stairOpen_ = drawerOpen_ = entered_ = thorough_ = false;
     front_ = stair_ = drawer_ = dim_ = 0;
     headlights_ = lamp_ = 1;
     eye_ = 1.5f;
@@ -66,7 +67,9 @@ bool Gatehouse::use(Game& g, const std::string& id) {
         return true;
     }
     if (id == "stairdoor") {
-        if (state_ == State::Open) {
+        if (state_ == State::Open && !g.story().examined("list") && !std::exchange(thorough_, true)) {
+            g.aside("no-list");
+        } else if (state_ == State::Open) {
             stairOpen_ = true;
             g.audio().playAt(Sound::KeyTurn, kStairAt, 0.9f);
             since_ = 0;
@@ -138,6 +141,7 @@ void Gatehouse::update(Game& g, float dt) {
     const float before = since_ - dt;
     const auto passed = [&](float t) { return before < t && since_ >= t; };
     const bool inside = place_.inside(vec3(g.position().x, 1, g.position().y));
+    entered_ |= inside;
 
     switch (state_) {
         case State::Car:
@@ -174,6 +178,7 @@ void Gatehouse::update(Game& g, float dt) {
         case State::Closing:
             if (g.speaking()) break;
             g.audio().play(Sound::HangUp, 0.7f);
+            if (!g.story().examined("log")) g.show("log");  // it has been lying open beside the telephone all this time
             go(State::Open);
             break;
         case State::Open:
@@ -183,7 +188,7 @@ void Gatehouse::update(Game& g, float dt) {
         case State::Leaving:
             g.fade(ss(2.6f, 0.4f, since_));
             if (since_ > 3.4f) {
-                g.begin(g.wellhouse());
+                g.moveOn(g.wellhouse());
                 return;
             }
             break;
@@ -211,7 +216,11 @@ void Gatehouse::update(Game& g, float dt) {
         groanIn_ = chance(40, 75);
         g.audio().playAt(Sound::Groan, {0, -20, -30}, 3.2f, chance(0.75f, 0.9f));
     }
-    if (state_ == State::Looking && !g.speaking() && !g.looking() && !g.bookOpen() && (hintIn_ -= dt) <= 0) hintIn_ = 80, g.aside(g.story().examined("card") ? "no-luck" : "no-card");
+    if (state_ == State::Looking && !g.speaking() && !g.looking() && !g.bookOpen() && (hintIn_ -= dt) <= 0) {
+        hintIn_ = 80;
+        if (entered_) g.aside(g.story().examined("card") ? "no-luck" : "no-card");
+        else g.say(script().notYet);
+    }
     if (g.position().x > 9.0f && notYetIn_ <= 0 && !g.speaking()) g.say(script().notYet), notYetIn_ = 25;
     notYetIn_ -= dt;
 
@@ -276,8 +285,8 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Map, x, y, w, h, {1, 1, 1, t});
         const vec4 brown(0.20f, 0.11f, 0.05f, t);
         ui.text(Face::Type, 22, x + 497, y + 352, "WELL HO.", ink, Ink::Paper);
-        ui.text(Face::Type, 18, x + 496, y + 520, "MEETING HO.", ink, Ink::Paper);
-        ui.text(Face::Type, 18, x + 300, y + 520, "SCHOOL", ink, Ink::Paper);
+        ui.text(Face::Type, 18, x + 530, y + 520, "MEETING HO.", ink, Ink::Paper);
+        ui.text(Face::Type, 18, x + 520, y + 490, "SCHOOL", ink, Ink::Paper);
         ui.text(Face::Type, 18, x + 64, y + 306, "DAM", ink, Ink::Paper);
         ui.text(Face::Type, 24, x + 640, y + 672, "HARKEN VALLEY, 1926", ink, Ink::Paper);
         ui.text(Face::Type, 16, x + 640, y + 700, "Contours at ten feet", brown, Ink::Paper);

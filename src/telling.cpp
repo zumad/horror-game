@@ -56,13 +56,13 @@ void Telling::enter(Game& g) {
     unlocked_ = read_ = spoke_ = hinted_ = no_ = beside_ = brink_ = asking_ = nameTold_ = swallowed_ = carrying_ = gone_ = flat_ = siren_ = false;
     for (float& c : clear_) c = 0;
     level_ = World::kFlood;
-    canLie_ = !g.meetinghouse().reported();  // that it only knows what it is told
+    canLie_ = !g.told(g.meetinghouse());  // that it only knows what it is told
     says_.clear();
     turns_ = {"helen", "edith"};
-    if (g.wellhouse().reported()) turns_.push_back("echo-wellhouse");
-    if (g.postoffice().reported()) turns_.push_back("echo-post");
+    if (g.told(g.wellhouse())) turns_.push_back("echo-wellhouse");
+    if (g.told(g.postoffice())) turns_.push_back("echo-post");
     turns_.push_back("echo-school");
-    if (g.meetinghouse().reported()) turns_.push_back("echo-meeting");
+    if (g.told(g.meetinghouse())) turns_.push_back("echo-meeting");
     turns_.push_back("nancy");
     crowd();
     g.postoffice().emptied();  // the ones who stood in the road have gone to the kerb with the rest
@@ -422,7 +422,7 @@ void Telling::last(Game& g, float dt) {
 
 void Telling::leave(Game& g) {
     g.endings().choose(act_);
-    g.begin(g.endings());
+    g.moveOn(g.endings());
 }
 
 void Telling::told(Game& g, float dt) {

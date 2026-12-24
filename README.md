@@ -49,9 +49,15 @@ Wear headphones. Everybody speaks, and there are subtitles.
 | E or left click | use, next line |
 | F | flashlight |
 | Tab | notebook |
+| Q, in the notebook | the pages before |
+| R, over handwriting | the same in plain letters |
 | Shift | hurry |
 | Esc | pause, options |
 | F11 | full screen |
+
+Your place is kept at the beginning of every scene, and "Continue" on the title goes on from there.
+It is in `progress.txt`, beside `settings.ini`, in `%APPDATA%\WhatTheWaterWasTold`
+(on Linux in `~/.config/what-the-water-was-told`).
 
 ## Build
 
@@ -74,7 +80,8 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 ```
 
 `--scene 2` plays only the second scene, `--hold-back` gives the other answers on the telephone,
-`--answer told`, `kept` or `false` is what it says to the well at the end, `--scene 10` plays only what comes of that,
+`--answer told`, `kept` or `false` is what it says to the well at the end, `--scene 10` plays only what comes of that.
+When it plays all of them it also leaves the game twice on the way and goes on with "Continue".
 `--only inside,porch` takes only the pictures with those names, `--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
 ## How it is put together
@@ -83,6 +90,7 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 |---|---|
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
 | `src/*_script.cpp` | every word of each scene |
+| `src/progress.*` | how far somebody has come, and the pages of the notebook behind him, kept in a file |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
 | `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*`, `src/meeting_world.*`, `src/hale_world.*`, `src/kitchen_world.*` | the places, modelled in code. The school and the meetinghouse are there twice: as ruins, and as they were |
 | `src/furniture.*`, `src/clutter.*` | what more than one place has: chairs, telephones, trees; ashtrays, crates, peeling paint, rags |

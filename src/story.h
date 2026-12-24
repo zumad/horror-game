@@ -46,17 +46,20 @@ struct FindingDef {
     bool carried = false;    // he came in with it: there is nothing to fill in, only somebody to tell
 };
 
+std::string inFull(const FindingDef& finding);  // with every gap filled in, as it has to be
+
 struct CallChoice {
     std::string label;
     std::vector<Line> lines;
     bool reports;  // true: the finding is told, and fades
+    std::string note = {};  // what he writes down of it when he has hung up
 };
 
 struct CallDef {
     std::vector<Line> opening;
     std::vector<CallChoice> choices;
     std::vector<Line> closing;  // after the last answer, empty when that ends it
-    std::string note;           // what Walt writes down when he has hung up
+    std::string note = {};      // what Walt writes down when he has hung up, whatever was said
 };
 
 struct SceneScript {

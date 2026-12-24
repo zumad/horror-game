@@ -18,6 +18,7 @@ namespace {
 constexpr float kTau = 6.28318531f;
 constexpr float kPool = -4.27f, kHeldBack = -3.55f, kFlooded = -2.95f;  // how high the water lies
 constexpr float kSlide = 0.33f;                                        // how far the drawer comes out
+constexpr float kTipped = -0.16f;                                      // the wheels, toward somebody who looks down on them
 const vec2 kAway(1000, 1000);
 const vec2 kLast(1.35f, -17.0f);  // at the back
 const vec3 kRegister(-0.14f, -0.068f, -0.20f), kKey(0.09f, -0.068f, -0.24f);
@@ -43,7 +44,7 @@ void PostOffice::enter(Game& g) {
     }
     place_.south = P::kSouth;
     place_.things.resize(things_);
-    addThing("cashdrawer", inDrawer({0, 0.022f, 0}), 0.16f, 1.7f, inDrawer({0, 0.24f, 0.38f}), true);
+    addThing("cashdrawer", inDrawer({0, 0.022f, 0}), 0.16f, 1.7f, inDrawer({0, 0.15f, 0.25f}), true);
 
     figures_.clear();
     for (const P::Stand& s : place_.stands) figures_.push_back({s.who, Step, {s.step.x, s.high, s.step.y}, place_.toWell(s.step) + s.turn});
@@ -54,13 +55,12 @@ void PostOffice::enter(Game& g) {
     for (size_t k = 0; k < figures_.size(); ++k) place_.pillars[pillars_ + k] = figures_[k].here ? vec3(figures_[k].at.x, figures_[k].at.z, 0.34f) : vec3(kAway, 0);
 
     small_ = kAway;
-    before_ = g.wellhouse().notes();
-    forgot_ = g.wellhouse().reported();
+    before_ = g.page(g.wellhouse());
     for (int k = 0; k < 5; ++k) turns_[k] = 0, shown_[k] = 0;
     at_ = tries_ = crept_ = 0;
     drawer_ = rattle_ = 0;
     level_ = kPool;
-    dialing_ = open_ = keyTaken_ = reported_ = onCall_ = left_ = entered_ = faced_ = noticed_ = roadSeen_ = floodSeen_ = page_ = dragged_ = false;
+    dialing_ = open_ = keyTaken_ = onCall_ = left_ = entered_ = faced_ = noticed_ = roadSeen_ = floodSeen_ = page_ = dragged_ = false;
     sinceStage_ = ringIn_ = notYetIn_ = creepIn_ = 0;
     lastStage_ = Stage::Searching;
     g.hush(2.2f);
@@ -170,9 +170,20 @@ void PostOffice::tryDrawer(Game& g) {
     if (std::equal(set, set + 5, theirs)) {
         g.say(script().asides.at("commission"));
     } else if (++tries_ % 3 == 2) {
-        const char* id = !s.examined("note") ? "no-note" : !s.examined("route") ? "no-route" : !s.examined("tally") ? "no-tally" : "no-luck";
-        g.say(script().asides.at(id));
+        g.say(script().asides.at(toOpenIt(s)));
     }
+}
+
+// What he has not read yet of the three things it takes.
+const char* PostOffice::toOpenIt(const Story& s) const { return !s.examined("note") ? "no-note" : !s.examined("route") ? "no-route" : !s.examined("tally") ? "no-tally" : "no-luck"; }
+
+std::string PostOffice::missing(const Game& g) const {
+    const Story& s = g.story();
+    if (!entered_) return "no-post";
+    if (s.stage() == Stage::Called) return keyTaken_ ? "no-school" : "key-first";
+    if (s.stage() != Stage::Searching) return "";
+    if (open_) return s.examined("register") ? "no-tally" : kNothing;
+    return s.examined("cashdrawer") ? toOpenIt(s) : "no-register";
 }
 
 void PostOffice::overlay(const Game& g, Ui& ui) {
@@ -298,9 +309,9 @@ void PostOffice::targets(const Game&, std::vector<Thing>& out) const {
 
 void PostOffice::chose(Game& g, int choice) {
     const CallChoice& c = g.story().choose(choice);
-    reported_ = c.reports;
     g.say(c.lines);
-    level_ = reported_ ? kFlooded : kHeldBack;
+    note_ = c.note;
+    level_ = c.reports ? kFlooded : kHeldBack;
     // Where it comes over his knees.
     place_.south = P::kNorth;
     while (place_.south < P::kSouth && place_.groundAt({0, place_.south}) > level_ - 0.42f) place_.south += 0.1f;
@@ -357,16 +368,12 @@ void PostOffice::update(Game& g, float dt) {
     }
     onCall_ = stage == Stage::OnCall;
     left_ = stage == Stage::Left;
-    if (onCall_ && !g.choosing() && !g.speaking()) {
-        std::vector<Choice> asked;
-        for (const CallChoice& c : script().call.choices) asked.push_back({c.label, c.reports ? "Tell her about the Hale place." : "Keep it to yourself."});
-        g.ask(std::move(asked));
-    }
+    if (onCall_ && !g.choosing() && !g.speaking()) g.askToTell("Tell her that somebody at the Hale place never left.");
     if (stage == Stage::Called && sinceStage_ < 900 && !g.speaking()) {
         g.audio().play(Sound::HangUp, 0.7f);
         sinceStage_ = 1000;
-        page_ = forgot_;
-        if (reported_) g.jot(script().call.note);
+        page_ = before_.told;
+        if (!note_.empty()) g.jot(note_);
     }
     // If he told her about the overflow, half a page is gone, and he can't think what was on it.
     if (page_ && sinceStage_ > 1002.2f && !g.bookOpen() && !g.looking() && !g.speaking()) {
@@ -392,10 +399,7 @@ void PostOffice::update(Game& g, float dt) {
         else g.say(script().notYet);
         notYetIn_ = 12;
     }
-    if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) {
-        g.begin(g.school());
-        return;
-    }
+    if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) return g.moveOn(g.school());
     // What was told goes out of the notebook while Walt looks at it.
     if (g.story().findingState() == FindingState::Told && g.bookOpen()) g.fadeInk(dt / 7.0f);
     sounds(g, dt);
@@ -461,7 +465,7 @@ void PostOffice::light(Game&, View& v, float) {
     const float give = 0.004f * rattle_ * std::abs(std::sin(rattle_ * 26));
     const mat4 drawer = glm::translate(place_.drawer, {0, 0, kSlide * ss(0, 1, drawer_) + give});
     v.props.push_back({P::Drawer, drawer});
-    for (int k = 0; k < 5; ++k) v.props.push_back({P::Dial, glm::rotate(glm::translate(drawer, place_.wheel[k]), std::fmod(shown_[k], 10.0f) * kTau / 10, vec3(1, 0, 0))});
+    for (int k = 0; k < 5; ++k) v.props.push_back({P::Dial, glm::rotate(glm::translate(drawer, place_.wheel[k]), std::fmod(shown_[k], 10.0f) * kTau / 10 + kTipped, vec3(1, 0, 0))});
     if (open_) {
         v.props.push_back({P::Register, glm::translate(drawer, kRegister)});
         if (!keyTaken_) v.props.push_back({P::SchoolKey, glm::translate(drawer, kKey)});
@@ -474,7 +478,7 @@ void PostOffice::light(Game&, View& v, float) {
 void PostOffice::card(Ui& ui, const std::string& name, float t) {
     const float cx = ui.width() / 2, lift = (1 - t) * 60;
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.55f * t});
-    const vec4 ink(0.10f, 0.09f, 0.08f, t), blue(0.10f, 0.13f, 0.30f, t), lead = kPencil * vec4(1, 1, 1, t), rule(0.25f, 0.33f, 0.42f, 0.28f * t);
+    const vec4 ink(0.10f, 0.09f, 0.08f, t), blue(0.10f, 0.13f, 0.30f, t), lead = kPencil * vec4(1, 1, 1, t);
     const auto written = [&](float size, float step, float x, float y, const std::string& words, float wide, vec4 color) {
         for (const auto& row : ui.wrap(Face::Hand, size, words, wide)) ui.text(Face::Hand, size, x, y, row, color, Ink::Paper), y += step;
         return y;
@@ -555,14 +559,6 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         ui.text(Face::Hand, 50, px + 150, ly + 8, "Hale", blue, Ink::Paper);
         ui.text(Face::Type, 25, px + 14, ly + 66, "aged 7, signed for by the driver", ink, Ink::Paper);
     } else if (name == "page") {
-        const float w = 1080, h = 880, x = cx - w / 2, y = 58 + lift;
-        ui.panel(Panel::Flat, x - 14, y - 6, w + 28, h + 18, {0.02f, 0.018f, 0.015f, 0.9f * t});
-        ui.panel(Panel::Paper, x, y, w, h, {0.66f, 0.62f, 0.52f, t});
-        for (int k = 0; k < 15; ++k) ui.panel(Panel::Flat, x + 70, y + 136 + 48.0f * static_cast<float>(k), w - 130, 1.4f, rule);
-        ui.panel(Panel::Flat, x + 58, y + 24, 1.6f, h - 48, {0.55f, 0.15f, 0.12f, 0.30f * t});
-        ui.text(Face::Hand, 62, x + 84, y + 78, wellhouseScript().book, alpha(kInk, t), Ink::Paper);
-        float ly = y + 130;
-        for (const std::string& n : before_) ly = written(47, 48, x + 84, ly, n, w - 150, alpha(kInk, t));
-        ui.panel(Panel::Flat, x + 84, std::max(ly + 16, y + 590) - 34, w - 170, 1.6f, {0.1f, 0.1f, 0.13f, 0.5f * t});
+        drawPage(ui, before_, cx - kPage.x / 2, 58 + lift, t);
     }
 }

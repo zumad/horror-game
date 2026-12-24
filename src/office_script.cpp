@@ -36,14 +36,15 @@ SceneScript build() {
         {HELEN, "He said it was a shame about you."},
     };
     s.call.choices = {
-        {"What does he look like?", {{WALT, "What does he look like?"}, {HELEN, "..."}, {HELEN, "He never said."}}, false},
+        {"What does he look like?", {{WALT, "What does he look like?"}, {HELEN, "..."}, {HELEN, "He never said."}}, false, "What does he look like? \"He never said.\""},
         {"Who's paying?",
          {{WALT, "Who's paying?"},
           {HELEN, "There's two hundred dollars in his desk at the gatehouse. Second drawer, under the maps. Nobody knows about it. He told me."}},
-         false},
+         false, "$200 in his desk at the gatehouse. Second drawer, under the maps."},
     };
     s.call.closing = {{HELEN, "You'll have to come before six. That's when the gates close and it all goes under again."}};
     s.call.note = "Thurs Nov 14, 11.40pm. Mrs. Howard Pask. Husband missing since Tues. Harken dam. Before 6.";
+    s.asides = {{"no-hat", {{WALT, "Still raining. I'll want my hat."}}}};
     s.leaving = {
         {VO, "She had a voice like the second drink. I should have asked her a lot more questions."},
         {VO, "What I asked myself was whether the car would make it."},

@@ -19,6 +19,7 @@ public:
     bool canOpenBook() const override { return state_ == State::Free || state_ == State::Told; }
     bool hasTorch() const override { return false; }
     glm::vec3 mouthOf(Voice who) const override;
+    std::string missing(const Game& g) const override;
     void card(Ui& ui, const std::string& name, float shown) override;
 
     enum class State {

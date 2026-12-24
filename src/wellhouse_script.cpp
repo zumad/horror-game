@@ -8,7 +8,7 @@ SceneScript build() {
     SceneScript s;
     s.place = "The well house";
     s.time = "Harken, 3.20am";
-    s.book = "Pask, H.    the well house";
+    s.book = "Pask, H.   The well house";
     s.arrival = {
         {VO, "Two hundred steps down, and then there weren't any more."},
         {VO, "Somewhere out here was a man named Howard Pask. His wife wanted him back. She'd said the well house was the first thing I'd come to."},
@@ -104,12 +104,12 @@ SceneScript build() {
          {{WALT, "The door was never opened. She came in by the overflow, alone."},
           {HELEN, "Did she? Well. That's a good clear thing to know."},
           {HELEN, "Try the post office next. There's a cash drawer. Peg never could remember a number, so she used her route."}},
-         true},
+         true, "Helen: the post office. Peg's cash drawer. The number is her route."},
         {"Hold back",
          {{WALT, "I'm still looking."},
           {HELEN, "Of course you are. Howard said you used to be a very good policeman."},
           {HELEN, "The post office is on your left, going up."}},
-         false},
+         false, "Helen: the post office. On the left, going up."},
     };
 
     s.asides = {
@@ -118,6 +118,10 @@ SceneScript build() {
         {"no-overflow", {{WALT, "Not yet. There's a hole in the far wall of that well house, down low."}}},
         {"no-answer", {{WALT, "There's a telephone ringing back there."}}},
         {"no-sweater", {{WALT, "Not yet. There was a sweater in there. A kid's."}}},
+        {"no-wellhouse",
+         {{VO, "Somewhere out here was a man named Howard Pask. His wife wanted him back. She'd said the well house was the first thing I'd come to."}}},
+        {"no-street", {{VO, "I was looking for the post office."}}},
+        {"going-on", {{VO, "I'd come down for a man. I wasn't going back up without one."}}},  // unless he has said so at the stair
     };
 
     s.stairFlooded = {{VO, "There was water over the bottom steps. There hadn't been. I never heard it come."}};

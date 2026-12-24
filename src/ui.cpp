@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <stb_truetype.h>
 
@@ -32,6 +33,23 @@ void Ui::init() {
     glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, sizeof(Vert), nullptr);
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Vert), reinterpret_cast<void*>(sizeof(vec4)));
+}
+
+// A pen that has been written with. As it comes the hand is a hair's breadth, and nobody can read that across a room.
+static void thicken(std::vector<unsigned char>& pixels, int size, float by) {
+    const std::vector<unsigned char> thin = pixels;
+    const int reach = static_cast<int>(std::ceil(by));
+    std::vector<std::pair<int, float>> near;  // whose ink it takes, and how much of it
+    for (int y = -reach; y <= reach; ++y)
+        for (int x = -reach; x <= reach; ++x)
+            if (const float part = by + 1 - std::sqrt(static_cast<float>(x * x + y * y)); part > 0.02f) near.push_back({y * size + x, std::min(part, 1.0f)});
+    for (int y = reach; y < size - reach; ++y)
+        for (int x = reach; x < size - reach; ++x) {
+            const size_t at = static_cast<size_t>(y) * size + x;
+            float ink = 0;
+            for (const auto& [to, part] : near) ink = std::max(ink, part * thin[at + to]);
+            pixels[at] = static_cast<unsigned char>(ink);
+        }
 }
 
 Ui::Atlas& Ui::atlas(Face f, int px) {
@@ -65,11 +83,13 @@ Ui::Atlas& Ui::atlas(Face f, int px) {
             if (packed[k].x1 == packed[k].x0 && stbtt_FindGlyphIndex(&info, cps[k])) full = true;
         if (!full) break;
     }
+    const float bold = f == Face::Hand ? std::min(0.013f * static_cast<float>(px), 1.4f) : 0.0f, edge = std::ceil(bold);  // there are three empty pixels between letters
+    if (bold > 0) thicken(pixels, size, bold);
     for (size_t k = 0; k < cps.size(); ++k) {
         const stbtt_packedchar& c = packed[k];
         if (c.xadvance <= 0) continue;
         const float s = 1.0f / static_cast<float>(size);
-        a.glyphs[cps[k]] = {c.xoff, c.yoff, c.xoff2, c.yoff2, c.x0 * s, c.y0 * s, c.x1 * s, c.y1 * s, c.xadvance};
+        a.glyphs[cps[k]] = {c.xoff - edge, c.yoff - edge, c.xoff2 + edge, c.yoff2 + edge, (c.x0 - edge) * s, (c.y0 - edge) * s, (c.x1 + edge) * s, (c.y1 + edge) * s, c.xadvance};
     }
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     a.tex = texture2D(size, size, GL_R8, GL_RED, GL_UNSIGNED_BYTE, pixels.data(), GL_LINEAR, GL_CLAMP_TO_EDGE);
@@ -80,6 +100,7 @@ Ui::Atlas& Ui::atlas(Face f, int px) {
 void Ui::begin(int pixelWidth, int pixelHeight, float time) {
     pxW_ = pixelWidth;
     pxH_ = pixelHeight;
+    byHand_ = std::exchange(hand_, false);
     scale_ = static_cast<float>(pixelHeight) / height();
     width_ = static_cast<float>(pixelWidth) / scale_;
     time_ = time;
@@ -127,9 +148,14 @@ void Ui::panel(Panel kind, float x, float y, float w, float h, vec4 color, float
     quads(v, 0, static_cast<int>(kind), clear, {x, y, w, h});
 }
 
+void Ui::letters(Face& f, float& size) {
+    if (f != Face::Hand) return;
+    hand_ = true;
+    if (plain_) f = Face::Serif, size *= 0.76f;
+}
+
 std::vector<Ui::Vert> Ui::layout(Face f, float size, float x, float y, const std::string& s, vec4 color, float& advance) {
-    const int px = std::max(6, static_cast<int>(std::lround(size * scale_)));
-    Atlas& a = atlas(f, px);
+    Atlas& a = atlas(f, size);
     const float k = 1.0f / scale_;
     std::vector<Vert> v;
     float pen = std::round(x * scale_);
@@ -152,9 +178,10 @@ std::vector<Ui::Vert> Ui::layout(Face f, float size, float x, float y, const std
 }
 
 float Ui::text(Face f, float size, float x, float y, const std::string& s, vec4 color, Ink ink, float faded) {
+    letters(f, size);
     float adv = 0;
     const auto v = layout(f, size, x, y, s, color, adv);
-    quads(v, atlas(f, std::max(6, static_cast<int>(std::lround(size * scale_)))).tex, ink == Ink::Paper ? 2 : 1, faded, vec4(0));
+    quads(v, atlas(f, size).tex, ink == Ink::Paper ? 2 : 1, faded, vec4(0));
     return adv;
 }
 
@@ -163,6 +190,7 @@ void Ui::centered(Face f, float size, float cx, float y, const std::string& s, v
 }
 
 void Ui::smeared(Face f, float size, float x, float y, const std::string& s, vec4 color) {
+    letters(f, size);
     const float pad = size * 0.9f, w = measure(f, size, s) + 2 * pad, h = size + 2 * pad;
     const int tw = static_cast<int>(w * scale_) + 1, th = static_cast<int>(h * scale_) + 1;
     if (scratch_.w != tw || scratch_.h != th) scratch_.make(tw, th, {GL_RGBA8}, false);
@@ -179,7 +207,7 @@ void Ui::smeared(Face f, float size, float x, float y, const std::string& s, vec
         q.posUv.y = (th - q.posUv.y * scale_) / th * height();
     }
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-    quads(v, atlas(f, std::max(6, static_cast<int>(std::lround(size * scale_)))).tex, 1, 0, vec4(0));
+    quads(v, atlas(f, size).tex, 1, 0, vec4(0));
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glBindFramebuffer(GL_FRAMEBUFFER, output_);
     glViewport(0, 0, ow, oh);
@@ -189,6 +217,7 @@ void Ui::smeared(Face f, float size, float x, float y, const std::string& s, vec
 }
 
 float Ui::measure(Face f, float size, const std::string& s) {
+    letters(f, size);
     float adv = 0;
     layout(f, size, 0, 0, s, vec4(1), adv);
     return adv;
