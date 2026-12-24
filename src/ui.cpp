@@ -118,7 +118,7 @@ Ui::Atlas& Ui::atlas(Face f, int px) {
     for (;; size *= 2) {
         pixels.assign(static_cast<size_t>(size) * size, 0);
         stbtt_pack_context ctx;
-        stbtt_PackBegin(&ctx, pixels.data(), size, size, 0, 3, nullptr);
+        stbtt_PackBegin(&ctx, pixels.data(), size, size, 0, 4, nullptr);  // room for two letters both thickened: two pixels of ink from one, two of box from the next
         stbtt_PackSetSkipMissingCodepoints(&ctx, 1);
         stbtt_pack_range range{};
         range.font_size = static_cast<float>(px);
@@ -136,7 +136,7 @@ Ui::Atlas& Ui::atlas(Face f, int px) {
             if (packed[k].x1 == packed[k].x0 && stbtt_FindGlyphIndex(&info, cps[k])) full = true;
         if (!full) break;
     }
-    const float bold = std::min(cut.pen * static_cast<float>(px), 1.4f), edge = std::ceil(bold);  // there are three empty pixels between letters
+    const float bold = std::min(cut.pen * static_cast<float>(px), 1.4f), edge = std::ceil(bold);  // never over 2: there are four empty pixels between letters
     if (bold > 0) thicken(pixels, size, bold);
     for (size_t k = 0; k < cps.size(); ++k) {
         const stbtt_packedchar& c = packed[k];

@@ -1733,7 +1733,7 @@ void comeBack(Player& p, Chapter& here, const Chapter& last) {
 // From the title, the way a player would get to a scene: Begin for the first, "Choose a scene" for the rest.
 // The office finds its own way, and photographs the title as it goes.
 void choose(Player& p, int scene) {
-    if (scene == 1) return;
+    if (scene <= 1) return;
     p.wait(1);
     if (p.game.progress().under()) p.press(&Input::down);  // "Continue" comes first
     p.press(&Input::down), p.press(&Input::use);
