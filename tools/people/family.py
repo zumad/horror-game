@@ -4,7 +4,8 @@
 
 walt kneels at the curb of the well and talks. cook is Walt again, in his shirtsleeves with his back to us, and
 nancy sits at a kitchen table and drips: nobody ever sees their faces. husband is Earl from the diner, turned away
-from the counter with a mug in his hands; he wears the same skin, earl-skin.jpg. Made like the ones in make.py, and
+from the counter with a mug in his hands; he wears the same skin, earl-skin.jpg,
+laid on him by the game the way it lies on Earl (DinerPlace::buildPeople). Made like the ones in make.py, and
 written to the same place.
 """
 import os
