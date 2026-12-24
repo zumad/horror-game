@@ -124,7 +124,6 @@ void fullscreen(GLFWwindow* w, bool on) {
 int run(const Arguments& args) {
     Settings settings;
     const std::string path = settingsPath();
-    bool tuning = !args.autoplay && !std::filesystem::exists(path);  // first start: find a detail this machine can keep up with
     if (!args.autoplay) settings.load(path);
     if (args.windowed) settings.fullscreen = false;
 
@@ -183,7 +182,7 @@ int run(const Arguments& args) {
     sounds.join();
     Renderer renderer;
     if (pictures) {
-        renderer.init(args.autoplay ? 512 : 1024);
+        renderer.init(args.autoplay && args.width < 1200 ? 512 : 1024);  // small pictures are for testing, and need no more
         renderer.load(world, ui);
         renderer.load(room, ui);
         renderer.load(counter, ui);
@@ -226,6 +225,7 @@ int run(const Arguments& args) {
             glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
             stbi_flip_vertically_on_write(1);
             stbi_write_jpg(file.c_str(), width, height, 4, pixels.data(), 92);
+            if (args.stats) std::printf("%s: %d triangles\n", file.c_str(), renderer.trianglesDrawn());
         });
         glfwTerminate();
         return result;
@@ -287,7 +287,6 @@ int run(const Arguments& args) {
 
         game.update(dt, in);
         if (game.settingsChanged()) {
-            tuning = false;
             settings.save(path);
             audio.volume(settings.volume);
             audio.voices(settings.voices);
@@ -295,16 +294,15 @@ int run(const Arguments& args) {
             fullscreen(window, settings.fullscreen);
         }
         game.draw(renderer, ui, width, height, 0);
+        renderer.keepUp(dt);
         glfwSwapBuffers(window);
         if (++frames % 60 == 0) {
             const double each = (now - slow) * 1000 / 60;
             slow = now;
             if (args.stats) {
-                std::printf("%.1f ms a frame, %d triangles\n", each, renderer.trianglesDrawn());
+                std::printf("%.1f ms a frame, %.1f of them the graphics card's, at %.0f%%, %d triangles\n", each, renderer.cost(), 100 * renderer.pace(), renderer.trianglesDrawn());
                 std::fflush(stdout);
             }
-            if (tuning && frames > 60 && each > 27 && settings.detail > 0) --settings.detail;
-            else if (frames > 60 * 12) tuning = false;
         }
     }
     glfwTerminate();

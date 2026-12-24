@@ -51,6 +51,10 @@ public:
     void draw(const View& v, GLuint output);
     void groundChanged(const Place& place, bool indoors, glm::ivec4 box);
     int trianglesDrawn() const { return triangles_; }
+    // Once a frame: when the graphics card falls behind, the picture is worked out a little smaller, and at full size again when there is time.
+    void keepUp(float dt);
+    float cost() const { return cost_; }  // milliseconds of the graphics card's time for one picture
+    float pace() const { return kPace[pace_]; }
 
 private:
     struct Chunk { glm::vec3 lo, hi; GLuint first; GLsizei count; };
@@ -66,6 +70,7 @@ private:
         GLuint groundMap = 0, siltMap = 0;
         glm::vec4 groundRect{0}, siltRect{0};
         Target keyShadow, keyLive, spillShadow;
+        int seen = 0;  // when it was last drawn
         GLuint air[2] = {0, 0};
     };
 
@@ -74,15 +79,20 @@ private:
     void drawPeople(Shader& s, const View& v, const Loaded& l, const glm::mat4& viewProj);
     void drawModel(const Model& m, const glm::mat4& viewProj, bool cull);
     void makeMaterials(int size);
+    void shadeRoom(const Place& w);
     void shadeKey(const Loaded& l, Target& shadow, const glm::mat4& view, int size);
     void frameUniforms(Shader& s, const View& v);
     void roomUniforms(Shader& s, const View& v);
 
-    Shader gbuffer_, depth_, decal_, ssao_, volumetric_, lighting_, blur_, water_, fogApply_, bloom_, composite_, fxaa_;
+    Shader gbuffer_, depth_, stain_, decal_, ssao_, volumetric_, lighting_, blur_, water_, fogApply_, bloom_, composite_, fxaa_;
     std::map<const Place*, Loaded> places_;
     GLuint colors_ = 0, normals_ = 0, planeVao_ = 0, noAir_ = 0;
     Target g_, ao_, aoBlur_, fog_, fogBlur_, scene_, fogged_, film_, shadow_, mips_[5];
-    int outW_ = 0, outH_ = 0, triangles_ = 0;
+    int outW_ = 0, outH_ = 0, triangles_ = 0, drawn_ = 0;
     float frame_ = 0, renderScale_ = 1;
     glm::mat4 viewProj_{1}, shadowMat_{1};
+    static constexpr float kPace[5] = {1.0f, 0.87f, 0.76f, 0.66f, 0.57f};
+    int pace_ = 0, asked_ = 0;
+    GLuint clocks_[4] = {0, 0, 0, 0};
+    float cost_ = 0, behind_ = 0, spare_ = 0, wait_ = 0;
 };

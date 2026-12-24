@@ -224,11 +224,27 @@ void main() {
         c = mix(c, c * vec3(0.72, 0.70, 0.62), 0.30 * smoothstep(0.52, 0.86, blotch));
         a *= smoothstep(0.0, 1.5, edge + 2.5 * (noise(q * 0.12) - 0.35));
     } else if (uMode == 5) {
-        vec2 g = q * 0.42;
-        float weave = 0.5 + 0.5 * sin(g.x * 2.0 * PI) * sin(g.y * 2.0 * PI);
-        c *= 0.62 + 0.28 * weave + 0.25 * noise(q * 0.05);
-        c *= 0.6 + 0.4 * smoothstep(0.0, 14.0, edge);
-        a *= smoothstep(0.0, 1.2, edge + 1.8 * (noise(q * 0.35) - 0.4));
+        const mat2 turn = mat2(0.80, 0.60, -0.60, 0.80);
+        float worn = 0.50 * noise(turn * q * 0.011 + 3.0) + 0.30 * noise(turn * q * 0.031 + 11.0) + 0.20 * noise(q * 0.09), fuzz = noise(q * 0.9) * 0.5 + noise(turn * q * 0.45) * 0.5;
+        if (dot(vColor.rgb, vec3(1.0)) < 1.5) {  // knit: every stitch a pair of strands that lean together
+            vec2 g = q / vec2(15.0, 11.5) + 0.10 * (vec2(noise(q * 0.02), noise(q * 0.02 + 9.0)) - 0.5);
+            float x = abs(fract(g.x) - 0.5), row = fract(g.y - x * 1.35), leg = 1.0 - pow(abs(x - 0.25) / 0.25, 2.0);
+            float ply = 0.5 + 0.5 * sin((g.y * 2.6 + x * 9.0) * 2.0 * PI);
+            float up = clamp(leg, 0.0, 1.0) * (0.45 + 0.55 * sin(row * PI));
+            c *= (0.30 + 0.85 * sqrt(up)) * (0.86 + 0.14 * ply) * (0.80 + 0.40 * fuzz);
+            c = mix(c, c * vec3(0.66, 0.64, 0.56), smoothstep(0.38, 0.80, worn));
+            c *= 0.70 + 0.30 * smoothstep(0.0, 26.0, edge);
+            a *= smoothstep(0.0, 1.4, edge + 2.6 * (noise(q * 0.22) - 0.4));
+        } else {  // a woven label, and the thread that holds it
+            vec2 g = q * 0.33;
+            float over = sin(g.x * PI) * sin(g.y * PI) > 0.0 ? abs(sin(g.x * PI)) : abs(sin(g.y * PI));
+            c *= (0.72 + 0.26 * over) * (0.90 + 0.20 * fuzz) * mix(1.04, 0.86, smoothstep(0.30, 0.85, worn));
+            float along = min(p.x * uRect.z, (1.0 - p.x) * uRect.z) < min(p.y * uRect.w, (1.0 - p.y) * uRect.w) ? q.y : q.x;
+            float stitch = smoothstep(2.6, 1.2, abs(edge - 9.0)) * smoothstep(0.30, 0.42, abs(fract(along / 17.0) - 0.5));
+            c = mix(c * (1.0 - 0.35 * smoothstep(5.0, 0.0, abs(edge - 9.0))), vec3(0.055, 0.075, 0.115), 0.9 * stitch);
+            c *= 0.72 + 0.28 * smoothstep(0.0, 7.0, edge);
+            a *= smoothstep(0.0, 1.2, edge + 1.4 * (noise(q * 0.35) - 0.4));
+        }
     } else if (uMode == 7) {
         c *= wallet(p * vec2(470.0, 640.0));
         a *= smoothstep(0.0, 1.5, edge);

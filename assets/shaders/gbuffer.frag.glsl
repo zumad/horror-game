@@ -11,7 +11,7 @@ uniform vec3 uEye;
 uniform float uTime;
 uniform sampler2DArray uColors, uNormals;
 uniform sampler2D uSkin, uRelief;     // a painted face: sqrt color; bend of the surface and roughness
-uniform int uGround;               // 1: the lake bed or the room's floor, with a heightmap
+uniform int uGround;               // with a heightmap. 1: the lake bed, 2: a floor under silt that nothing has stirred
 uniform sampler2D uHeightmap;      // r: height, g: wet
 uniform vec4 uHeightmapRect;       // x0, z0, 1 / width, 1 / depth
 uniform int uLaid;                 // the room's light: 0 none, 1 in the vertices, 2 in the air
@@ -22,7 +22,7 @@ layout(location = 1) out vec4 oNormal;  // world normal, metal (-0.25: skin, -1:
 layout(location = 2) out vec3 oLaid;    // what the room lays on it
 
 // Repeats per meter, one for each layer of the material array.
-const float SCALE[29] = float[29](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0, 0.5, 0.8, 3.0, 4.0, 11.0, 9.0, 5.0, 2.0, 1.6667, 2.314815, 1.7, 1.0, 1.0);
+const float SCALE[32] = float[32](0.8, 0.55, 1.4, 1.0, 1.6, 2.4, 5.0, 0.35, 1.3, 3.0, 5.0, 4.0, 3.0, 2.2, 5.0, 1.0, 0.5, 0.8, 3.0, 4.0, 11.0, 9.0, 5.0, 2.0, 1.6667, 2.314815, 1.7, 1.0, 1.0, 1.1, 0.62, 0.45);
 
 // Cloth that is worn has been sat in, slept in and wrung out. On people only.
 uniform int uFigure;
@@ -43,7 +43,7 @@ void main() {
         oNormal = vec4(0.0, 1.0, 0.0, -2.0);
         return;
     }
-    if (vMaterial == 33) {  // a wood fire: tongues that part from it as they rise
+    if (vMaterial == 36) {  // a wood fire: tongues that part from it as they rise
         vec2 p = vLocal.xy;
         float id = vTint.x * 17.0 + vLocal.z * 40.0, wide = vTint.y, tall = vTint.z, t = uTime;
         p.x += (noise(vec3(p.x * 5.0, p.y * 5.5 - t * 1.9, id)) - 0.5) * 0.42 * p.y;
@@ -90,7 +90,9 @@ void main() {
             float id = vTint.a * 97.0, wide = fwidth(vUv.x);
             float some = noise(vec3(vUv.x * 6.0 + id, vUv.y * 1.3, id)), strand = mix(noise(vec3(vUv.x * 22.0 + id, vUv.y * 1.2, id + 3.0)), 0.5, smoothstep(0.4, 1.1, wide * 22.0));
             float fine = mix(noise(vec3(vUv.x * 64.0, vUv.y * 2.0, id + 7.0)), 0.5, smoothstep(0.4, 1.1, wide * 64.0)), edge = 1.0 - abs(vUv.x * 2.0 - 1.0);
-            if (wide < 0.45 && 0.45 * some + 0.40 * strand + 0.30 * edge < 0.20 + 0.42 * vUv.y * vUv.y) discard;
+            // A strand finer than a pixel would only be a speck in the air: there the lock stays whole.
+            if (0.45 * some + 0.40 * strand + 0.30 * edge < (0.20 + 0.42 * vUv.y * vUv.y) * (1.0 - smoothstep(0.10, 0.36, wide))) discard;
+            if (wide > mix(4.0, 0.50, smoothstep(0.30, 0.75, vUv.y))) discard;  // and its tip ends where it stops being wider than two
             color = vec4(sqrt(vTint.rgb * mix(0.55, 1.30, 0.30 * some + 0.40 * strand + 0.30 * fine) * mix(0.50, 1.10, smoothstep(0.0, 0.55, vUv.y))), 0.52 + 0.16 * fine + 0.12 * smoothstep(0.02, 0.3, wide));
             // Seen across, a strand is a cylinder: light runs along it.
             vec3 along = normalize(s + 1e-9), round = normalize(view - along * dot(view, along) + 1e-6);
@@ -98,7 +100,7 @@ void main() {
         }
         bent = transpose(mat3(uModel)) * normalize(bent);
         wet = 0.0;
-    } else if (uGround == 1) {
+    } else if (uGround > 0) {
         vec2 uv = (vWorld.xz - uHeightmapRect.xy) * uHeightmapRect.zw;
         vec2 texel = 1.0 / vec2(textureSize(uHeightmap, 0));
         bool on = all(greaterThan(uv, texel)) && all(lessThan(uv, 1.0 - texel));
@@ -124,14 +126,25 @@ void main() {
         vec2 da = mix(texture(uNormals, vec3(p, 1.0)).xy * 2.0 - 1.0, transpose(turnA) * (texture(uNormals, vec3(p3, 1.0)).xy * 2.0 - 1.0), turn);
         vec2 db = transpose(turnB) * (texture(uNormals, vec3(p2, 1.0)).xy * 2.0 - 1.0);
         da *= 1.0 - 0.8 * smoothstep(10.0, 40.0, away), db *= 1.0 - 0.7 * smoothstep(25.0, 80.0, away);
-        // No two stretches of a lake bed settle alike: pale silt, black peat, mats of dead weed.
+        // No two stretches of a lake bed settle alike: pale silt, black peat, mats of dead weed, stones where the current ran.
         // Each size of patch is turned its own way: seen along a slope, squares would show.
         vec2 q1 = mat2(0.80, 0.60, -0.60, 0.80) * vWorld.xz, q2 = mat2(0.36, 0.93, -0.93, 0.36) * vWorld.xz;
         q1 += 1.6 * vec2(noise(vec3(q2 * 0.31, 3.0)), noise(vec3(q2 * 0.31, 17.0)));
         float broad = noise(vec3(q2 * 0.13, 1.0)), patchy = noise(vec3(q1 * 0.45, 5.0)) * 0.7 + noise(vec3(q2 * 1.7, 9.0)) * 0.3;
-        color.rgb *= mix(0.72, 1.30, smoothstep(0.30, 0.72, broad));
-        color.rgb = mix(color.rgb, color.rgb * vec3(0.50, 0.62, 0.42), smoothstep(0.55, 0.70, patchy) * 0.8);
-        color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.35))) * vec3(1.55, 1.50, 1.40), smoothstep(0.56, 0.72, noise(vec3(q1 * 0.31, 13.0))) * 0.6 * (1.0 - wet));
+        vec2 pl = turnA * vWorld.xz * SCALE[30] + 0.13, ps = turnB * vWorld.xz * SCALE[31] + 0.71;
+        vec4 weed = texture(uColors, vec3(pl, 30.0)), stones = texture(uColors, vec3(ps, 31.0));
+        // What sticks up shows first at the edge of a patch, so the edge is made of twigs and stones.
+        float far = smoothstep(8.0, 45.0, away);
+        float mat_ = smoothstep(0.49, 0.57, patchy + 0.22 * (weed.g - 0.27) * (1.0 - far)) * smoothstep(1.0, 0.7, wet);
+        float bare = smoothstep(0.55, 0.62, noise(vec3(q2 * 0.27, 31.0)) * 0.75 + noise(vec3(q1 * 1.1, 37.0)) * 0.25 + 0.45 * (stones.g - 0.33) * (1.0 - far) + 0.35 * (1.0 - smoothstep(0.75, 0.93, n.y)));
+        if (uGround == 2) mat_ = bare = 0.0;
+        weed.rgb = mix(weed.rgb, textureLod(uColors, vec3(pl, 30.0), 7.0).rgb, 0.85 * far);
+        stones.rgb = mix(stones.rgb, textureLod(uColors, vec3(ps, 31.0), 7.0).rgb, 0.8 * far);
+        color = mix(mix(color, stones, bare), weed, mat_);
+        vec2 dl = transpose(turnA) * (texture(uNormals, vec3(pl, 30.0)).xy * 2.0 - 1.0), ds = transpose(turnB) * (texture(uNormals, vec3(ps, 31.0)).xy * 2.0 - 1.0);
+        da = mix(mix(da, ds * 1.25 * (1.0 - 0.8 * far), bare), dl * 1.25 * (1.0 - 0.8 * far), mat_);
+        color.rgb *= mix(0.76, 1.24, smoothstep(0.30, 0.72, broad));
+        color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.35))) * vec3(1.55, 1.50, 1.40), smoothstep(0.56, 0.72, noise(vec3(q1 * 0.31, 13.0))) * 0.6 * (1.0 - wet) * (1.0 - mat_));
         // On the banks, every level the water ever stood at has left its line.
         float bank = smoothstep(0.6, 2.2, vWorld.y);
         if (bank > 0.0) {
@@ -141,7 +154,7 @@ void main() {
             n = normalize(n + vec3(0.0, 0.6 * (smoothstep(0.55, 0.8, line) - 0.5), 0.0) * bank);
         }
         float pool = smoothstep(0.72, 0.98, wet + 0.10 * (a.a - 0.5));
-        vec2 d = (da + 0.7 * db) * (1.0 - pool) * 0.8;
+        vec2 d = (da + 0.7 * db) * (1.0 - pool) * (uGround == 2 ? 0.45 : 0.8);
         bent = normalize(vec3(n.x * (1.0 - 0.9 * pool) + d.x, n.y, n.z * (1.0 - 0.9 * pool) + d.y));
         color.a = mix(color.a, 0.42, smoothstep(0.3, 0.8, wet));
         color.a = mix(color.a, 0.045, pool);
@@ -186,6 +199,21 @@ void main() {
             bent = normalize(bent - (slope - n * dot(slope, n)));
             float used = noise(vLocal * 5.0 + 2.0), spill = smoothstep(0.62, 0.74, noise(vLocal * 11.0 + 6.0));
             color.rgb *= mix(0.80, 1.05, used) * mix(0.86, 1.04, smoothstep(0.02, 0.16, here)) * (1.0 - 0.13 * spill);
+        }
+        if (vMaterial == 8 && (uFigure == 1 || uGrime == 0.0)) {
+            // Lake mud that has been a person: black where it runs, cracked where it has dried, and full of what was in the lake.
+            vec3 q = vLocal * vec3(34.0, 2.6, 34.0) + 2.0 * noise(vLocal * 7.0);
+            float a = noise(vLocal * 6.5 + 4.0), b = noise(vLocal * 23.0 + 8.0), runs = noise(q) * 0.62 + noise(q * vec3(2.7, 1.9, 2.7) + 5.0) * 0.38;
+            float caught = smoothstep(0.50, 0.60, 0.65 * a + 0.35 * b), dry = smoothstep(0.50, 0.72, noise(vLocal * 4.1 + 17.0)) * (1.0 - caught);
+            vec3 g = vLocal * 2.3;
+            vec4 bits = w.x * texture(uColors, vec3(g.zy, 30.0)) + w.y * texture(uColors, vec3(g.xz, 31.0)) + w.z * texture(uColors, vec3(g.xy, 30.0));
+            vec3 lean = w.x * vec3(0.0, texture(uNormals, vec3(g.zy, 30.0)).yx * 2.0 - 1.0) + w.z * vec3(texture(uNormals, vec3(g.xy, 30.0)).xy * 2.0 - 1.0, 0.0);
+            color.rgb = mix(color.rgb * mix(0.62, 0.96, dry), bits.rgb * 1.05 * sqrt(vTint.rgb), 0.85 * caught);
+            bent = normalize(bent + lean * 0.9 * caught + (bent - n) * (0.5 + 0.9 * dry));
+            float run = smoothstep(0.50, 0.70, runs) * (1.0 - 0.75 * dry);
+            color.rgb *= mix(1.0, 0.42, run);
+            color.a = mix(mix(color.a, 0.92, dry), 0.24, 0.85 * run);
+            wet = max(wet * (1.0 - 0.7 * dry), 0.6 * run);
         }
         // Weather: broad stains, and a tide mark of dried mud.
         color.rgb *= mix(0.78, 1.14, noise(vWorld * vec3(0.55, 0.28, 0.55)));

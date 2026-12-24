@@ -487,7 +487,7 @@ void drownedTree(Mesh& m, vec3 p, vec3 dir, float r, float len, int depth, uint3
         way.push_back(p);
         rad.push_back(r * (1 - 0.14f * k));
     }
-    m.add(tube(way, rad, depth > 2 ? 8 : 4).paint(M_WOOD, vec3(0.42f), 0.6f));
+    m.add(tube(way, rad, depth > 2 ? 10 : depth > 0 ? 5 : 4).paint(M_BARK, vec3(0.62f), 0.45f));
     if (depth == 0) return;
     for (int k = 0; k < 3; ++k)
         drownedTree(m, way[2 + k % 3], glm::normalize(dir + 1.0f * vec3(b.range(-1, 1), b.range(-0.1f, 0.8f), b.range(-1, 1))), r * 0.52f, len * b.range(0.5f, 0.78f), depth - 1, b.next());

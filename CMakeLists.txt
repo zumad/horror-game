@@ -33,11 +33,11 @@ target_include_directories(third_party SYSTEM PUBLIC
   third_party/glm third_party/glad third_party/stb third_party/miniaudio)
 target_link_libraries(third_party PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
-# Shaders, fonts, people and footsteps are built into the executable, so the game is one file.
+# Shaders, fonts, people, surfaces and footsteps are built into the executable, so the game is one file.
 file(GLOB ASSETS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
   assets/shaders/*.glsl assets/fonts/*.ttf)
 file(GLOB BLOBS RELATIVE ${CMAKE_SOURCE_DIR} CONFIGURE_DEPENDS
-  assets/people/*.fig assets/people/*.jpg assets/sounds/*.wav assets/voices/*.mp3 assets/light/*.light)
+  assets/people/*.fig assets/people/*.jpg assets/sounds/*.wav assets/voices/*.mp3 assets/light/*.light assets/surfaces/*.jpg)
 set(EMBEDDED ${CMAKE_BINARY_DIR}/embedded_assets.cpp)
 set(EMBEDDED_RC)
 if(MSVC)

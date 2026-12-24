@@ -77,15 +77,15 @@ void World::buildScenery() {
     // ---- a swing still on its tree
     {
         const vec3 p = on(8.2f, 13.0f), bough = p + vec3(-0.75f, 2.62f, 0.1f), end = p + vec3(-2.7f, 2.95f, 0.5f);
-        solid.add(tube({p + vec3(0.16f, 1.25f, 0), p + vec3(0.06f, 1.75f, 0.02f), p + vec3(-0.25f, 2.3f, 0.05f), bough, glm::mix(bough, end, 0.5f) + vec3(0, 0.10f, 0), end}, {0.10f, 0.115f, 0.11f, 0.10f, 0.08f, 0.04f}, 9).paint(M_WOOD, vec3(0.5f), 0.7f));
+        solid.add(tube({p + vec3(0.16f, 1.25f, 0), p + vec3(0.06f, 1.75f, 0.02f), p + vec3(-0.25f, 2.3f, 0.05f), bough, glm::mix(bough, end, 0.5f) + vec3(0, 0.10f, 0), end}, {0.10f, 0.115f, 0.11f, 0.10f, 0.08f, 0.04f}, 12).paint(M_BARK, vec3(0.7f), 0.45f));
         for (int k = 0; k < 7; ++k) {
             const vec3 q = glm::mix(bough, end, 0.45f + 0.09f * k), d(rng.range(-0.9f, -0.2f), rng.range(0.1f, 0.6f), rng.range(-0.8f, 0.8f));
-            solid.add(tube({q, q + d * 0.5f, q + d * 0.9f + vec3(0, 0.12f, 0)}, {0.035f, 0.02f, 0.006f}, 6).paint(M_WOOD, vec3(0.45f), 0.7f));
+            solid.add(tube({q, q + d * 0.5f, q + d * 0.9f + vec3(0, 0.12f, 0)}, {0.035f, 0.02f, 0.006f}, 6).paint(M_BARK, vec3(0.6f), 0.45f));
         }
         const vec3 a = glm::mix(bough, end, 0.40f) + vec3(0, 0.07f, 0), b = glm::mix(bough, end, 0.70f) + vec3(0, 0.05f, 0);
         const float seat = p.y + 0.52f;
-        solid.add(tube({a, vec3(a.x - 0.02f, seat + 0.05f, a.z)}, {0.013f}, 6).paint(M_WEED, vec3(0.9f, 0.8f, 0.7f), 0.5f));
-        solid.add(tube({b, vec3(b.x + 0.02f, seat, b.z)}, {0.013f}, 6).paint(M_WEED, vec3(0.9f, 0.8f, 0.7f), 0.5f));
+        solid.add(tube({a, vec3(a.x - 0.02f, seat + 0.05f, a.z)}, {0.013f}, 6).paint(M_CANVAS, vec3(0.36f, 0.32f, 0.24f), 0.5f));
+        solid.add(tube({b, vec3(b.x + 0.02f, seat, b.z)}, {0.013f}, 6).paint(M_CANVAS, vec3(0.36f, 0.32f, 0.24f), 0.5f));
         const vec3 mid = (a + b) * 0.5f;
         solid.add(stoneBlock({0.58f, 0.035f, 0.2f}, 0.3f, 0.004f, 71, 5).paint(M_WOOD, kGrayWood, 0.4f), place({mid.x, seat, mid.z}, std::atan2(-(b.z - a.z), b.x - a.x), vec3(1), 0, 0.08f));
         solidAt(mid.x, mid.z, 0.25f);

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <glm/gtc/constants.hpp>
+
 #include "util.h"
 
 using glm::vec2;
@@ -45,6 +47,14 @@ const Thing* Place::thing(const std::string& id) const {
     for (const Thing& t : things)
         if (t.id == id) return &t;
     return nullptr;
+}
+
+void Place::stain(Stain::Kind kind, vec3 middle, float yaw, vec2 size, vec3 color) {
+    stains.push_back({kind, place(middle, yaw), size, color, static_cast<float>(stains.size() + 1)});
+}
+
+void Place::ceilingStain(Stain::Kind kind, vec3 middle, float turn, vec2 size, vec3 color) {
+    stains.push_back({kind, place(middle, turn, vec3(1), glm::half_pi<float>()), size, color, static_cast<float>(stains.size() + 1)});
 }
 
 vec2 Place::around(vec2 p, float r) const {

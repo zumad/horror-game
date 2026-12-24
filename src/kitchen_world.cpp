@@ -89,7 +89,7 @@ void KitchenPlace::build() {
 
 void KitchenPlace::buildRoom() {
     Rng rng(1957);
-    solid.add(sheet(40, 40, [](float u, float v) { return vec3(glm::mix(-kX, kX, v), 0.0012f * noise3(vec3(u * 9, v * 9, 1)), glm::mix(kBack, kFront, u)); }).smooth().paint(M_CHECK, vec3(0.90f, 0.82f, 0.62f), 0.12f));
+    solid.add(sheet(40, 40, [](float u, float v) { return vec3(glm::mix(-kX, kX, v), 0.0012f * noise3(vec3(u * 9, v * 9, 1)), glm::mix(kBack, kFront, u)); }).smooth().paint(M_CHECK, vec3(0.68f, 0.61f, 0.45f), 0.12f));
     const float t = 0.14f;
     const auto wall = [&](vec3 lo, vec3 hi) { block(solid, lo, hi, M_PLASTER, kWall, -0.7f); };
     wall({-kX - t, 0, kBack}, {-kX, kHigh, kFront}), wall({kX, 0, kBack}, {kX + t, kHigh, kFront}), wall({-kX, 0, kFront}, {kX, kHigh, kFront + t});

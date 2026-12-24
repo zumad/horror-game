@@ -19,6 +19,4 @@ Mesh ladle();                                          // the same
 Mesh flyPaper(uint32_t seed);                          // hangs from the origin, and has done its work
 Mesh radio();                                          // faces +z, 0.30 wide
 Mesh extinguisher();                                   // brass, on a bracket, its back to the wall (-z)
-Mesh drips(float wide, float tall, uint32_t seed, glm::vec3 tint);  // what ran down a wall and dried: in the xy plane, downward from y = 0
-Mesh peeling(float wide, float tall, uint32_t seed, glm::vec3 paint, glm::vec3 under);  // where the paint has let go of a wall: in the xy plane, facing +z, its middle at the origin
 Mesh crumbs(float wide, float deep, int n, uint32_t seed);

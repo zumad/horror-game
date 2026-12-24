@@ -118,7 +118,7 @@ void lakeBed(Mesh& m, const Valley& v, uint32_t seed) {
         const vec2 q = somewhere(84);
         const float r = rng.range(0.14f, 0.42f), high = rng.range(0.25f, 0.75f);
         if (v.height(q) > v.shore - 0.5f || noise3(vec3(q.x * 0.035f, 31, q.y * 0.035f)) < -0.25f) continue;
-        m.add(lathe({{r * 1.9f, -0.2f}, {r * 1.25f, high * 0.25f}, {r, high * 0.6f}, {r * 0.97f, high}, {0.0f, high + 0.03f}}, 8).paint(M_WOOD, vec3(rng.range(0.45f, 0.75f)), 0.6f),
+        m.add(lathe({{r * 1.9f, -0.2f}, {r * 1.25f, high * 0.25f}, {r, high * 0.6f}, {r * 0.97f, high}, {0.0f, high + 0.03f}}, 8).paint(M_BARK, vec3(rng.range(0.55f, 0.90f)), 0.4f),
               place(on(q.x, q.y, 0.05f), rng.range(0, 6), vec3(1, 1, rng.range(0.8f, 1.1f)), rng.range(-0.12f, 0.12f), rng.range(-0.12f, 0.12f)));
     }
     for (int k = 0; k < 520; ++k) {
@@ -132,7 +132,7 @@ void lakeBed(Mesh& m, const Valley& v, uint32_t seed) {
         const float a = rng.range(0, 6.28f), len = rng.range(2.0f, 7.0f), r = rng.range(0.08f, 0.20f);
         std::vector<vec3> way;
         for (int s = 0; s <= 4; ++s) way.push_back(on(q.x + std::cos(a) * len * (s / 4.0f - 0.5f), q.y + std::sin(a) * len * (s / 4.0f - 0.5f)) + vec3(0, r * (0.5f + 0.25f * (s % 2)), 0));
-        m.add(tube(way, {r, r * 0.92f, r * 0.8f, r * 0.7f, r * 0.55f}, 7).paint(M_WOOD, vec3(rng.range(0.45f, 0.7f)), 0.7f));
+        m.add(tube(way, {r, r * 0.92f, r * 0.8f, r * 0.7f, r * 0.55f}, 7).paint(M_BARK, vec3(rng.range(0.55f, 0.85f)), 0.5f));
     }
     // Field walls. They run straight up over everything, the way they do in this country.
     for (int k = 0; k < 9; ++k) {

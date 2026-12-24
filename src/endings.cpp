@@ -394,6 +394,7 @@ void Endings::credits(Ui& ui, float in) const {
     float y = 380;
     const std::pair<const char*, const char*> rows[] = {{"Footsteps", "Erdie and AGFX, freesound.org, CC BY 3.0. worthahep88 and Ryding, CC0"},
                                                         {"People", "made in Blender, from the MakeHuman base meshes and skins, CC0"},
+                                                        {"Surfaces", "from photographs by ambientCG and Poly Haven, CC0"},
                                                         {"Letters", "Special Elite, La Belle Aurore, Crimson Text"},
                                                         {"Everything else", "worked out by the computer it is running on"}};
     for (const auto& [what, who] : rows) {
