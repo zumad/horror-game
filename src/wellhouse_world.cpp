@@ -77,10 +77,13 @@ void World::buildGround() {
             // The channel from the overflow: smooth, a little wider than a child's shoulders.
             float best = 9, along = 0;
             const vec3 a(0, 0, -3.3f), b(-0.25f, 0, -1.75f), c = restPoint(0.15f, -0.25f, 0);
-            for (int k = 0; k <= 24; ++k) {
+            vec2 from(a.x, a.z);
+            for (int k = 1; k <= 24; ++k) {
                 const vec3 q = bezier(a, b, c, k / 24.0f);
-                const float d = glm::length(p - vec2(q.x, q.z));
-                if (d < best) best = d, along = k / 24.0f;
+                const vec2 to(q.x, q.z), way = to - from;
+                const float t = glm::clamp(glm::dot(p - from, way) / glm::dot(way, way), 0.0f, 1.0f), off = glm::length(p - from - way * t);
+                if (off < best) best = off, along = (static_cast<float>(k - 1) + t) / 24.0f;
+                from = to;
             }
             const float width = 0.17f + 0.015f * std::sin(along * 21.0f);
             const float in = 1 - ss(width * 0.55f, width, best);
