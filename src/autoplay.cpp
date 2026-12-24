@@ -99,6 +99,11 @@ struct Player {
         tick(in);
         wait(0.35f);
     }
+    // What he would say now to somebody who is getting nowhere.
+    void hint(const std::string& id) {
+        const std::string now = game.chapter().missing(game);
+        if (now != id) stuck("the hint is '" + now + "' and not '" + id + "'");
+    }
     // On the telephone: tell her, or keep it. Somebody who is only pressing her words away has not answered.
     void answer() {
         press(&Input::use);
@@ -254,6 +259,7 @@ void playDiner(Player& p) {
     for (int k = 0; k < 300 && d.state() == State::Arriving; ++k) p.tick();
     p.wait(3.5f);
     p.shot("neon");
+    p.hint("no-diner");
     p.hush();
     p.go({3.6f, 11.0f}, 0.3f);
     p.examine("dark", true);
@@ -364,8 +370,10 @@ void playDiner(Player& p) {
     p.hush();
     p.press(&Input::book);
     p.wait(0.5f);
+    p.hint("no-way");
     talk(0, "dot");
     if (d.state() != State::Told) p.stuck("she did not tell him the way");
+    p.hint(Chapter::kNothing);
     p.go({3.2f, 0.76f}, 0.2f);
     p.go({3.85f, 1.2f}, 0.2f);
     p.look({3.95f, 1.10f, 2.27f});
@@ -543,6 +551,7 @@ void playWellHouse(Player& p) {
     p.examine("stove", true);
     p.look({0, 4.0f, -60});
     p.shot("town");
+    p.hint("no-wellhouse");
     p.go({-6.0f, -6.0f});
     p.go({-6.4f, 8.0f});
     p.go({1.7f, 7.6f});
@@ -554,6 +563,7 @@ void playWellHouse(Player& p) {
     p.wait(1.5f);
     p.look({0, 0.5f, -0.5f});
     p.shot("room");
+    p.hint("");
     p.go({0.55f, 1.5f});
     p.examine("well", true);
 
@@ -610,6 +620,7 @@ void playWellHouse(Player& p) {
     p.answer();
     if (g.story().stage() != Stage::Called) p.stuck("the call did not end");
     p.hush();
+    p.hint("no-street");
     if (glm::distance(vec2(g.wellhouse().figure()), g.position()) > 3.0f) p.stuck("nobody is standing behind Walt");
     p.look({g.wellhouse().figure().x, 1.35f, g.wellhouse().figure().y});
     p.shot("behind-you");
@@ -678,6 +689,7 @@ void playPostOffice(Player& p) {
     p.go({-0.5f, -14}, 0.3f);
     p.look({-6, 1.4f, -14});
     p.shot("post-office");
+    p.hint("no-post");
     p.go({-3.3f, -14}, 0.2f);
     p.go({-5.6f, -14}, 0.2f);
     p.wait(2);
@@ -688,6 +700,7 @@ void playPostOffice(Player& p) {
     stand("phone", {-6.45f, -12.4f});
     stand("clock", {-6.4f, -13.6f});
     stand("counter", {-6.4f, -15.2f});
+    p.hint("no-register");
     stand("tally", {p.find("tally").eye.x, p.find("tally").at.z});
     p.go({-6.4f, -11.2f}, 0.2f);
     p.go({-8.4f, -11.2f}, 0.2f);
@@ -724,6 +737,7 @@ void playPostOffice(Player& p) {
     p.press(&Input::back);
     p.wait(1);
     if (h.handling()) p.stuck("cannot let go of the lock");
+    p.hint("no-luck");
     p.look(p.find("cashdrawer").at);
     p.tick();
     p.press(&Input::use);
@@ -788,6 +802,7 @@ void playPostOffice(Player& p) {
     p.hush();
     p.go({-0.5f, -16.2f}, 0.3f);
     p.examine("small", true);
+    p.hint("no-school");
     p.go({-3.0f, -11}, 0.4f);
     p.go({-3.3f, 8}, 0.6f);
     p.go({-3.3f, 14}, 0.6f);
@@ -843,6 +858,7 @@ void playSchool(Player& p) {
     p.go({5.2f, 6.0f}, 0.2f);
     p.examine("meetinghouse", true);
     p.go({0, 6.0f}, 0.15f);
+    p.hint("no-school");
     p.examine("schooldoor");
     p.wait(2);
     p.shot("door-open");
@@ -854,6 +870,7 @@ void playSchool(Player& p) {
     p.look({0, 1.25f, -3.8f});
     until("the telephone never rang", 12, [&] { return h.ringing(); });
     p.shot("howard");
+    p.hint("no-answer");
     // He can look about while it rings.
     stand("frames", {0.85f, -0.35f});
     aisle(1, -2.25f);
@@ -883,6 +900,7 @@ void playSchool(Player& p) {
     }
     p.hush();
     if (g.story().stage() != Stage::Searching) p.stuck("the sentence came before the watch");
+    p.hint("no-watch");
     p.go({0.0f, -2.25f}, 0.12f);
     p.examine("watch-open", true);
     p.wait(0.5f);
@@ -907,6 +925,7 @@ void playSchool(Player& p) {
     p.hush();
 
     // She is still on the line.
+    p.hint("no-word");
     p.go({2.1f, -3.65f}, 0.15f);
     p.look(p.find("phone").at);
     p.tick();

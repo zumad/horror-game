@@ -13,6 +13,7 @@ using glm::vec4;
 
 namespace {
 constexpr float kPi = 3.14159265f, kEye = 1.68f, kRadius = 0.24f;
+constexpr float kPatience = 80;  // seconds of getting nowhere before he says what is missing
 
 float reading(const std::string& s) { return 1.5f + 0.058f * static_cast<float>(s.size()); }
 bool inside(vec4 box, vec2 p) { return p.x >= box.x && p.y >= box.y && p.x <= box.x + box.z && p.y <= box.y + box.w; }
@@ -112,6 +113,7 @@ void Game::begin(Chapter& c) {
     gap_ = 0;
     reasonHint_ = false;
     stuck_ = 0;
+    patience_ = kPatience;
     dread_ = fade_ = flicker_ = shaken_ = 0;
     placeAge_ = 0;
     exposure_ = 1.6f;
@@ -240,8 +242,13 @@ void Game::play(float dt, const Input& in) {
 
     walk(dt, in);
     if (story_.stage() == Stage::Reasoning && !reasonHint_) reasonHint_ = true;
+    if (noteAge_ < 1) patience_ = kPatience;
     if (noteAge_ < 1 || book_) stuck_ = 0;
-    else if (lines_.empty() && !leaning_ && !choosing() && !chapter_->held() && !chapter_->handling() && (stuck_ += dt) > 80) stuck_ = 0, nudging_ = nudge();
+    else if (lines_.empty() && !leaning_ && !choosing() && !chapter_->held() && !chapter_->handling() && (stuck_ += dt) > patience_) {
+        stuck_ = 0;
+        nudging_ = nudge();
+        if (nudging_) patience_ = std::min(1.6f * patience_, 240.0f);  // nobody wants to be told a third time
+    }
     Chapter* now = chapter_;
     chapter_->update(*this, dt);
     if (chapter_ == now && screen_ == Screen::Playing) compose(dt);

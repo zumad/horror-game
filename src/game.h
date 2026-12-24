@@ -227,7 +227,7 @@ private:
     int gap_ = 0, menuItem_ = 0, wasOn_ = 0;  // the menu before this one was left at
     bool reasonHint_ = false;
     bool nudge();  // says what is still missing. False when there is nothing to name
-    float stuck_ = 0;  // seconds since anything new was found
+    float stuck_ = 0, patience_ = 0;  // seconds since anything new was found, and how many before he says something
     bool nudging_ = false;  // what is being said is only a hint
 
     float clock_ = 0, titleAge_ = 0, placeAge_ = 0;

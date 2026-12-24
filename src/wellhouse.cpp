@@ -182,7 +182,7 @@ void WellHouse::update(Game& g, float dt) {
     // Sound of the place.
     const vec3 ear = g.eye();
     const bool in = World::indoors(ear);
-    entered_ |= in;
+    entered_ |= World::indoors(vec3(g.position().x, 1, g.position().y));
     const float toWell = glm::length(ear - vec3(0, 0.4f, 0));
     const float hush = stage == Stage::Solved && sinceStage_ > 100 ? 0.06f : 1.0f;
     Ambience a;
