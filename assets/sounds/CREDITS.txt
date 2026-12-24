@@ -18,5 +18,7 @@ By Kenney (https://kenney.nl), from his RPG Audio, Impact Sounds and UI Audio pa
 
 china-*, cloth-*, door-*, earth-*, iron-3, keys-2, keys-3, latch-*, page-*, shut-1, shut-3, sole-*
 
+Made for the game with Qwen3-TTS, like the voices (tools/voices/sounds.json): laugh-*, gasp-1
+
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
