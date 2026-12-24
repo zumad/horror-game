@@ -378,8 +378,8 @@ void MeetingPlace::buildPorch() {
         const mat4 at = place({0, 2.90f, wall + 0.055f});
         solid.add(stoneBlock({2.30f, 0.56f, 0.13f}, 0.05f, 0.006f, 1741, 12).paint(M_STONE, vec3(0.92f, 0.92f, 0.88f), 0.45f), at);
         const vec3 cut = vec3(0.012f);
-        decals.push_back({"HARKEN, 1741", at * place({-0.79f, 0.035f, 0.068f}), 0.165f, cut});
-        decals.push_back({"HE THAT HATH EARS TO HEAR", at * place({-1.05f, -0.175f, 0.068f}), 0.105f, cut});
+        decals.push_back({"HARKEN, 1741", at * place({-0.815f, 0.035f, 0.068f}), 0.165f, cut});
+        decals.push_back({"HE THAT HATH EARS TO HEAR", at * place({-1.005f, -0.170f, 0.068f}), 0.098f, cut});
         things.push_back({"stone", {0, 2.90f, wall + 0.12f}, 0.60f, 4.4f, {0.05f, 2.35f, wall + 2.35f}, true, false});
     }
     // Two doors, folded back against the wall.
