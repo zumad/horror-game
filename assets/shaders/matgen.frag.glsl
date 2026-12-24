@@ -65,7 +65,7 @@ void main() {
         c = mix(c, vec3(0.42, 0.40, 0.42), 0.7 * wear);
         r = 0.32;
     } else if (uLayer == 11) {  // leather
-        vec2 cr = cells(uv, 48.0, 111.0);
+        vec2 cr = cells(uv, 104.0, 111.0);
         float grain = smoothstep(0.0, 0.25, cr.y - cr.x), big = tfbm(uv, 5.0, 5, 112.0);
         h = 0.5 * grain + 0.4 * big;
         c = mix(vec3(0.070, 0.034, 0.018), vec3(0.21, 0.115, 0.062), big) * (0.7 + 0.3 * grain);
