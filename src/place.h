@@ -19,8 +19,9 @@ struct Heightmap {
     float cell() const { return (hi.x - lo.x) / static_cast<float>(w); }
     bool contains(glm::vec2 p) const { return p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y; }
     float height(glm::vec2 p) const;
-    // Presses a boot into the ground. Returns the touched texels as x0, y0, x1, y1.
-    glm::ivec4 boot(glm::vec2 at, float yaw, bool left, float depth);
+    // Presses a boot into the ground. A print that has had days to fill holds water: 1 is full.
+    // Returns the touched texels as x0, y0, x1, y1.
+    glm::ivec4 boot(glm::vec2 at, float yaw, bool left, float depth, float water = 0);
 };
 
 struct Decal {

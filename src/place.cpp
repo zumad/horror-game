@@ -19,7 +19,7 @@ float Heightmap::height(vec2 p) const {
     return glm::mix(glm::mix(at(x, y), at(x + 1, y), f.x), glm::mix(at(x, y + 1), at(x + 1, y + 1), f.x), f.y);
 }
 
-glm::ivec4 Heightmap::boot(vec2 at, float yaw, bool left, float depth) {
+glm::ivec4 Heightmap::boot(vec2 at, float yaw, bool left, float depth, float water) {
     const vec2 fwd(-std::sin(yaw), -std::cos(yaw)), right(-fwd.y, fwd.x);
     const vec2 mid = at + right * (left ? -0.09f : 0.09f);
     const vec2 size = (hi - lo) / vec2(w, h);
@@ -38,7 +38,7 @@ glm::ivec4 Heightmap::boot(vec2 at, float yaw, bool left, float depth) {
             const float tread = heel * 0.04f < sole * 0.06f ? 0.0f : 0.12f * ss(0.2f, 0.8f, std::sin(u * 190.0f));
             glm::vec2& c = data[static_cast<size_t>(y) * w + x];
             c.x += depth * (-press * (1.0f - tread) + 0.28f * rim);
-            c.y = std::max(c.y, press * glm::clamp(depth * 22.0f, 0.0f, 0.95f));
+            c.y = std::max(c.y, press * glm::clamp(std::max(depth * 22.0f, water), 0.0f, 0.95f));
         }
     return box;
 }

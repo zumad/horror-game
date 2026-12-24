@@ -249,15 +249,15 @@ void SchoolPlace::buildGround() {
             ground.data[static_cast<size_t>(y) * ground.w + x] = {h, glm::clamp(0.35f + 0.65f * pool, 0.0f, 1.0f)};
         }
     // Howard went in. That is the last of his tracks.
-    const auto track = [](Heightmap& map, std::vector<vec2> way, float depth) {
+    const auto track = [](Heightmap& map, std::vector<vec2> way, float depth, float water) {
         bool left = false;
         for (size_t k = 0; k + 1 < way.size(); ++k) {
             const vec2 d = way[k + 1] - way[k];
             const int steps = std::max(1, static_cast<int>(glm::length(d) / 0.62f));
-            for (int s = 0; s < steps; ++s, left = !left) map.boot(way[k] + d * (static_cast<float>(s) / steps), std::atan2(-d.x, -d.y) + 0.06f * noise3(vec3(s, k, 0)), left, depth);
+            for (int s = 0; s < steps; ++s, left = !left) map.boot(way[k] + d * (static_cast<float>(s) / steps), std::atan2(-d.x, -d.y) + 0.06f * noise3(vec3(s, k, 0)), left, depth, water);
         }
     };
-    track(ground, {{0.8f, 19}, {0.5f, 12}, {0.1f, 6.2f}}, 0.026f);
+    track(ground, {{0.8f, 19}, {0.5f, 12}, {0.1f, 6.2f}}, 0.026f, 0.95f);
 
     silt.lo = {-kX - 0.1f, kBack - 0.1f};
     silt.hi = {kX + 0.1f, kFront + 0.1f};
@@ -273,7 +273,7 @@ void SchoolPlace::buildGround() {
             h -= 0.02f * bell(p.x / 0.5f) * ss(-2.4f, 3.0f, p.y);  // worn thin up the middle
             silt.data[static_cast<size_t>(y) * silt.w + x] = {h, 0.30f + 0.65f * ss(-0.02f, -0.30f, low - 0.2f * ss(0.5f, 3.0f, p.x))};
         }
-    track(silt, {{0.0f, 4.0f}, {0.1f, -1.9f}, {1.05f, -2.7f}, {1.0f, -4.2f}, {0.35f, -4.3f}}, 0.012f);
+    track(silt, {{0.0f, 4.0f}, {0.1f, -1.9f}, {1.05f, -2.7f}, {1.0f, -4.2f}, {0.35f, -4.3f}}, 0.012f, 0);
 
     const float s = 0.25f;
     terrain = sheet(static_cast<int>(size.y / s), static_cast<int>(size.x / s), [&](float u, float v) {

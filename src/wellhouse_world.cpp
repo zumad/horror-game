@@ -61,7 +61,7 @@ void World::buildGround() {
     bool left = false;
     for (float z = 40.2f; z > 4.1f; z -= 0.64f, left = !left) {
         const float yaw = std::atan2(pathX(z) - pathX(z - 0.6f), 0.6f);
-        ground.boot({pathX(z) * ss(4, 9, z), z}, yaw + 0.06f * noise3(vec3(z)), left, 0.034f);
+        ground.boot({pathX(z) * ss(4, 9, z), z}, yaw + 0.06f * noise3(vec3(z)), left, 0.034f, 0.95f);
     }
 
     silt.lo = {-4, -4};
