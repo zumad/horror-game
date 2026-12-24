@@ -16,6 +16,7 @@ WellHouse::WellHouse(World& world) : world_(world), cleanGround_(world.ground), 
 }
 
 void WellHouse::enter(Game& g) {
+    world_.pillars.resize(pillar_ + 1);  // whoever else stood here has gone
     world_.ground = cleanGround_;
     world_.silt = cleanSilt_;
     if (g.renderer()) {

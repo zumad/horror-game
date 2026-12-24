@@ -46,6 +46,7 @@ private:
     SchoolPlace &ruin_, &lesson_;
     Heightmap cleanGround_, cleanSilt_;
     size_t things_;
+    std::vector<Glow> glows_;     // the ruin's own, before the last scene lit it its own way
 
     Lake lake_ = Lake::Away;
     float since_ = 0;             // the lake last changed its mind

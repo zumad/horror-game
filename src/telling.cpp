@@ -65,6 +65,7 @@ void Telling::enter(Game& g) {
     if (g.meetinghouse().reported()) turns_.push_back("echo-meeting");
     turns_.push_back("nancy");
     crowd();
+    g.postoffice().emptied();  // the ones who stood in the road have gone to the kerb with the rest
     const vec3 him(ruin_.seat * vec4(ruin_.eyes, 1));
     ruin_.glows = {{him + vec3(0.7f, 0.9f, 1.3f), vec3(0.85f, 1.10f, 1.20f)}};  // what comes in where the roof is off
     g.stand({0.12f, 6.7f});
