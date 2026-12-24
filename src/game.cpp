@@ -634,6 +634,7 @@ void Game::choose(int item, int direction) {
     if (screen_ != Screen::Options && direction != 1) return;
     const Does does = menuItems()[static_cast<size_t>(item)].does;
     if (does == Does::Back && direction != 1) return;
+    if (does == Does::Again || does == Does::Leave || does == Does::Title) audio_.stopAll();  // no siren over the title
     audio_.play(Sound::Click, 0.35f, 1.3f);
     hot_.clear();
     const auto to = [&](Screen s) { wasOn_ = item, screen_ = s, menuItem_ = 0; };
