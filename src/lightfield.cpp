@@ -312,7 +312,9 @@ void Lightfield::solve(const Place& place, int rays, int steps) {
         now[1][k] = vec3(greatLight(from[k], out[k]));
         const float other = greatLight(base - out[k] * 0.004f, -out[k]);
         const bool shade = std::any_of(bulbs.begin(), bulbs.end(), [&](const Bulb& b) { return glm::distance(b.at, base) < 0.16f; });
-        if (!shade && bright(there) + now[1][k].x < 0.05f * (bright(behind) + other)) {  // a thin thing, made facing the other way
+        const auto near = [&](float side, float far) { return tree.cast(base + out[k] * (side * 0.004f), out[k] * side, far, true).which != ~0u; };
+        const bool lies = near(-1, 0.06f), under = near(1, 0.06f) && !near(-1, 0.30f);  // cloth on a bed has one side only, whichever way it was made
+        if (!shade && !lies && (under || bright(there) + now[1][k].x < 0.05f * (bright(behind) + other))) {  // a thin thing, made facing the other way
             out[k] = -out[k];
             from[k] = base + out[k] * 0.004f;
             direct[k] = lamps(from[k], out[k], dice, tries);
