@@ -271,19 +271,30 @@ float weight(float t, float at, float rise, float fall) {  // pressing down, the
     const float in = std::min(1.0f, (t - at) / rise);
     return in * in * (3 - 2 * in) * std::exp(-std::max(0.0f, t - at - rise) / fall);
 }
+// One long rub out of short sounds: many small windows on them, over one another, as loud as pull says.
+void smear(Buffer& on, const char* name, float pitch, float grain, float gain, Noise& n, const std::function<float(float)>& pull) {
+    Buffer from[3];
+    for (int k = 0; k < 3; ++k) from[k] = asLoud(slowed(recording(name, k), pitch), 0.1f);
+    const size_t size = static_cast<size_t>(grain * kRateF);
+    const float length = static_cast<float>(on.size()) / kRateF - grain;
+    for (float t = 0; t < length; t += grain * n.range(0.15f, 0.35f)) {
+        const Buffer& b = from[std::min(2, static_cast<int>(n.range(0, 3)))];
+        const float a = gain * pull(t) * n.range(0.6f, 1.2f);
+        if (a <= 0 || b.size() <= size) continue;
+        const size_t rest = std::min(b.size() - size, static_cast<size_t>(0.35f / pitch * kRateF));
+        const size_t skip = std::min(rest, static_cast<size_t>(n.range(0, static_cast<float>(rest)))), at = static_cast<size_t>(t * kRateF);
+        for (size_t i = 0; i < size; ++i) on[at + i] += a * b[skip + i] * (0.5f - 0.5f * std::cos(2 * kPi * static_cast<float>(i) / static_cast<float>(size)));
+    }
+}
 // Something heavy and wet, pulled a yard through mud, with a stop in the middle.
 Buffer drag(uint32_t seed) {
     Noise n(seed);
-    Buffer out;
-    const float slip = n.range(0.95f, 1.15f);
-    int k = static_cast<int>(seed);
-    for (float t = 0.05f; t < 2.5f; t += n.range(0.09f, 0.16f), ++k) {  // it goes a hand's breadth at a time
-        const float pull = weight(t, 0.0f, 0.30f, 0.30f) + 0.85f * weight(t, slip + 0.10f, 0.28f, 0.36f);
-        if (pull < 0.04f) continue;
-        lay(out, slowed(recording("earth", k, 5), n.range(0.40f, 0.55f)), t, pull * n.range(0.5f, 1.0f), 0.06f, 0.35f);
-        lay(out, slowed(recording("water", k), n.range(0.35f, 0.50f)), t, 0.3f * pull * n.range(0.5f, 1.0f), 0.15f, 0.40f);
-    }
-    return asLoud(without(soften(std::move(out), 5500), 110), 0.142f);
+    const float slip = n.range(1.15f, 1.35f);
+    const auto pull = [slip](float t) { return weight(t, 0.0f, 0.60f, 0.30f) + 0.85f * weight(t, slip, 0.55f, 0.40f); };
+    Buffer out(static_cast<size_t>(3.5f * kRateF), 0.0f);
+    smear(out, "water", n.range(0.55f, 0.65f), 0.08f, 1.0f, n, pull);
+    smear(out, "sand", n.range(0.45f, 0.55f), 0.16f, 0.3f, n, pull);
+    return asLoud(without(soften(std::move(out), 5000), 90), 0.142f);
 }
 // A brass wheel, dropping into its notch.
 Buffer dial() {
