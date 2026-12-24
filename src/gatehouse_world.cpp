@@ -174,7 +174,10 @@ void GatehousePlace::buildGround() {
         const float h = hill(p);
         if (h < 1.3f || (p.y < 3 && p.x > -4)) continue;
         const float tall = rng.range(6, 13);
-        solid.add(conifer(tall, tall * rng.range(0.16f, 0.23f), rng), place({p.x, kYard + 0.6f * h - 0.3f, p.y}, rng.range(0, 6), vec3(1), rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
+        // How near he can come to it, across the wire.
+        const float off = glm::length(glm::max(glm::max(vec2(-9.0f, 2.0f) - p, p - vec2(10.0f, 13.0f)), vec2(0)));
+        const float broad = tall * rng.range(0.16f, 0.23f);
+        solid.add(conifer(tall, broad, rng, off < 1.8f ? 2 : off < 10 ? 1 : 0), place({p.x, kYard + 0.6f * h - 0.3f, p.y}, rng.range(0, 6), vec3(1), rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
     }
     for (int k = 0; k < 90; ++k) {  // dead grass along the foot of it
         const vec2 p(rng.range(-9, 12), rng.range(2.6f, 14));

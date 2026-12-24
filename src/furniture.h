@@ -18,7 +18,7 @@ void telephone(Mesh& set, Mesh& receiver);
 // An army field set in its leather case, 0.21 wide. Faces +z.
 void fieldTelephone(Mesh& set, Mesh& receiver);
 Mesh coat();  // on a hook at the origin, 1.12 long
-Mesh conifer(float tall, float wide, Rng& rng, bool near = false);  // near: somebody will stand under it
+Mesh conifer(float tall, float wide, Rng& rng, int near = 0);  // near: 1 across a yard, 2 close enough to touch
 // A black Ford of 1949, nose at +z, wheels on y = 0. The lenses are only drawn when it is awake.
 // The passenger's door is a piece of its own, shut where it is.
 struct Sedan {

@@ -239,31 +239,52 @@ Mesh coat() {
     return m;
 }
 
-Mesh conifer(float tall, float wide, Rng& rng, bool near) {
+Mesh conifer(float tall, float wide, Rng& rng, int near) {
     Rng own(rng.next());
     for (int k = 0; k < 4; ++k) rng.next();
     Mesh tree;
-    tree.add(tube({{0, 0, 0}, {own.range(-0.01f, 0.01f) * tall, tall * 0.6f, own.range(-0.01f, 0.01f) * tall}, {0, tall * 0.99f, 0}}, {tall * 0.013f, tall * 0.008f, tall * 0.001f}, near ? 7 : 4, false));
+    tree.add(tube({{0, 0, 0}, {own.range(-0.01f, 0.01f) * tall, tall * 0.6f, own.range(-0.01f, 0.01f) * tall}, {0, tall * 0.99f, 0}}, {tall * 0.013f, tall * 0.008f, tall * 0.001f}, near ? 9 : 4, false));
     // Boughs all the way up it, sagging, no two the same length. A few have died back.
-    const int whorls = near ? 26 : 15, each = near ? 8 : 6;
-    const auto frond = [&](vec3 root, vec3 out, vec3 side, float len, float w, float sag) {
-        const uint32_t k = static_cast<uint32_t>(tree.v.size());
-        const vec3 mid = root + out * len * 0.55f + vec3(0, 0.02f * len, 0), tip = root + out * len + vec3(0, -sag * len, 0), up = glm::normalize(vec3(0, 1, 0) + out * 0.5f);
-        for (vec3 p : {root, mid - side * w - vec3(0, sag * len * 0.6f, 0), tip, mid + side * w - vec3(0, sag * len * 0.6f, 0)}) tree.v.push_back({p, up});
-        for (uint32_t q : {0u, 1u, 2u, 0u, 2u, 3u}) tree.i.push_back(k + q);
+    const int whorls = near == 2 ? 30 : near ? 22 : 15, each = near ? 7 : 6;
+    const auto tri = [&](vec3 a, vec3 b, vec3 c, vec3 up) {
+        for (vec3 p : {a, b, c}) tree.i.push_back(static_cast<uint32_t>(tree.v.size())), tree.v.push_back({p, up});
     };
     for (int s = 0; s < whorls; ++s) {
         const float a = (static_cast<float>(s) + own.f() * 0.6f) / static_cast<float>(whorls), y = tall * (0.10f + 0.88f * a), r = wide * 1.12f * std::pow(1.02f - a, 0.85f) * own.range(0.72f, 1.10f), turn = own.range(0, 6.28f);
         for (int b = 0; b < each; ++b) {
             const float way = turn + 6.283f * (static_cast<float>(b) + own.range(-0.3f, 0.3f)) / static_cast<float>(each), len = r * own.range(0.45f, 1.15f), sag = own.range(0.15f, 0.55f);
             if (own.f() < 0.08f) continue;
-            const vec3 out(std::cos(way), 0, std::sin(way)), side(-out.z, 0, out.x), root(0, y + 0.04f * tall * (1 - a), 0);
-            if (!near) frond(root, out, side, len, len * 0.42f, sag);
-            else {
-                frond(root, out, side, len, len * 0.20f, sag);
-                for (float e : {-1.0f, 1.0f})
-                    for (float at : {0.25f, 0.5f}) frond(root + out * len * at - vec3(0, sag * len * at * 0.8f, 0), glm::normalize(out + side * e * 0.9f), glm::normalize(side - out * e * 0.9f), len * (0.72f - 0.55f * at), len * 0.09f, sag);
+            const vec3 out(std::cos(way), 0, std::sin(way)), side(-out.z, 0, out.x), root(0, y + 0.04f * tall * (1 - a), 0), up = glm::normalize(vec3(0, 1, 0) + out * 0.5f);
+            // It leaves the trunk level, hangs, and lifts a little again at the very end.
+            const auto on = [&](float t) { return root + out * (len * t) + vec3(0, len * (0.10f * t - sag * t * t * (1.25f - 0.25f * t) + 0.06f * t * t * t), 0); };
+            if (!near) {
+                const vec3 mid = root + out * len * 0.55f + vec3(0, 0.02f * len, 0), tip = root + out * len + vec3(0, -sag * len, 0), drop(0, sag * len * 0.6f, 0);
+                tri(root, mid - side * len * 0.42f - drop, tip, up), tri(root, tip, mid + side * len * 0.42f - drop, up);
+                continue;
             }
+            const int n = near == 2 ? std::max(5, static_cast<int>(len * 11)) : 5;
+            if (own.f() < 0.07f * (1.2f - a)) {  // bare wood
+                tri(on(0) - vec3(0, 0.012f, 0), on(0) + vec3(0, 0.012f, 0), on(0.8f), side);
+                continue;
+            }
+            tri(on(0) - side * 0.016f, on(0) + side * 0.016f, on(1), up), tri(on(0) - vec3(0, 0.014f, 0), on(0) + vec3(0, 0.014f, 0), on(0.9f), side);
+            for (int k = 0; k <= n; ++k)
+                for (float e : {-1.0f, 1.0f}) {
+                    const float t = 0.12f + 0.88f * (static_cast<float>(k) + own.range(-0.3f, 0.3f)) / static_cast<float>(n), wide_ = std::sin(PI * std::pow(glm::clamp(t, 0.0f, 1.0f), 0.62f)) * 0.42f + 0.05f;
+                    const float l = len * wide_ * own.range(0.65f, 1.2f);
+                    const vec3 from = on(std::min(t, 1.0f)), go = glm::normalize(out * own.range(0.55f, 1.0f) + side * e + vec3(0, own.range(-0.55f, -0.05f), 0)), tip = from + go * l;
+                    const vec3 broad = glm::normalize(glm::cross(go, up)), hang(0, -own.range(0.02f, 0.10f) * l, 0);
+                    const float w = near == 2 ? std::min(0.030f + 0.05f * l, 0.05f) : 0.10f * l + 0.02f;
+                    const vec3 belly = glm::mix(from, tip, 0.45f) + hang;
+                    tri(from, belly - broad * w, tip, up), tri(from, tip, belly + broad * w, up);
+                    if (near < 2) continue;
+                    // What grows out of that, and the needles on it.
+                    for (float at : {0.35f, 0.68f})
+                        for (float f : {-1.0f, 1.0f}) {
+                            const vec3 q = glm::mix(from, tip, at) + hang * 0.8f;
+                            tri(q - go * 0.016f, q + go * 0.016f, q + glm::normalize(go * 0.9f + broad * f + vec3(0, -0.25f, 0)) * l * (0.62f - 0.5f * at) * own.range(0.7f, 1.2f), up);
+                        }
+                }
         }
     }
     return tree.paint(M_WEED, vec3(0.30f, 0.42f, 0.30f), 0.2f);

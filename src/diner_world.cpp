@@ -701,7 +701,7 @@ void DinerPlace::buildOutside() {
         const vec2 p = behind ? vec2(rng.range(-40, 40), rng.range(-38, -7)) : vec2(rng.range(-60, 60), rng.range(24, 60));
         if (!behind && std::abs(p.x) < 13) continue;
         const float t = (p.y - 17) / 78, foot = behind ? kLot + 0.32f * std::max(0.0f, -4.5f - p.y) - 0.5f : kLot - 46 * std::max(0.0f, t) - 1.0f, tall = rng.range(6, 13);
-        solid.add(conifer(tall, tall * rng.range(0.16f, 0.23f), rng, behind && p.y > -22), place({p.x, foot, p.y}, rng.range(0, 6), kOne, rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
+        solid.add(conifer(tall, tall * rng.range(0.16f, 0.23f), rng, behind && p.y > -22 ? 1 : 0), place({p.x, foot, p.y}, rng.range(0, 6), kOne, rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
     }
     for (int k = 0; k < 60; ++k) {  // stones and dead grass at the edges
         const vec2 p(rng.range(-15, 15), rng.f() < 0.5f ? rng.range(17.0f, 17.9f) : rng.range(2.5f, 2.9f));
@@ -896,7 +896,7 @@ void DinerPlace::buildTelephone() {
     for (int k = 0; k < 4; ++k) {  // its name, on every side of the roof
         const mat4 side = box_ * glm::rotate(mat4(1), k * PI / 2, vec3(0, 1, 0)) * place({0, high + 0.13f, r + 0.062f});
         solid.add(box({0.86f, 0.15f, 0.006f}).paint(M_ENAMEL, vec3(0.60f, 0.58f, 0.48f), 0.2f), side);
-        write("TELEPHONE", side * place({-0.335f, -0.036f, 0.006f}), 0.100f, vec3(0.035f, 0.05f, 0.12f));
+        write("TELEPHONE", side * place({-0.300f, -0.030f, 0.006f}), 0.084f, vec3(0.035f, 0.05f, 0.12f));
     }
     pillars.push_back({booth.x, booth.z, 0.56f});
 }
