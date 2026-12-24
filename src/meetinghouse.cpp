@@ -105,7 +105,9 @@ void Meetinghouse::targets(const Game& g, std::vector<Thing>& out) const {
     if (taken_) out.push_back({"taken", hollow_.small.at + vec3(0, 0.80f, 0), 0.42f, 2.2f, {}, false, true});
     if (!rope_.his && !rope_.chest && !rope_.ring) out.push_back({"coil", {1.20f, 0.50f, -1.12f}, 0.30f, 1.9f, {}, false, true});
     const vec3 lid = P::kChest + vec3(0, P::kChestH, 0), over = lid + vec3(0.16f, 0.86f, 0.78f);
-    if (bar_) out.push_back({seen(g, "chest") ? "bar" : "chest", lid, 0.40f, 1.9f, over, !seen(g, "chest"), true});
+    if (bar_ && !seen(g, "chest")) out.push_back({"chest", lid, 0.40f, 1.9f, over, true, true});
+    else if (g.eye().y > 0.5f) return;  // from the edge of the pool he can see it, and that is all
+    else if (bar_) out.push_back({"bar", lid, 0.40f, 1.9f, over, false, true});
     else if (!pulp_ && !(rope_.his && !rope_.chest)) out.push_back({"pulp", lid, 0.40f, 1.9f, over, true, true});
     else if (!rope_.chest && (rope_.his || rope_.ring)) out.push_back({"hook-chest", lid, 0.40f, 1.9f, {}, false, true});
     else if (!pulp_) out.push_back({"pulp", lid, 0.40f, 1.9f, over, true, true});

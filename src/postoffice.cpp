@@ -127,6 +127,8 @@ bool PostOffice::use(Game& g, const std::string& id) {
 }
 
 std::string PostOffice::prompt(const Game& g, const std::string& id) const {
+    const bool behind = g.eye().x < P::kCounter0;
+    if ((id == "counter" && behind) || (id == "cashdrawer" && !behind)) return "";  // one is for customers, the other is under the counter
     return id == "phone" && g.story().stage() == Stage::Ringing ? "Answer the telephone" : Chapter::prompt(g, id);
 }
 
