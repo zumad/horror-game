@@ -390,8 +390,8 @@ void Endings::overlay(const Game&, Ui& ui) {
 
 void Endings::credits(Ui& ui, float in) const {
     const float cx = ui.width() / 2;
-    ui.centered(Face::Type, 60, cx, 220, "What the Water Was Told", alpha(kPale, in));
-    float y = 360;
+    ui.centered(Face::Type, 60, cx, 160, "What the Water Was Told", alpha(kPale, in));
+    float y = 275;
     const std::pair<const char*, const char*> rows[] = {{"Voices", "made from written descriptions with Qwen3-TTS, Apache 2.0. Nobody's was copied"},
                                                         {"Sounds", "built from recordings by Erdie, AGFX, bennstir and HazMatt, CC BY 3.0, and by Kenney, worthahep88, Ryding, mhtaylor67, Yuval and iankath, CC0"},
                                                         {"People", "made in Blender, from the MakeHuman base meshes and skins, CC0"},
