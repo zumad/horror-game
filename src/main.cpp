@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 
@@ -72,6 +74,9 @@ void onButton(GLFWwindow*, int button, int action, int) {
 struct Arguments {
     bool autoplay = false, windowed = false, stats = false;
     int width = 1280, height = 720;
+    std::string light;  // work out the light of the rooms and leave it in this folder
+    int rays = 512;
+    std::string room;  // which one to work out, or nothing for all of them
     AutoplayOptions auto_;
 };
 
@@ -82,9 +87,15 @@ Arguments parse(int argc, char** argv) {
         const auto next = [&] { return k + 1 < argc ? std::string(argv[++k]) : std::string(); };
         if (s == "--autoplay") a.autoplay = true;
         else if (s == "--hold-back") a.auto_.holdBack = true;
+        else if (s == "--scene") a.auto_.scene = std::atoi(next().c_str());
+        else if (s == "--answer") a.auto_.answer = next();
         else if (s == "--shots") a.auto_.shots = next();
+        else if (s == "--only") a.auto_.only = next();
         else if (s == "--sound") a.auto_.sound = next();
         else if (s == "--windowed") a.windowed = true;
+        else if (s == "--light") a.light = next();
+        else if (s == "--rays") a.rays = std::atoi(next().c_str());
+        else if (s == "--room") a.room = next();
         else if (s == "--stats") a.stats = true;
         else if (s == "--size") {
             if (std::sscanf(next().c_str(), "%dx%d", &a.width, &a.height) != 2) a.width = 1280, a.height = 720;
@@ -113,7 +124,6 @@ void fullscreen(GLFWwindow* w, bool on) {
 int run(const Arguments& args) {
     Settings settings;
     const std::string path = settingsPath();
-    bool tuning = !args.autoplay && !std::filesystem::exists(path);  // first start: find a detail this machine can keep up with
     if (!args.autoplay) settings.load(path);
     if (args.windowed) settings.fullscreen = false;
 
@@ -145,17 +155,60 @@ int run(const Arguments& args) {
     glfwSwapBuffers(window);
     glfwPollEvents();
 
-    // The world and the sounds are made from scratch at every start, side by side.
+    // The places and the sounds are made from scratch at every start, side by side.
     World world;
+    OfficePlace room;
+    DinerPlace counter;
+    GatehousePlace yard;
+    StreetPlace street;
+    SchoolPlace ruin(false), lesson(true);
+    MeetingPlace hollow(false), meeting(true);
+    HalePlace home;
+    KitchenPlace kitchen;
     Audio audio;
     std::thread sounds([&] { audio.start(!args.autoplay); });
+    const bool pictures = !args.autoplay || !args.auto_.shots.empty();
+    std::thread midnight([&] { counter.build(); });
+    std::thread uphill([&] { street.build(); });
+    std::thread top([&] { ruin.build(), lesson.build(), home.build(); });
+    std::thread hill([&] { hollow.build(), meeting.build(), kitchen.build(); });
     world.build();
+    room.build();
+    yard.build();
+    midnight.join();
+    uphill.join();
+    top.join();
+    hill.join();
     sounds.join();
     Renderer renderer;
-    const bool pictures = !args.autoplay || !args.auto_.shots.empty();
-    if (pictures) renderer.init(world, ui, args.autoplay ? 512 : 1024);
-    Game game(world, audio, pictures ? &renderer : nullptr, settings);
+    if (pictures) {
+        renderer.init(args.autoplay && args.width < 1200 ? 512 : 1024);  // small pictures are for testing, and need no more
+        renderer.load(world, ui);
+        renderer.load(room, ui);
+        renderer.load(counter, ui);
+        renderer.load(yard, ui);
+        renderer.load(street, ui);
+        renderer.load(ruin, ui);
+        renderer.load(lesson, ui);
+        renderer.load(hollow, ui);
+        renderer.load(meeting, ui);
+        renderer.load(home, ui);
+        renderer.load(kitchen, ui);
+    }
+    Office office(room);
+    Diner diner(counter);
+    Gatehouse gatehouse(yard);
+    WellHouse wellhouse(world);
+    PostOffice postoffice(street);
+    School school(ruin, lesson);
+    Meetinghouse meetinghouse(hollow, meeting);
+    Hale hale(home, hollow);
+    Telling telling(world, street, ruin);
+    Endings endings(room, counter, yard, kitchen);
+    Game game({office, diner, gatehouse, wellhouse, postoffice, school, meetinghouse, hale, telling, endings}, audio, pictures ? &renderer : nullptr, settings);
     audio.volume(settings.volume);
+    audio.voices(settings.voices);
+    audio.weather(settings.weather);
 
     if (args.autoplay) {
         Target frame;
@@ -164,7 +217,7 @@ int run(const Arguments& args) {
             frame.make(width, height, {GL_RGBA8}, false);
             std::filesystem::create_directories(args.auto_.shots);
         }
-        const int result = autoplay(game, world, audio, args.auto_, [&](const std::string& file) {
+        const int result = autoplay(game, audio, args.auto_, [&](const std::string& file) {
             game.draw(renderer, ui, width, height, frame.fbo);  // twice: some panels learn their size from the frame before
             game.draw(renderer, ui, width, height, frame.fbo);
             std::string pixels(static_cast<size_t>(width) * height * 4, '\0');
@@ -172,6 +225,7 @@ int run(const Arguments& args) {
             glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
             stbi_flip_vertically_on_write(1);
             stbi_write_jpg(file.c_str(), width, height, 4, pixels.data(), 92);
+            if (args.stats) std::printf("%s: %d triangles\n", file.c_str(), renderer.trianglesDrawn());
         });
         glfwTerminate();
         return result;
@@ -233,22 +287,22 @@ int run(const Arguments& args) {
 
         game.update(dt, in);
         if (game.settingsChanged()) {
-            tuning = false;
             settings.save(path);
             audio.volume(settings.volume);
+            audio.voices(settings.voices);
+            audio.weather(settings.weather);
             fullscreen(window, settings.fullscreen);
         }
         game.draw(renderer, ui, width, height, 0);
+        renderer.keepUp(dt);
         glfwSwapBuffers(window);
         if (++frames % 60 == 0) {
             const double each = (now - slow) * 1000 / 60;
             slow = now;
             if (args.stats) {
-                std::printf("%.1f ms a frame, %d triangles\n", each, renderer.trianglesDrawn());
+                std::printf("%.1f ms a frame, %.1f of them the graphics card's, at %.0f%%, %d triangles\n", each, renderer.cost(), 100 * renderer.pace(), renderer.trianglesDrawn());
                 std::fflush(stdout);
             }
-            if (tuning && frames > 60 && each > 27 && settings.detail > 0) --settings.detail;
-            else if (frames > 60 * 12) tuning = false;
         }
     }
     glfwTerminate();
@@ -256,9 +310,31 @@ int run(const Arguments& args) {
 }
 }  // namespace
 
+// For whoever changes a room: its lamps, worked out in full.
+static int light(const std::string& folder, int rays, const std::string& room) {
+    Lightfield::again = rays;
+    std::filesystem::create_directories(folder);
+    const auto keep = [&](Place& place) {
+        if (!place.light.any()) return;
+        const std::string all = place.light.pack();
+        std::ofstream(folder + "/" + place.light.name + ".light", std::ios::binary).write(all.data(), static_cast<std::streamsize>(all.size()));
+        std::printf("%s: %zu points, %zu bytes\n", place.light.name.c_str(), place.light.laid.size() / 8, all.size());
+    };
+    const auto wanted = [&](const char* name) { return room.empty() || room == name; };
+    if (wanted("office")) { OfficePlace p; p.build(); keep(p); }
+    if (wanted("gatehouse")) { GatehousePlace p; p.build(); keep(p); }
+    if (wanted("school")) { SchoolPlace p(true); p.build(); keep(p); }
+    if (wanted("meetinghouse")) { MeetingPlace p(true); p.build(); keep(p); }
+    if (wanted("hale")) { HalePlace p; p.build(); keep(p); }
+    if (wanted("kitchen")) { KitchenPlace p; p.build(); keep(p); }
+    if (wanted("diner")) { DinerPlace p; p.build(); keep(p); }
+    return 0;
+}
+
 int main(int argc, char** argv) {
     try {
-        return run(parse(argc, argv));
+        const Arguments args = parse(argc, argv);
+        return args.light.empty() ? run(args) : light(args.light, args.rays, args.room);
     } catch (const std::exception& e) {
         complain(e.what());
         return 1;

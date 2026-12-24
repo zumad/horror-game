@@ -22,10 +22,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ninja-build xvfb libgl1-mesa-dri libgl-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
       - run: ctest --test-dir build --output-on-failure
-      - name: Play the scene from start to finish, with both answers on the telephone
+      - name: Play from start to finish, with both answers on each telephone and all three to the well
         run: |
           xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --size 960x540 --shots shots
-          xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --hold-back
+          xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --hold-back --answer kept
+          xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --scene 9 --answer false --size 960x540 --shots shots/false
+          xvfb-run -a ./build/WhatTheWaterWasTold --autoplay --scene 10 --answer kept --size 960x540 --shots shots/kept
       - uses: actions/upload-artifact@v7
         if: always()
         with:

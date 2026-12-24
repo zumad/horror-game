@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 #include <unordered_map>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -57,9 +58,15 @@ Mesh& Mesh::add(const Mesh& m, const mat4& t) {
     const uint32_t base = static_cast<uint32_t>(v.size());
     const mat3 nm = glm::transpose(glm::inverse(mat3(t)));
     const bool flip = glm::determinant(mat3(t)) < 0;
+    float turned[3];  // the grain goes round with the wood
+    for (int k = 0; k < 3; ++k) {
+        const vec3 a = glm::abs(vec3(t[k]));
+        turned[k] = a.y > std::max(a.x, a.z) * 1.001f ? -1.0f : a.z > a.x * 1.001f ? -2.0f : 0.0f;
+    }
     for (Vertex x : m.v) {
         x.p = vec3(t * glm::vec4(x.p, 1));
         x.n = glm::normalize(nm * x.n);
+        if (x.bend <= 0 && (static_cast<int>(x.material) == M_WOOD || static_cast<int>(x.material) == M_VARNISH)) x.bend = turned[static_cast<int>(-x.bend)];
         v.push_back(x);
     }
     for (size_t k = 0; k + 2 < m.i.size(); k += 3) {
@@ -75,6 +82,11 @@ Mesh& Mesh::paint(Material m, vec3 tint, float wet) {
         x.material = static_cast<float>(m);
         x.tint = glm::vec4(tint, wet);
     }
+    return *this;
+}
+
+Mesh& Mesh::grain(Grain g) {
+    for (Vertex& x : v) x.bend = -static_cast<float>(g);
     return *this;
 }
 
@@ -222,7 +234,8 @@ Mesh tube(const std::vector<vec3>& path, const std::vector<float>& radius, int s
                 m.i.push_back(e ? b : a);
             }
         }
-    return m;
+    const vec3 way = glm::abs(path.back() - path.front());  // the grain of a pole runs along it, not round it
+    return m.grain(way.y > std::max(way.x, way.z) ? Mesh::Up : way.z > way.x ? Mesh::Deep : Mesh::Across);
 }
 
 Mesh lathe(const std::vector<vec2>& profile, int sides) {
@@ -286,14 +299,8 @@ Mesh sheet(int nu, int nv, const std::function<vec3(float, float)>& f) {
     return m.smooth();
 }
 
-Mesh surface(const std::function<float(vec3)>& sdf, vec3 lo, vec3 hi, float cell) {
-    const glm::ivec3 n = glm::ivec3(glm::ceil((hi - lo) / cell)) + 1;
-    std::vector<float> d(static_cast<size_t>(n.x) * n.y * n.z);
+static Mesh nets(const std::vector<float>& d, glm::ivec3 n, vec3 lo, float cell) {
     auto at = [&](int x, int y, int z) -> size_t { return (static_cast<size_t>(z) * n.y + y) * n.x + x; };
-    for (int z = 0; z < n.z; ++z)
-        for (int y = 0; y < n.y; ++y)
-            for (int x = 0; x < n.x; ++x) d[at(x, y, z)] = sdf(lo + vec3(x, y, z) * cell);
-
     Mesh m;
     std::vector<uint32_t> id(d.size(), 0);
     for (int z = 0; z + 1 < n.z; ++z)
@@ -342,6 +349,60 @@ Mesh surface(const std::function<float(vec3)>& sdf, vec3 lo, vec3 hi, float cell
     return m.smooth();
 }
 
+static glm::ivec3 gridSize(vec3 lo, vec3 hi, float cell) { return glm::ivec3(glm::ceil((hi - lo) / cell)) + 1; }
+
+Mesh surface(const std::function<float(vec3)>& sdf, vec3 lo, vec3 hi, float cell) {
+    const glm::ivec3 n = gridSize(lo, hi, cell);
+    std::vector<float> d;
+    d.reserve(static_cast<size_t>(n.x) * n.y * n.z);
+    for (int z = 0; z < n.z; ++z)
+        for (int y = 0; y < n.y; ++y)
+            for (int x = 0; x < n.x; ++x) d.push_back(sdf(lo + vec3(x, y, z) * cell));
+    return nets(d, n, lo, cell);
+}
+
+// Shares out n pieces of work that have nothing to do with each other.
+static void spread(int n, const std::function<void(int)>& work) {
+    const int hands = std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, 16);
+    std::vector<std::thread> crew;
+    for (int h = 1; h < hands; ++h)
+        crew.emplace_back([&, h] {
+            for (int k = h; k < n; k += hands) work(k);
+        });
+    for (int k = 0; k < n; k += hands) work(k);
+    for (std::thread& t : crew) t.join();
+}
+
+Mesh sculpt(const std::function<float(vec3)>& sdf, vec3 lo, vec3 hi, float cell) {
+    constexpr int kBlock = 4, kRun = 512;
+    const glm::ivec3 n = gridSize(lo, hi, cell);
+    std::vector<float> d(static_cast<size_t>(n.x) * n.y * n.z);
+    const float clear = 0.87f * kBlock * cell * 1.4f;  // half a block's diagonal, and some
+    spread((n.z + kBlock - 1) / kBlock, [&](int slab) {
+        for (int by = 0; by < n.y; by += kBlock)
+            for (int bx = 0; bx < n.x; bx += kBlock) {
+                const glm::ivec3 b(bx, by, slab * kBlock), e = glm::min(b + kBlock, n);
+                const float middle = sdf(lo + (vec3(b) + (kBlock - 1) * 0.5f) * cell);
+                const bool far = std::abs(middle) > clear;
+                for (int z = b.z; z < e.z; ++z)
+                    for (int y = b.y; y < e.y; ++y)
+                        for (int x = b.x; x < e.x; ++x) d[(static_cast<size_t>(z) * n.y + y) * n.x + x] = far ? middle : sdf(lo + vec3(x, y, z) * cell);
+            }
+    });
+    Mesh m = nets(d, n, lo, cell);
+    const float h = cell * 0.55f;
+    spread(static_cast<int>(m.v.size() / kRun) + 1, [&](int run) {
+        for (size_t k = static_cast<size_t>(run) * kRun; k < std::min(m.v.size(), static_cast<size_t>(run + 1) * kRun); ++k) {
+            Vertex& v = m.v[k];
+            vec3 slope(0);  // four corners of a tetrahedron are enough
+            for (const vec3 c : {vec3(1, -1, -1), vec3(-1, -1, 1), vec3(-1, 1, -1), vec3(1, 1, 1)}) slope += c * sdf(v.p + c * h);
+            const float l = glm::length(slope);
+            if (l > h * 0.4f) v.n = slope / l;
+        }
+    });
+    return m;
+}
+
 float sdCapsule(vec3 p, vec3 a, vec3 b, float ra, float rb) {
     const vec3 pa = p - a, ba = b - a;
     const float h = glm::clamp(glm::dot(pa, ba) / glm::dot(ba, ba), 0.0f, 1.0f);
@@ -351,6 +412,11 @@ float sdCapsule(vec3 p, vec3 a, vec3 b, float ra, float rb) {
 float sdRoundBox(vec3 p, vec3 half, float r) {
     const vec3 q = glm::abs(p) - half + r;
     return glm::length(glm::max(q, vec3(0))) + std::min(std::max({q.x, q.y, q.z}), 0.0f) - r;
+}
+
+float sdEllipsoid(vec3 p, vec3 r) {
+    const float a = glm::length(p / r), b = glm::length(p / (r * r));
+    return b > 1e-6f ? a * (a - 1) / b : -std::min({r.x, r.y, r.z});
 }
 
 float smin(float a, float b, float k) {

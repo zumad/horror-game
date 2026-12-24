@@ -2,9 +2,63 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+
+std::string voiceName(const Line& line) {
+    if (std::none_of(line.text.begin(), line.text.end(), [](unsigned char c) { return std::isalnum(c); })) return "";
+    const char* who[] = {"vo", "walt", "helen", "dot", "earl", "harry", "howard", "boy", "girl", "edith", "girl", "walt", "lorraine", "child"};  // Nancy is the girl by the window; what the well gives back to Walt is his own
+    uint32_t hash = 2166136261u;  // FNV-1a
+    for (unsigned char c : line.text) hash = (hash ^ c) * 16777619u;
+    std::string name = who[static_cast<size_t>(line.who)];
+    int words = 0;
+    bool gap = true;
+    for (unsigned char c : line.text) {  // the first few words, for whoever has to find the file
+        if (c == '\'') continue;
+        if (!std::isalnum(c)) gap = true;
+        else {
+            if (gap && ++words > 4) break;
+            if (gap) name += '-';
+            gap = false;
+            name += static_cast<char>(std::tolower(c));
+        }
+    }
+    char tail[12];
+    std::snprintf(tail, sizeof tail, "-%08x", static_cast<unsigned>(hash));
+    return name + tail;
+}
+
+const std::vector<const SceneScript*>& allScripts() {
+    static const std::vector<const SceneScript*> all = {&officeScript(), &dinerScript(), &gatehouseScript(), &wellhouseScript(), &postScript(), &schoolScript(), &meetingScript(), &haleScript(), &tellingScript()};
+    return all;
+}
+
+std::vector<Line> spokenLines(const SceneScript& s) {
+    std::vector<Line> all;
+    std::set<std::string> had;
+    const auto add = [&](const std::vector<Line>& lines) {
+        for (const Line& l : lines)
+            if (const std::string name = voiceName(l); !name.empty() && had.insert(name).second) all.push_back(l);
+    };
+    add(s.arrival);
+    add(s.talk);
+    for (const ExamineDef& e : s.examines) add(e.lines);
+    for (const auto& a : s.asides) add(a.second);
+    for (const Gap& g : s.finding.gaps) add({{Voice::Walt, g.objection}});
+    add(s.finding.onSolved);
+    add(s.call.opening);
+    for (const CallChoice& c : s.call.choices) add(c.lines);
+    add(s.call.closing);
+    add(s.stairFlooded);
+    add(s.leaving);
+    add(s.notYet);
+    add(s.addUp);
+    return all;
+}
 
 Story::Story(const SceneScript& script)
-    : script_(&script), selected_(script.finding.gaps.size(), -1) {}
+    : script_(&script), finding_(script.finding.carried ? FindingState::Solved : FindingState::Hidden), selected_(script.finding.gaps.size(), -1) {}
 
 const ExamineDef* Story::find(const std::string& id) const {
     for (const ExamineDef& e : script_->examines)
@@ -19,9 +73,9 @@ std::vector<Line> Story::examine(const std::string& id) {
 
     if (stage_ == Stage::Searching) {
         const auto& needs = script_->finding.needs;
-        if (std::all_of(needs.begin(), needs.end(), [&](const std::string& n) { return examined(n); })) {
-            stage_ = Stage::Reasoning;
-            finding_ = FindingState::Open;
+        if (!needs.empty() && std::all_of(needs.begin(), needs.end(), [&](const std::string& n) { return examined(n); })) {
+            stage_ = script_->finding.carried ? Stage::Solved : Stage::Reasoning;
+            if (!script_->finding.carried) finding_ = FindingState::Open;
         }
     }
     return def->lines;

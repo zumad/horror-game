@@ -2,6 +2,7 @@
 #pragma once
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -10,7 +11,8 @@
 
 enum class Face { Type, Hand, Serif, Italic };
 enum class Ink { Screen, Paper };                       // how letters sit on what is behind them
-enum class Panel { Flat = 0, Paper = 4, Cloth = 5, Lead = 6 };
+enum class Panel { Flat = 0, Paper = 4, Cloth = 5, Lead = 6, Crayon = 8, Pencil = 9, Map = 10 };
+enum class Print { Wallet = 7, Wall = 12, Thing = 13 };  // a picture in assets: carried about for years, on a wall, or the thing itself
 
 class Ui {
 public:
@@ -20,7 +22,9 @@ public:
     static constexpr float height() { return 1080.0f; }
     float scale() const { return scale_; }
 
-    void panel(Panel kind, float x, float y, float w, float h, glm::vec4 color);
+    // clear: 1 for somebody who has worked out who is in it. Only the wallet and the drawing care.
+    void panel(Panel kind, float x, float y, float w, float h, glm::vec4 color, float clear = 0);
+    void print(const std::string& file, float x, float y, float w, float h, glm::vec4 color, Print kind = Print::Wall, float clear = 0);
     // y is the baseline. Returns the width drawn.
     float text(Face f, float size, float x, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen, float faded = 0);
     void centered(Face f, float size, float cx, float y, const std::string& s, glm::vec4 color, Ink ink = Ink::Screen);
@@ -43,6 +47,7 @@ private:
 
     std::string files_[4];
     std::map<std::pair<int, int>, Atlas> atlases_;
+    std::map<std::string, GLuint> prints_;
     Shader shader_;
     GLuint vao_ = 0, vbo_ = 0, output_ = 0;
     Target scratch_;

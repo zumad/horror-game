@@ -4,14 +4,44 @@ A single-player horror and detective game set in 1957. A private eye is hired to
 engineer who walked out onto the bed of a drained reservoir, where a town used to be.
 No combat. You look, you write down what you know, and somebody on the telephone wants to hear it.
 
-This is the first playable scene, the well house. It takes five to ten minutes.
+It can be played from the first telephone call to the end, in about an hour, and there are three ends.
+In the office the telephone rings and
+Walt Dunning takes the case. At the diner in New Harken three people tell him nobody is missing. At the
+gatehouse on the dam he goes through the missing man's desk. In the well house he finds out what kind of
+case it is. On Main Street, or what the water left of it, he is not the only one standing around. In the
+schoolroom somebody is waiting for him, and the water comes back. In the meetinghouse there is a bell that
+brings it and sends it away again, and a chest that only opens when it is there. At the Hale place there is
+a fire lit, supper on the table, and a child's box that opens for the right three numbers. Then he goes back
+down to the well, and this time it wants to hear something only he can tell it.
+
+![The office](docs/office.jpg)
+
+![The diner](docs/diner.jpg)
+
+![The gatehouse](docs/gatehouse.jpg)
+
+![What is left of Harken](docs/harken.jpg)
 
 ![The well](docs/room.jpg)
+
+![Main Street](docs/street.jpg)
+
+![The schoolroom](docs/school.jpg)
+
+![The schoolroom, with the lake in it](docs/lesson.jpg)
+
+![The meetinghouse](docs/meetinghouse.jpg)
+
+![The meetinghouse, with the lake in it](docs/meeting.jpg)
+
+![The Hale place](docs/hale.jpg)
+
+![The telling](docs/telling.jpg)
 
 ## Play
 
 Run `WhatTheWaterWasTold.exe`. It is one file and needs a graphics card with OpenGL 3.3.
-Wear headphones. The voices are subtitles only for now.
+Wear headphones. Everybody speaks, and there are subtitles.
 
 | | |
 |---|---|
@@ -39,30 +69,75 @@ from Linux, add `-DCMAKE_TOOLCHAIN_FILE=cmake/mingw.cmake`.
 
 ```
 ctest --test-dir build -C Release           # the rules of the case
-WhatTheWaterWasTold --autoplay              # plays the whole scene by itself, fails if it cannot finish
+WhatTheWaterWasTold --autoplay              # plays every scene by itself, fails if it cannot finish
 WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 ```
 
-`--hold-back` gives the other answer on the telephone, `--sound file.wav` records what is heard,
-`--windowed --stats` prints frame times.
+`--scene 2` plays only the second scene, `--hold-back` gives the other answers on the telephone,
+`--answer told`, `kept` or `false` is what it says to the well at the end, `--scene 10` plays only what comes of that,
+`--only inside,porch` takes only the pictures with those names, `--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
 ## How it is put together
 
 | | |
 |---|---|
 | `src/story.*` | the rules: what is noticed, what it adds up to, what the well has been told. No graphics |
-| `src/wellhouse_script.cpp` | every word of the scene |
-| `src/wellhouse_world.*` | the place, modelled in code |
-| `src/geometry.*` | the tools it is modelled with |
-| `src/game.*` | walking, looking, the notebook, the telephone, the menus |
-| `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
-| `src/audio.*` | every sound, synthesized at start-up |
+| `src/*_script.cpp` | every word of each scene |
+| `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
+| `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*`, `src/meeting_world.*`, `src/hale_world.*`, `src/kitchen_world.*` | the places, modelled in code. The school and the meetinghouse are there twice: as ruins, and as they were |
+| `src/furniture.*`, `src/clutter.*` | what more than one place has: chairs, telephones, trees; ashtrays, crates, peeling paint, rags |
+| `src/lightfield.*`, `assets/light/` | the light in the rooms, worked out beforehand (see below) |
+| `src/valley.*` | the valley every outdoor scene stands in: hills, woods, the lake bed, the dam, the town on the ridge |
+| `src/scenery.cpp`, `src/ruins.*` | what is left of the town, near and far |
+| `tools/people/`, `assets/people/` | everybody in it, made in Blender by scripts ([how](tools/people/README.md)), and what comes out |
+| `src/figure.*`, `src/told.*` | those people in the game: they stand, breathe, blink, look and talk |
+| `src/geometry.*` | the tools they are modelled with |
+| `src/chapter.h` | what a scene is: a place, its words, and what happens there |
+| `src/office.*`, `src/diner.*`, `src/gatehouse.*`, `src/wellhouse.*`, `src/postoffice.*`, `src/school.*`, `src/meetinghouse.*`, `src/hale.*`, `src/telling.*` | what happens in each scene |
+| `src/endings.*` | the three ways it ends |
+| `src/keepsakes.*` | the four things with her in them, blurred until he knows her name |
+| `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
+| `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, stains, film grain |
+| `assets/surfaces/`, `tools/surfaces/` | wood, stone, plaster, rust, mud: made from photographs ([how](tools/surfaces/README.md)) |
+| `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
+| `assets/voices/`, `tools/voices/` | every spoken line, and how to record a new one ([how](tools/voices/README.md)) |
 | `src/autoplay.*` | the player that tests it |
 
-There are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the surfaces, the light, the voices and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
-A new scene needs a script like `wellhouse_script.cpp`, a place like `wellhouse_world.cpp`, and the
-events in `Game::events`, which still belong to this scene and will be split out with the second one.
+A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
+`src/office.*` is the shorter one to start from.
 
+## Light in the rooms
+
+The office, the diner, the gatehouse, the Hale place, the kitchen, and the schoolroom and meetinghouse when the lake is in them,
+are lit by their lamps, and by everything their lamps shine on. That takes minutes to work out, so it is done once and kept in `assets/light/`, a value for every
+point of the room. Dirt is laid on at the same time, where it gathers: a place says where in `lay()`.
+After changing the shape or color of anything in one of them, work it out again:
+
+```
+cd path/to/repository
+WATER_ASSETS=. build/WhatTheWaterWasTold --light assets/light                # all of them, 512 rays from each point
+WATER_ASSETS=. build/WhatTheWaterWasTold --light assets/light --room diner --rays 40   # one of them, for a quick look
+```
+
+If the file does not fit the room, the game says so when it starts and works out a rough one itself.
+
+What ran down a wall, soaked through a ceiling or came off with the paint is not in there: a place asks for it with `stain()`,
+and it can be moved without working out the light again.
+
+## Speed
+
+The game asks the graphics card how long each picture took. When that is longer than a sixtieth of a second for a while, it draws
+at a slightly smaller size and scales up; when there is time to spare, it goes back. `--stats` prints both.
+Shadow maps are made when a place is first seen, and only the last four places keep theirs.
+
+## Where things come from
+
+The people start from MakeHuman's base body and its photographs of skin, which are in the public domain (CC0).
+The surfaces are made from photographs by ambientCG and Poly Haven, in the public domain (CC0) too: [which ones](tools/surfaces/README.md).
+The voices are made with Qwen3-TTS (Apache 2.0) from written descriptions; no real person was copied.
+The footsteps are cut from recordings by Erdie and AGFX (CC BY 3.0), worthahep88 and Ryding (CC0), changed as
+[the credits](assets/sounds/CREDITS.txt) say.
 Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.

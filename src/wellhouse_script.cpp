@@ -8,6 +8,7 @@ SceneScript build() {
     SceneScript s;
     s.place = "The well house";
     s.time = "Harken, 3.20am";
+    s.book = "Pask, H.    the well house";
     s.arrival = {
         {VO, "Two hundred steps down, and then there weren't any more."},
         {VO, "Somewhere out here was a man named Howard Pask. His wife wanted him back. She'd said the well house was the first thing I'd come to."},
@@ -29,6 +30,17 @@ SceneScript build() {
         {"phone", "Look at the telephone",
          {{WALT, "Army field set. Pask strung these for the survey."}, {WALT, "Nothing on the line. Not even a hum."}},
          "", ""},
+        {"transit", "Look at the instrument",
+         {{WALT, "Surveyor's transit. Still level."}, {WALT, "A man who's running out on his wife packs up his tools."}},
+         "", ""},
+        {"truck", "Look at the truck",
+         {{WALT, "They hauled a whole town up that hill in trucks like this one."},
+          {VO, "This one didn't make it. The door was open, like somebody had just stepped out."}},
+         "", ""},
+        {"swing", "Look at the swing",
+         {{WALT, "Twenty-nine years under water, and the ropes held."}}, "", ""},
+        {"stove", "Look at the stove",
+         {{WALT, "No house. No walls. Kettle's still on."}}, "", ""},
         {"stair", "Look back at the stair",
          {{VO, "I'd come down for a man. I wasn't going back up without one."}}, "", ""},
 
@@ -98,6 +110,14 @@ SceneScript build() {
           {HELEN, "Of course you are. Howard said you used to be a very good policeman."},
           {HELEN, "The post office is on your left, going up."}},
          false},
+    };
+
+    s.asides = {
+        {"no-lead", {{WALT, "Not yet. Somebody cut that strip of lead off the door. I want a look at it."}}},
+        {"no-floor", {{WALT, "Not yet. I never looked at the floor in there. Floors remember who's been in."}}},
+        {"no-overflow", {{WALT, "Not yet. There's a hole in the far wall of that well house, down low."}}},
+        {"no-answer", {{WALT, "There's a telephone ringing back there."}}},
+        {"no-sweater", {{WALT, "Not yet. There was a sweater in there. A kid's."}}},
     };
 
     s.stairFlooded = {{VO, "There was water over the bottom steps. There hadn't been. I never heard it come."}};

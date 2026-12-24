@@ -3,3 +3,5 @@ dist/
 shots/
 *.log
 settings.ini
+__pycache__/
+tools/voices/out/

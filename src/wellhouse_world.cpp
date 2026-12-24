@@ -2,44 +2,25 @@
 
 #include <algorithm>
 #include <cmath>
-#include <thread>
 
 #include <glm/gtc/matrix_transform.hpp>
+
+#include "furniture.h"
+#include "ruins.h"
+#include "told.h"
+#include "util.h"
+#include "valley.h"
 
 using glm::mat4;
 using glm::vec2;
 using glm::vec3;
+using glm::vec4;
 
 namespace {
 constexpr float PI = 3.14159265f;
 
-float ss(float a, float b, float x) { return glm::smoothstep(a, b, x); }
-
 // A point in the room: angle 0 is the door, a quarter turn is +x.
 vec3 polar(float angle, float r, float y = 0) { return {std::sin(angle) * r, y, std::cos(angle) * r}; }
-
-float pathX(float z) { return 0.55f * std::sin(z * 0.16f) + 0.6f * ss(20, 40, z); }
-
-template <class F>
-void rows(int n, F f) {
-    const int threads = std::max(1u, std::min(8u, std::thread::hardware_concurrency()));
-    std::vector<std::thread> pool;
-    for (int t = 0; t < threads; ++t)
-        pool.emplace_back([=] {
-            for (int y = t; y < n; y += threads) f(y);
-        });
-    for (auto& t : pool) t.join();
-}
-
-float broadGround(vec2 p) {
-    float h = 0.14f * fbm(vec3(p.x * 0.22f, 3.0f, p.y * 0.22f), 3);
-    h += -0.42f * ss(9, 27, p.y);                          // down to the dam
-    h += 0.02f * std::max(0.0f, -6.0f - p.y);              // up toward Main Street
-    h += 0.09f * std::pow(std::abs(p.x) / 11.0f, 2.0f);    // banks either side
-    h -= 0.05f * std::exp(-std::pow((p.x - pathX(p.y)) / 0.9f, 2.0f)) * ss(4, 8, std::abs(p.y));
-    const float d = std::max(std::abs(p.x), std::abs(p.y));
-    return h * ss(3.6f, 6.5f, d);
-}
 
 // Where the child lies: middle, and the direction along the wall.
 const float kRestAngle = -PI * 0.61f;
@@ -56,38 +37,7 @@ vec3 bezier(vec3 a, vec3 b, vec3 c, float t) {
 
 // ---------------------------------------------------------------- heightmaps
 
-float Heightmap::height(vec2 p) const {
-    const vec2 g = glm::clamp((p - lo) / (hi - lo), 0.0f, 1.0f) * vec2(w, h) - 0.5f;
-    const int x = glm::clamp(static_cast<int>(std::floor(g.x)), 0, w - 2);
-    const int y = glm::clamp(static_cast<int>(std::floor(g.y)), 0, h - 2);
-    const vec2 f = glm::clamp(g - vec2(x, y), 0.0f, 1.0f);
-    auto at = [&](int a, int b) { return data[static_cast<size_t>(b) * w + a].x; };
-    return glm::mix(glm::mix(at(x, y), at(x + 1, y), f.x), glm::mix(at(x, y + 1), at(x + 1, y + 1), f.x), f.y);
-}
 
-glm::ivec4 Heightmap::boot(vec2 at, float yaw, bool left, float depth) {
-    const vec2 fwd(-std::sin(yaw), -std::cos(yaw)), right(-fwd.y, fwd.x);
-    const vec2 mid = at + right * (left ? -0.09f : 0.09f);
-    const vec2 size = (hi - lo) / vec2(w, h);
-    glm::ivec4 box(glm::floor((mid - 0.24f - lo) / size), glm::ceil((mid + 0.24f - lo) / size));
-    box = glm::clamp(box, glm::ivec4(0), glm::ivec4(w, h, w, h));
-    for (int y = box.y; y < box.w; ++y)
-        for (int x = box.x; x < box.z; ++x) {
-            const vec2 d = lo + (vec2(x, y) + 0.5f) * size - mid;
-            const float u = glm::dot(d, fwd), v = glm::dot(d, right) * (left ? 1.0f : -1.0f);
-            // Two ellipses, sole and heel, joined by a narrow waist.
-            const float sole = glm::length(vec2((u - 0.055f) / 0.105f, (v + 0.004f) / 0.052f)) - 1.0f;
-            const float heel = glm::length(vec2((u + 0.105f) / 0.047f, v / 0.040f)) - 1.0f;
-            const float s = smin(sole * 0.06f, heel * 0.04f, 0.022f);
-            const float press = 1.0f - ss(-0.012f, 0.006f, s);
-            const float rim = std::exp(-std::pow((s - 0.016f) / 0.010f, 2.0f));
-            const float tread = heel * 0.04f < sole * 0.06f ? 0.0f : 0.12f * ss(0.2f, 0.8f, std::sin(u * 190.0f));
-            glm::vec2& c = data[static_cast<size_t>(y) * w + x];
-            c.x += depth * (-press * (1.0f - tread) + 0.28f * rim);
-            c.y = std::max(c.y, press * glm::clamp(depth * 22.0f, 0.0f, 0.95f));
-        }
-    return box;
-}
 
 void World::buildGround() {
     ground.lo = {-16, -32};
@@ -167,6 +117,8 @@ void World::buildGround() {
     }
     terrain.i = kept;
     terrain.paint(M_MUD);
+    tintGround(terrain, kShore);
+    horizon = farGround(valley(), {-36, -42, 36, 58});
 
     floor = sheet(300, 300, [&](float u, float v) {
         const vec2 p(-3.7f + v * 7.4f, -3.7f + u * 7.4f);
@@ -354,20 +306,23 @@ void World::buildContents() {
     // The well: two courses and a worn cap, around something that gives nothing back.
     // Its stones are cut to the circle, wider at the outside.
     auto cut = [](Mesh m, float radius) {
-        for (Vertex& v : m.v) v.p.x *= (radius + v.p.z) / radius;
+        for (Vertex& v : m.v) {
+            const float turn = v.p.x / radius, r = radius + v.p.z;
+            v.p.x = r * std::sin(turn), v.p.z = r * std::cos(turn) - radius;
+        }
         return m.smooth();
     };
     for (int c = 0; c < 2; ++c)
         for (int k = 0; k < 13; ++k) {
             const float a = (k + 0.5f * c) * 2 * PI / 13;
             const float g = rng.range(0.75f, 1.0f);
-            solid.add(cut(stoneBlock({0.360f, 0.27f, 0.26f}, 0.3f, 0.025f, rng.next(), 6), 0.76f).paint(M_STONE, vec3(g), 0.75f),
+            solid.add(cut(stoneBlock({0.360f, 0.27f, 0.26f}, 0.3f, 0.025f, rng.next(), 9), 0.76f).paint(M_STONE, vec3(g), 0.75f),
                       place(polar(a, 0.76f, 0.13f + 0.265f * c), a));
         }
     for (int k = 0; k < 11; ++k) {
         const float a = k * 2 * PI / 11;
         const float g = rng.range(0.9f, 1.1f);
-        solid.add(cut(stoneBlock({0.428f, 0.11f, 0.33f}, 0.35f, 0.014f, rng.next(), 7), 0.77f).paint(M_STONE, vec3(g), 0.55f), place(polar(a, 0.77f, 0.585f), a));
+        solid.add(cut(stoneBlock({0.436f, 0.11f, 0.33f}, 0.30f, 0.011f, rng.next(), 13), 0.77f).paint(M_STONE, vec3(g), 0.55f), place(polar(a, 0.77f, 0.585f), a));
     }
     solid.add(lathe({{0.63f, 0.62f}, {0.625f, 0.4f}, {0.62f, 0.33f}}, 48).paint(M_STONE, vec3(0.35f), 1.0f));
     solid.add(sheet(40, 2, [](float u, float v) { return polar(u * 2 * PI, v * 0.66f, 0.36f); }).paint(M_VOID));
@@ -378,45 +333,56 @@ void World::buildContents() {
         const float body = std::exp(-std::pow(o / 0.19f, 2.0f)) * ss(0.62f, 0.38f, std::abs(a));
         return 0.215f * body * (0.82f + 0.18f * std::cos(a * 5.0f + 0.6f));
     };
-    auto canvas = [&](float a, float o) {
-        const float m = mound(a, o);
-        const float edge = std::max(std::abs(a) / 0.86f, std::abs(o) / 0.5f);
-        const float folds = 0.020f * fbm(vec3(a * 3.2f, o * 7.5f, 3), 4) + 0.014f * std::abs(noise3(vec3(a * 2.0f + o * 5, o * 2.0f - a * 3, 9)));
-        return 0.018f + m + folds * (0.5f + 1.4f * ss(0.02f, 0.12f, m)) * ss(1.05f, 0.8f, edge) - 0.02f * ss(0.9f, 1.05f, edge);
-    };
-    Mesh cloth = sheet(150, 96, [&](float u, float v) {
-        const float a = (u - 0.5f) * 1.78f + 0.03f * noise3(vec3(v * 4, 1, 5)), o = (v - 0.5f) * 1.04f + 0.03f * noise3(vec3(u * 5, 2, 5));
-        return restPoint(a, o, canvas(a, o));
-    });
-    solid.add(cloth.paint(M_CANVAS, vec3(1), 0.35f));
-    // Howard's overcoat on top, collar toward the door.
-    auto coat = [&](float a, float o) {
-        return canvas(a, o) + 0.014f + 0.016f * fbm(vec3(a * 4 + 9, o * 5, 1), 3) +
-               0.014f * std::exp(-std::pow((o - 0.02f + 0.02f * std::sin(a * 6)) / 0.012f, 2.0f));
-    };
-    Mesh wool = sheet(120, 90, [&](float u, float v) {
-        const float taper = 0.30f + 0.10f * u;
-        const float a = 0.52f - u * 0.98f, o = (v - 0.5f) * 2 * taper + 0.05f * u;
-        const float lip = ss(0.0f, 0.05f, std::min(u, 1 - u)) * ss(0.0f, 0.05f, std::min(v, 1 - v));
-        return restPoint(a, o, coat(a, o) - 0.022f * (1 - lip));
-    });
-    solid.add(wool.paint(M_WOOL, vec3(1), 0.2f));
-    for (float s : {-1.0f, 1.0f}) {  // sleeves, and a turned-up collar
-        std::vector<vec3> arm;
-        for (int k = 0; k <= 14; ++k) {
-            const float t = k / 14.0f;
-            const float a = 0.42f - 0.55f * t, o = s * (0.25f + 0.17f * std::sin(t * 2.2f)) + 0.02f;
-            arm.push_back(restPoint(a, o, coat(a, o) + 0.022f));
+    // Howard's overcoat on top of the canvas, collar toward the door. Once over somebody, and once over nobody.
+    const auto cover = [&](float full, bool canvas_, bool coat_) {
+        Mesh all;
+        const auto canvas = [&](float a, float o) {
+            const float m = full * mound(a, o);
+            const float edge = std::max(std::abs(a) / 0.86f, std::abs(o) / 0.5f);
+            const float folds = 0.020f * fbm(vec3(a * 3.2f, o * 7.5f, 3), 4) + 0.014f * std::abs(noise3(vec3(a * 2.0f + o * 5, o * 2.0f - a * 3, 9)));
+            return 0.018f + m + folds * (0.5f + 1.4f * ss(0.02f, 0.12f, m)) * ss(1.05f, 0.8f, edge) - 0.02f * ss(0.9f, 1.05f, edge);
+        };
+        if (canvas_) {
+            Mesh cloth = sheet(150, 96, [&](float u, float v) {
+                const float a = (u - 0.5f) * 1.78f + 0.03f * noise3(vec3(v * 4, 1, 5)), o = (v - 0.5f) * 1.04f + 0.03f * noise3(vec3(u * 5, 2, 5));
+                return restPoint(a, o, canvas(a, o));
+            });
+            all.add(cloth.paint(M_CANVAS, vec3(1), 0.35f));
         }
-        Mesh m = tube(arm, {0.062f, 0.066f, 0.064f, 0.062f, 0.06f, 0.058f, 0.057f, 0.056f, 0.055f, 0.054f, 0.053f, 0.052f, 0.051f, 0.05f, 0.05f}, 14);
-        for (Vertex& x : m.v) x.p.y = std::max(x.p.y - 0.018f + 0.012f * fbm(x.p * 14.0f, 2), 0.012f);
-        solid.add(m.smooth().paint(M_WOOL, vec3(0.94f), 0.2f));
-    }
-    Mesh collar = sheet(40, 10, [&](float u, float v) {
-        const float o = (u - 0.5f) * 0.36f, a = 0.50f - 0.09f * v + 0.05f * std::cos(o * 9);
-        return restPoint(a, o, coat(a, o) + 0.012f + 0.035f * std::sin(v * PI) + 0.006f * noise3(vec3(u * 8, v * 3, 4)));
-    });
-    solid.add(collar.paint(M_WOOL, vec3(0.8f), 0.1f));
+        if (!coat_) return all;
+        const auto coat = [&](float a, float o) {
+            return canvas(a, o) + 0.014f + 0.016f * fbm(vec3(a * 4 + 9, o * 5, 1), 3) +
+                   0.014f * std::exp(-std::pow((o - 0.02f + 0.02f * std::sin(a * 6)) / 0.012f, 2.0f));
+        };
+        Mesh wool = sheet(120, 90, [&](float u, float v) {
+            const float taper = 0.30f + 0.10f * u;
+            const float a = 0.52f - u * 0.98f, o = (v - 0.5f) * 2 * taper + 0.05f * u;
+            const float lip = ss(0.0f, 0.05f, std::min(u, 1 - u)) * ss(0.0f, 0.05f, std::min(v, 1 - v));
+            return restPoint(a, o, coat(a, o) - 0.022f * (1 - lip));
+        });
+        all.add(wool.paint(M_WOOL, vec3(1), 0.2f));
+        for (float s : {-1.0f, 1.0f}) {  // sleeves, and a turned-up collar
+            std::vector<vec3> arm;
+            for (int k = 0; k <= 14; ++k) {
+                const float t = k / 14.0f;
+                const float a = 0.42f - 0.55f * t, o = s * (0.25f + 0.17f * std::sin(t * 2.2f)) + 0.02f;
+                arm.push_back(restPoint(a, o, coat(a, o) + 0.022f));
+            }
+            Mesh m = tube(arm, {0.062f, 0.066f, 0.064f, 0.062f, 0.06f, 0.058f, 0.057f, 0.056f, 0.055f, 0.054f, 0.053f, 0.052f, 0.051f, 0.05f, 0.05f}, 14);
+            for (Vertex& x : m.v) x.p.y = std::max(x.p.y - 0.018f + 0.012f * fbm(x.p * 14.0f, 2), 0.012f);
+            all.add(m.smooth().paint(M_WOOL, vec3(0.94f), 0.2f));
+        }
+        Mesh collar = sheet(40, 10, [&](float u, float v) {
+            const float o = (u - 0.5f) * 0.36f, a = 0.50f - 0.09f * v + 0.05f * std::cos(o * 9);
+            return restPoint(a, o, coat(a, o) + 0.012f + 0.035f * std::sin(v * PI) + 0.006f * noise3(vec3(u * 8, v * 3, 4)));
+        });
+        all.add(collar.paint(M_WOOL, vec3(0.8f), 0.1f));
+        return all;
+    };
+    props[Covered] = cover(1, true, true);
+    props[Bare] = cover(0, true, false);
+    props[Laid] = cover(0, false, true);
+    coat = restPoint(0, 0, 0.2f);
     const vec3 rest = restPoint(0, 0, 0);
     for (float a : {-0.6f, -0.2f, 0.2f, 0.6f}) {
         const vec3 p = restPoint(a, 0.0f, 0);
@@ -440,35 +406,12 @@ void World::buildContents() {
 
     // Sandal: left foot, buckled, very small.
     const vec3 san = restPoint(0.38f, -0.62f, 0);
-    {
-        auto outline = [](vec3 p) {  // the sole, as a distance in the plane
-            const float x = p.x - 0.010f * std::sin(p.z * 16.0f);
-            const float w = 0.031f + 0.007f * ss(-0.02f, 0.05f, p.z) - 0.005f * ss(-0.02f, -0.07f, p.z);
-            return glm::length(vec2(x, std::max(std::abs(p.z) - (0.085f - w), 0.0f))) - w;
-        };
-        Mesh s = surface([&](vec3 p) {
-            const float d = outline(p);
-            const float sole = std::max(d, std::abs(p.y - 0.008f) - 0.006f) - 0.002f;
-            const float heel = std::max({d + 0.002f, std::abs(p.y - 0.002f) - 0.008f, p.z + 0.045f});
-            // Upper: a shell over the toes and around the heel, cut away between.
-            const float arch = 0.034f - 0.35f * std::max(0.0f, p.z - 0.03f);
-            const float dome = glm::length(vec3(p.x / 0.036f, (p.y - 0.01f) / arch, 1)) - 1.4142f;
-            float toe = std::max({std::abs(dome) * 0.026f - 0.0018f, d - 0.001f, 0.012f - p.z, 0.008f - p.y});
-            toe = std::max(toe, 0.010f - glm::length(vec2(p.x, p.z - 0.045f)));  // the cut-out
-            const float back = std::max({std::abs(d + 0.002f) - 0.0018f, p.z + 0.035f, p.y - 0.045f, 0.008f - p.y});
-            const float strap = std::max(std::abs(glm::length(vec2(p.x / 0.035f, (p.y - 0.012f) / 0.044f)) - 1.0f) * 0.035f - 0.0016f,
-                                         std::max(std::abs(p.z + 0.022f) - 0.007f, 0.012f - p.y));
-            return std::min({sole, heel, toe, back, strap});
-        }, {-0.05f, -0.012f, -0.1f}, {0.05f, 0.07f, 0.1f}, 0.0021f);
-        s.paint(M_LEATHER, vec3(1.0f), 0.15f);
-        Mesh buckle = tube({{0.036f, 0.018f, -0.03f}, {0.039f, 0.032f, -0.03f}, {0.039f, 0.032f, -0.014f}, {0.036f, 0.018f, -0.014f}, {0.036f, 0.018f, -0.03f}}, {0.0013f}, 6);
-        s.add(buckle.paint(M_LEAD, vec3(1.7f)));
-        solid.add(s, place(san + vec3(0, silt.height({san.x, san.z}) + 0.004f, 0), 2.3f, vec3(1), 0.03f, 0.05f));
-    }
+    solid.add(sandal(true), place(san + vec3(0, silt.height({san.x, san.z}) + 0.004f, 0), 2.3f, vec3(1.05f), 0.03f, 0.05f));
 
     // Blue sweater, folded on the curb.
     const float sa = 0.62f;
     const vec3 swe = polar(sa, 0.775f, 0.645f);
+    sweater = swe + vec3(0, 0.05f, 0);
     {
         Mesh s = surface([](vec3 p) {
             float d = 1;
@@ -483,8 +426,8 @@ void World::buildContents() {
             d = smin(d, ring, 0.008f);
             return d + 0.0016f * noise3(p * 60.0f);
         }, {-0.15f, -0.012f, -0.13f}, {0.15f, 0.105f, 0.13f}, 0.0042f);
-        solid.add(s.paint(M_KNIT, vec3(1), 0.0f), place(swe, sa + 0.18f));
-        solid.add(sheet(6, 3, [](float u, float v) { return vec3(0.012f + u * 0.04f, 0.0825f + 0.002f * std::sin(u * 3), -0.006f - v * 0.014f); })
+        props[Sweater].add(s.paint(M_KNIT, vec3(1), 0.0f), place(swe, sa + 0.18f));
+        props[Sweater].add(sheet(6, 3, [](float u, float v) { return vec3(0.012f + u * 0.04f, 0.0825f + 0.002f * std::sin(u * 3), -0.006f - v * 0.014f); })
                       .paint(M_CANVAS, vec3(2.2f, 2.1f, 1.9f)), place(swe, sa + 0.18f));
     }
 
@@ -513,18 +456,32 @@ void World::buildContents() {
     // The document box and its padlock.
     const vec3 bx = polar(PI * 0.46f, 2.35f);
     {
+        const vec3 drab(0.20f, 0.23f, 0.19f);
         Mesh b;
-        b.add(box({0.46f, 0.2f, 0.31f}, 0.012f).paint(M_PAINT, vec3(0.20f, 0.23f, 0.19f), 0.2f), place({0, 0.1f, 0}));
-        b.add(box({0.475f, 0.045f, 0.325f}, 0.01f).paint(M_PAINT, vec3(0.23f, 0.26f, 0.21f), 0.2f), place({0, 0.222f, 0}));
-        b.add(box({0.05f, 0.07f, 0.012f}, 0.004f).paint(M_IRON, vec3(0.9f)), place({0, 0.185f, 0.163f}));
-        b.add(box({0.046f, 0.05f, 0.02f}, 0.006f).paint(M_LEAD, vec3(1.8f, 1.5f, 0.9f)), place({0, 0.125f, 0.178f}));
-        b.add(tube({{-0.014f, 0.148f, 0.178f}, {-0.014f, 0.172f, 0.178f}, {-0.008f, 0.182f, 0.178f}, {0.008f, 0.182f, 0.178f}, {0.014f, 0.172f, 0.178f}, {0.014f, 0.148f, 0.178f}}, {0.0035f}, 8).paint(M_LEAD, vec3(1.9f)));
-        std::vector<vec3> grip;
-        for (int k = 0; k <= 10; ++k) grip.push_back({0.06f * std::cos(k * PI / 10), 0.245f + 0.03f * std::sin(k * PI / 10), 0});
-        b.add(tube(grip, {0.005f}, 8).paint(M_IRON));
+        b.add(::box({0.46f, 0.012f, 0.31f}, 0.004f).paint(M_PAINT, drab, 0.2f), place({0, 0.006f, 0}));
+        for (float s : {-1.0f, 1.0f}) {
+            b.add(::box({0.46f, 0.2f, 0.008f}, 0.003f).paint(M_PAINT, drab, 0.2f), place({0, 0.1f, s * 0.151f}));
+            b.add(::box({0.008f, 0.2f, 0.31f}, 0.003f).paint(M_PAINT, drab, 0.2f), place({s * 0.226f, 0.1f, 0}));
+        }
         const float hy = silt.height({bx.x, bx.z});
         const mat4 at = place({bx.x, hy - 0.006f, bx.z}, PI * 0.46f + PI + 0.16f);
         solid.add(b, at);
+        boxAt = at;
+        papers = bx + vec3(0, 0.14f, 0);
+        // The lid, about its hinge at the back, and the lock that Pask put on it.
+        const vec3 back(0, 0.200f, -0.158f);
+        lidHinge = at * place(back);
+        Mesh& l = props[BoxLid];
+        l.add(::box({0.475f, 0.045f, 0.325f}, 0.01f).paint(M_PAINT, vec3(0.23f, 0.26f, 0.21f), 0.2f), place(vec3(0, 0.222f, 0) - back));
+        l.add(::box({0.05f, 0.07f, 0.012f}, 0.004f).paint(M_IRON, vec3(0.9f)), place(vec3(0, 0.185f, 0.163f) - back));
+        std::vector<vec3> grip;
+        for (int k = 0; k <= 10; ++k) grip.push_back(vec3(0.06f * std::cos(k * PI / 10), 0.245f + 0.03f * std::sin(k * PI / 10), 0) - back);
+        l.add(tube(grip, {0.005f}, 8).paint(M_IRON));
+        Mesh& p = props[Padlock];  // in the box's own space
+        p.add(::box({0.046f, 0.05f, 0.02f}, 0.006f).paint(M_LEAD, vec3(1.8f, 1.5f, 0.9f)), place({0, 0.125f, 0.178f}));
+        p.add(tube({{-0.014f, 0.148f, 0.178f}, {-0.014f, 0.172f, 0.178f}, {-0.008f, 0.182f, 0.178f}, {0.008f, 0.182f, 0.178f}, {0.014f, 0.172f, 0.178f}, {0.014f, 0.148f, 0.178f}}, {0.0035f}, 8).paint(M_LEAD, vec3(1.9f)));
+        for (int k = 0; k < 3; ++k)
+            props[Papers].add(sheet(8, 8, [&](float u, float v) { return vec3((u - 0.5f) * 0.20f, 0.030f + 0.012f * k + 0.010f * std::sin(u * 3 + k) * v, (0.5f - v) * 0.26f); }).paint(M_PAPER, vec3(0.95f - 0.08f * k, 0.90f - 0.10f * k, 0.78f - 0.14f * k)), place({-0.05f + 0.05f * k, 0, 0}, 0.12f * k));
         Decal d;
         d.text = "H. PASK";
         d.transform = at * place({-0.165f, 0.035f, 0.1565f});
@@ -553,28 +510,22 @@ void World::buildContents() {
 
 // ---------------------------------------------------------------- outside
 
+Valley World::valley() const {
+    return {[this](vec2 p) { return ground.contains(p) ? groundAt(p) : broadGround(p); }, {-134, -164}, {134, 52}, {-11.2f, -31, 11.2f, 44}, kShore, -58};
+}
+
 void World::buildOutside() {
     Rng rng(7);
     auto gy = [&](float x, float z) { return groundAt({x, z}); };
 
     // The dam: poured lifts of concrete, leaning away, gone in the fog before it ends.
     solid.add(sheet(60, 40, [](float u, float v) {
-        const float x = -60 + v * 120, y = -1.5f + u * 46;
+        const float x = -130 + v * 260, y = -1.5f + u * 46;
         return vec3(x, y, 44.6f + y * 0.16f + 0.05f * noise3(vec3(x * 0.4f, y * 0.4f, 0)));
     }).paint(M_CONCRETE, vec3(1), 0.55f));
-    for (int k = 0; k < 14; ++k)
-        solid.add(box({120, 0.07f, 0.12f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place({0, 1.0f + k * 1.8f, 44.55f + (1.0f + k * 1.8f) * 0.16f}));
-    // The foot stair, going up along the face.
-    for (int k = 0; k < 46; ++k)
-        solid.add(stoneBlock({0.36f, 0.24f, 1.3f}, 0.1f, 0.012f, 900 + k, 4).paint(M_CONCRETE, vec3(0.9f), 0.8f),
-                  place({2.4f + k * 0.3f, gy(2.4f, 42.5f) + 0.06f + k * 0.2f, 42.9f}));
-    for (int r = 0; r < 2; ++r)
-        solid.add(tube({{2.3f, gy(2.4f, 42.5f) + 0.6f + 0.45f * r, 42.3f}, {15.9f, gy(2.4f, 42.5f) + 9.67f + 0.45f * r, 42.3f}}, {0.022f}, 8).paint(M_IRON, vec3(0.8f), 0.6f));
-    for (int k = 0; k < 9; ++k) {
-        const float x = 2.3f + k * 1.5f, by = gy(2.4f, 42.5f) + (x - 2.3f) * 0.667f;
-        solid.add(tube({{x, by - 0.1f, 42.3f}, {x, by + 1.07f, 42.3f}}, {0.02f}, 8).paint(M_IRON, vec3(0.8f), 0.6f));
-    }
-    lamp = {7.5f, 31.0f, 47.0f};
+    for (int k = 0; k < 24; ++k)
+        solid.add(::box({260, 0.07f, 0.12f}).paint(M_CONCRETE, vec3(0.5f), 0.9f), place({0, 1.0f + k * 1.8f, 44.55f + (1.0f + k * 1.8f) * 0.16f}));
+    stairTop = damStair(solid, {0, 0, 0}, groundAt({2.4f, 42.5f}), true);
 
     // Howard's telephone line.
     std::vector<vec3> poles;
@@ -606,15 +557,7 @@ void World::buildOutside() {
         const mat4 at = place(foot + vec3(0, 1.12f, 0.09f), 0.25f);
         Mesh t;
         t.add(stoneBlock({0.36f, 0.03f, 0.24f}, 0.3f, 0.004f, 5, 6).paint(M_WOOD, vec3(1.1f), 0.3f), place({0, -0.016f, 0.03f}));
-        t.add(box({0.21f, 0.22f, 0.10f}, 0.014f).paint(M_LEATHER, vec3(0.75f), 0.15f), place({0, 0.11f, 0.02f}));
-        t.add(box({0.215f, 0.075f, 0.108f}, 0.012f).paint(M_LEATHER, vec3(0.62f), 0.15f), place({0, 0.2f, 0.022f}));
-        t.add(box({0.024f, 0.045f, 0.006f}, 0.002f).paint(M_LEAD, vec3(1.6f, 1.4f, 0.9f)), place({0, 0.158f, 0.078f}));
-        // Handset across the top, crank at the side, strap over the pole.
-        t.add(tube({{-0.085f, 0.268f, 0.02f}, {-0.04f, 0.285f, 0.02f}, {0.04f, 0.285f, 0.02f}, {0.085f, 0.268f, 0.02f}}, {0.012f, 0.0135f, 0.0135f, 0.012f}, 10).paint(M_PAINT, vec3(0.03f)));
-        for (float s : {-1.0f, 1.0f})
-            t.add(lathe({{0.0f, 0.0f}, {0.026f, 0.002f}, {0.029f, 0.012f}, {0.02f, 0.03f}, {0.012f, 0.036f}}, 16).paint(M_PAINT, vec3(0.03f)), place({s * 0.088f, 0.24f, 0.02f}, 0, vec3(1), 0, -s * 0.2f));
-        t.add(tube({{0.105f, 0.09f, 0.02f}, {0.125f, 0.09f, 0.02f}, {0.128f, 0.13f, 0.02f}, {0.150f, 0.13f, 0.02f}}, {0.005f, 0.005f, 0.005f, 0.008f}, 8).paint(M_LEAD, vec3(1.3f)));
-        t.add(tube({{-0.1f, 0.2f, 0.0f}, {-0.07f, 0.36f, -0.05f}, {0.0f, 0.42f, -0.075f}, {0.07f, 0.36f, -0.05f}, {0.1f, 0.2f, 0.0f}}, {0.006f}, 6).paint(M_LEATHER, vec3(0.6f)));
+        fieldTelephone(t, t);
         std::vector<vec3> lead;
         for (int k = 0; k <= 10; ++k) lead.push_back({0.02f + 0.02f * std::sin(k * 0.9f), 0.02f + k * 0.056f, -0.075f});
         t.add(tube(lead, {0.003f}, 5).paint(M_LEATHER, vec3(0.3f)));
@@ -711,86 +654,62 @@ void World::buildOutside() {
 // ---------------------------------------------------------------- one of the Told
 
 void World::buildFigure() {
-    // A person's height and a person's shoulders, and nothing else you could swear to.
-    auto body = [](vec3 p) {
-        const float sway = 0.03f * std::sin(p.y * 2.0f);
-        p.x -= sway;
-        float d = sdCapsule(p, {0, 0.05f, 0}, {0, 0.95f, 0.01f}, 0.27f, 0.155f);                      // skirts of mud
-        d = smin(d, sdCapsule(p, {0, 0.9f, 0}, {0, 1.33f, 0.0f}, 0.15f, 0.165f), 0.12f);              // trunk
-        d = smin(d, sdCapsule(p, {-0.17f, 1.41f, 0}, {0.17f, 1.43f, 0}, 0.085f, 0.085f), 0.12f);      // shoulders
-        for (float s : {-1.0f, 1.0f})
-            d = smin(d, sdCapsule(p, {s * 0.215f, 1.38f, 0}, {s * 0.225f, 0.78f, 0.05f}, 0.062f, 0.05f), 0.05f);
-        d = smin(d, sdCapsule(p, {0, 1.45f, 0}, {0.025f, 1.56f, 0.025f}, 0.062f, 0.06f), 0.05f);      // neck
-        const vec3 h = p - vec3(0.045f, 1.67f, 0.045f);                                              // head, tilted to listen
-        d = smin(d, (glm::length(h / vec3(0.088f, 0.122f, 0.105f)) - 1.0f) * 0.09f, 0.045f);
-        d += 0.030f * fbm(p * vec3(5, 2.2f, 5) + 4.0f, 3);         // slumped, run downward
-        d += 0.010f * fbm(p * vec3(24, 9, 24), 3);
-        return d;
-    };
-    Mesh m = surface(body, {-0.5f, -0.05f, -0.45f}, {0.5f, 1.9f, 0.5f}, 0.016f);
-    m.paint(M_SILT, vec3(0.40f, 0.37f, 0.32f), 0.35f);
-    for (Vertex& x : m.v) x.tint.a = glm::clamp(0.75f - 0.35f * x.p.y + 0.3f * fbm(x.p * 6.0f, 2), 0.0f, 1.0f);
-    const Mesh skin = m;
-
-    auto normal = [&](vec3 p) {
-        const float e = 0.004f;
-        return glm::normalize(vec3(body(p + vec3(e, 0, 0)) - body(p - vec3(e, 0, 0)), body(p + vec3(0, e, 0)) - body(p - vec3(0, e, 0)),
-                                   body(p + vec3(0, 0, e)) - body(p - vec3(0, 0, e))));
-    };
-    Rng rng(1928);
-    // Shells down the front, like buttons, and a scatter of others.
-    for (int k = 0; k < 46; ++k) {
-        vec3 p;
-        if (k < 9) {
-            p = {0.012f * noise3(vec3(k, 1, 1)), 1.36f - 0.115f * k, 0.6f};
-        } else {
-            const float a = rng.range(0, 2 * PI);
-            p = {0.6f * std::sin(a), rng.range(0.1f, 1.62f), 0.6f * std::cos(a)};
-        }
-        const vec3 dir = glm::normalize(vec3(-p.x, 0, -p.z));
-        for (int s = 0; s < 80; ++s) p += dir * (body(p) * 0.6f);
-        const vec3 n = normal(p);
-        const vec3 t = glm::normalize(glm::cross(n, std::abs(n.y) < 0.9f ? vec3(0, 1, 0) : vec3(1, 0, 0)));
-        const vec3 b = glm::cross(n, t);
-        const float spin = k < 9 ? rng.range(-0.5f, 0.5f) : rng.range(0, 6.28f), len = k < 9 ? rng.range(0.062f, 0.078f) : rng.range(0.045f, 0.095f);
-        const vec3 z = t * std::cos(spin) + b * std::sin(spin);
-        const mat4 at(glm::vec4(glm::cross(n, z), 0), glm::vec4(n, 0), glm::vec4(z, 0), glm::vec4(p - n * 0.004f - z * len * 0.5f, 1));
-        m.add(musselShell(len).paint(M_SHELL, vec3(rng.range(1.1f, 1.8f)), 0.35f), at);
-    }
-    // Weed over the head and shoulders, clinging as it hangs.
-    for (int k = 0; k < 120; ++k) {
-        const float a = rng.range(0, 2 * PI);
-        const bool head = k < 60;
-        vec3 p = head ? vec3(0.045f + 0.05f * std::sin(a), 1.80f, 0.045f + 0.05f * std::cos(a))
-                      : vec3(rng.range(-0.24f, 0.24f), 1.53f, rng.range(-0.06f, 0.06f));
-        for (int s = 0; s < 30; ++s) p.y -= std::max(body(p) * 0.6f, 0.001f);
-        std::vector<vec3> way;
-        const int steps = 7 + rng.next() % 16;
-        for (int s = 0; s < steps; ++s) {
-            way.push_back(p);
-            vec3 n = normal(p);
-            vec3 down = vec3(0.12f * noise3(vec3(k, s * 0.4f, 0)), -1, 0.12f * noise3(vec3(k, s * 0.4f, 5)));
-            if (s < 5) down += 0.5f * vec3(std::sin(a), 0, std::cos(a));
-            down -= n * glm::dot(down, n) * 0.9f;
-            p += glm::normalize(down) * 0.038f;
-            p -= normal(p) * (body(p) - 0.007f);
-        }
-        m.add(ribbon(way, rng.range(0.010f, 0.026f), glm::cross(normal(way[0]), vec3(0, 1, 0.01f)), 3000 + k).paint(M_WEED, vec3(rng.range(0.6f, 1.05f)), 0.85f));
-    }
-    figure = m;
+    figure = told("well").mesh;
     // Thirty yards off; then by the corner; then behind you while you are on the telephone.
     auto facing = [](float x, float z) { return std::atan2(-x, -z); };
+    const std::pair<size_t, const char*> names[] = {{OldMan, "oldman"}, {OldWoman, "oldwoman"}, {Wife, "wife"}, {Bowler, "bowler"}, {Tall, "tall"}, {Small, "small"}};
+    for (const auto& [who, name] : names) {
+        props[who] = told(name).mesh;
+        props[who + kFarOff] = told(std::string(name) + "-far").mesh;
+    }
+    props[Walter] = told("walt").mesh;  // no hat
+    people.push_back(Figure::load("walt"));
+    // The water in the well, if it should ever come up as far as this.
+    props[Brim] = sheet(120, 40, [](float u, float v) {
+        const vec3 p = polar(u * 2 * PI, v * 0.635f);
+        return p + vec3(0, 0.0045f * noise3(p * 9.0f) + 0.0022f * noise3(p * 21.0f + 4.0f), 0);
+    }).paint(M_ENAMEL, vec3(0.012f, 0.014f, 0.015f), 1.0f);
+    // One piece of a lamp seen in water, a meter across. It takes several to make a lamp.
+    props[Shine] = lathe({{0.0f, 0.004f}, {0.35f, 0.004f}, {0.5f, 0.0f}}, 22).paint(M_GLOW, vec3(1.0f, 0.94f, 0.80f), 0.42f);
+    // A coat against his chest, from above: the shoulder of it, and the folds.
+    Mesh wool = sheet(110, 70, [](float u, float v) {
+        const float x = (u - 0.5f) * 1.10f, a = (v - 0.12f) * 2.5f;
+        const float round = 0.150f + 0.030f * std::cos(x * 5.0f) + 0.030f * ss(0.15f, 0.45f, x);
+        vec3 p(x, round * std::cos(a) - 0.05f * x * x, -round * 1.15f * std::sin(a));
+        const vec3 q(x * 3.4f, a * 2.2f, 2);
+        return p * (1.0f + 0.14f * fbm(q, 4)) + vec3(0, 0.020f * std::abs(noise3(vec3(x * 7 + a * 3, a * 2, 8))), 0);
+    });
+    props[Bundle].add(wool.paint(M_WOOL, vec3(1), 0.25f));
+    Mesh lapel = sheet(40, 12, [](float u, float v) {
+        const float x = 0.12f + 0.30f * u;
+        return vec3(x, 0.160f - 0.05f * x + 0.026f * std::sin(v * PI) + 0.008f * noise3(vec3(u * 6, v * 3, 1)), 0.02f - 0.10f * v - 0.05f * u);
+    });
+    props[Bundle].add(lapel.paint(M_WOOL, vec3(0.78f), 0.15f));
+
     figureSpots = {{-6.2f, 19.0f, facing(-6.2f, 19.0f)}, {-2.6f, 9.4f, facing(-2.6f, 9.4f)}, {0.7f, 8.3f, facing(0.7f, 8.3f)}};
 }
 
 // ---------------------------------------------------------------- queries
 
+void World::asFound(View& v) const {
+    v.props.push_back({Covered, mat4(1)});
+    v.props.push_back({Sweater, mat4(1)});
+    v.props.push_back({BoxLid, lidHinge});
+    v.props.push_back({Padlock, boxAt});
+}
+
 void World::build() {
+    props.resize(FarOff + kFarOff);
+    start = {0.6f, 0, 40.4f};
+    key = vec4(glm::normalize(vec3(0.55f, 0.385f, -0.77f)), 0);  // last quarter, up since midnight
+    const vec3 middle(0, 0, -4);
+    keyView = glm::ortho(-52.0f, 52.0f, -34.0f, 34.0f, 1.0f, 220.0f) * glm::lookAt(middle + vec3(key) * 110.0f, middle, vec3(0, 1, 0));
     buildGround();
     buildHouse();
     buildContents();
     buildOutside();
     buildFigure();
+    buildScenery();
 }
 
 bool World::indoors(vec3 p) {
@@ -810,21 +729,7 @@ vec2 World::walk(vec2 from, vec2 to, float r) const {
     if (std::abs(p.x) > near && std::abs(p.x) < 0.85f && dz > 0 && from.y > kHouse && from.y < kHouse + r + 0.7f)
         p.x -= std::copysign(std::min(std::abs(p.x) - near, dz * 1.3f), p.x);
     for (int pass = 0; pass < 3; ++pass) {
-        for (const vec3& c : pillars) {
-            const vec2 d = p - vec2(c.x, c.y);
-            const float l = glm::length(d), need = c.z + r;
-            if (l < need) p = vec2(c.x, c.y) + (l > 1e-4f ? d / l : vec2(1, 0)) * need;
-        }
-        for (const glm::vec4& b : blocks) {
-            if (p.x > b.x - r && p.x < b.z + r && p.y > b.y - r && p.y < b.w + r) {
-                const float px[4] = {p.x - (b.x - r), (b.z + r) - p.x, p.y - (b.y - r), (b.w + r) - p.y};
-                const int k = static_cast<int>(std::min_element(px, px + 4) - px);
-                if (k == 0) p.x = b.x - r;
-                if (k == 1) p.x = b.z + r;
-                if (k == 2) p.y = b.y - r;
-                if (k == 3) p.y = b.w + r;
-            }
-        }
+        p = around(p, r);
         // The house: a round room, a doorway through the wall, and the outside of a square.
         const float out = kHouse + r, in = kRoom - r - 0.02f, gap = kDoorHalf - r - 0.02f;
         const bool room = glm::length(p) <= in, doorway = std::abs(p.x) <= gap && p.y > 0;
@@ -900,8 +805,3 @@ Hit World::cast(vec3 o, vec3 d) const {
     return h;
 }
 
-const Thing* World::thing(const std::string& id) const {
-    for (const Thing& t : things)
-        if (t.id == id) return &t;
-    return nullptr;
-}

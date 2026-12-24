@@ -1,0 +1,11 @@
+The footsteps are recordings, cut and mixed by src/audio.cpp. They came by way of Minetest Game
+(mods/default/sounds), whose README gives their authors. Changes: cut short, made mono, level set;
+the game filters, layers and repitches them.
+
+hard-*.wav   Erdie, https://freesound.org/people/Erdie/sounds/41579/            CC BY 3.0
+water-*.wav  AGFX, https://www.freesound.org/people/AGFX/packs/1253/            CC BY 3.0
+sand-*.wav   worthahep88, https://freesound.org/people/worthahep88/sounds/319224/   CC0 1.0
+snow-*.wav   Ryding, http://freesound.org/people/Ryding/sounds/94337/           CC0 1.0
+
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

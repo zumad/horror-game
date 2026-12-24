@@ -1,0 +1,72 @@
+{
+  "walt": {
+    "speaks": ["walt", "vo"],
+    "voice": "Male, late thirties, American, worn-in Boston working-class edge but not a caricature. Low baritone with gravel in it from cigarettes and no sleep. Speaks quietly and close to the microphone, unhurried, dry, plain-spoken. A tired 1950s private detective who used to be a policeman. Natural film acting, never announcing.",
+    "moods": {
+      "dry": {"how": "Deadpan and wry, half amused, half worn out. Lets the ends of sentences drop.", "says": "The rent was due on Friday, and I had a dollar ten and a sandwich. I've had worse weeks. I just couldn't think when."},
+      "low": {"how": "Hushed and wary, almost under his breath, slower, as though something in the dark might be listening. No humor left.", "says": "There was somebody standing at the end of the hall. I waited for him to move. He was waiting for me to do the same."},
+      "kind": {"how": "Very gentle and very sad, speaking softly to a small child who is asleep, with a catch in his voice that he is trying to hide.", "says": "Easy now. Nobody's cross with you. I'm just going to sit here a while, if that's all right with you."},
+      "empty": {"how": "Perfectly calm and pleasant, with nothing behind it. No grief, no humor, no interest. A man reading somebody else's mail aloud.", "says": "There was a coat on the chair, a small one. I don't know whose it was. I hung it up and I went to bed."},
+      "breaking": {"how": "On the telephone, crying and trying to speak through it. Hoarse and unsteady, full of hope and shame, stopping to get his breath.", "says": "I'm all right. I'm all right. I only wanted to hear you say it. Don't hang up. Please, just stay there a minute."}
+    }
+  },
+  "helen": {
+    "speaks": ["helen"],
+    "voice": "Female, mid forties, American, mid-Atlantic 1950s diction. A warm, low, velvety alto, intimate and unhurried, with a smile behind it. Speaks as if she has all night and is lying down in the dark. Lovely to listen to, and a little too calm.",
+    "moods": {
+      "warm": {"how": "Tender, confiding, soothing. Never worried, even when the words are worrying.", "says": "I do like it when it rains at night. You can hear every single thing, if you lie still. Tell me what you can hear."},
+      "still": {"how": "The same lovely voice with everything human gone out of it: perfectly even, slow, without a breath anywhere, politely curious.", "says": "Is that what it was? I did wonder. Nobody ever comes back to tell me how things end."}
+    }
+  },
+  "dot": {
+    "speaks": ["dot"],
+    "voice": "Female, fifties, American, small-town New England waitress. Bright, friendly, slightly nasal and husky, motherly, brisk. 1950s.",
+    "moods": {"kind": {"how": "Cheerful and kind at the end of a long shift, chatting across a counter. Entirely sincere.", "says": "Pie's from this morning, hon, but it's good pie. You sit there as long as you like. Nobody's going to rush you."}}
+  },
+  "earl": {
+    "speaks": ["earl"],
+    "voice": "Male, late forties, American, rural western Massachusetts working man. Slow, thick, easygoing tenor-baritone, mouth barely open. 1950s.",
+    "moods": {"easy": {"how": "Contented and a little vague, faintly amused, in no hurry at all.", "says": "Oh, I don't know. Fixed a fence. Had my supper. Can't say it's been much of a day, but I got no complaints."}}
+  },
+  "harry": {
+    "speaks": ["harry"],
+    "voice": "Male, late seventies, American, old New England countryman. Thin, papery, high and frail, with a slight tremor. 1950s.",
+    "moods": {"happy": {"how": "Blissfully pleased and quite empty, with long soft vowels, like someone half asleep in the sun.", "says": "Oh, yes. It's a lovely evening. They're all lovely. I couldn't tell you when I last had a bad one."}}
+  },
+  "howard": {
+    "speaks": ["howard"],
+    "voice": "Male, fifties, American, educated, mild-mannered engineer. Soft, light baritone, careful and courteous. 1950s.",
+    "moods": {
+      "blank": {"how": "Pleasant, sunny and vacant, greeting a stranger, with nobody behind the words.", "says": "Good morning. Isn't it nice out? Do come in and sit down, there's plenty of room."},
+      "broken": {"how": "Waking up into grief. Halting, breathless and hoarse, close to tears, in a hurry to say it before he loses it again.", "says": "I meant to go home. I did, I had my coat on. And then I thought, just another minute, just until I've told somebody."}
+    }
+  },
+  "boy": {
+    "speaks": ["boy"],
+    "voice": "A boy of seven, American, 1920s New England farm child. Clear, light, high voice with a little breath in it. Plain and matter-of-fact, never cute, never a cartoon.",
+    "moods": {"playing": {"how": "Pleased, in the middle of a game of hide-and-seek outdoors, telling another child the rules.", "says": "You have to count all the way to ten. No looking. And then you come and find me."}}
+  },
+  "girl": {
+    "speaks": ["girl"],
+    "voice": "A girl of seven, American, 1950s Boston child. Small, clear, slightly husky voice. Natural and quiet, never cute, never a cartoon.",
+    "moods": {
+      "tired": {"how": "Tired and a little lonely at the end of a long day outdoors, but polite about it.", "says": "I don't want to play this one any more. Is it nearly time to go home? It's getting cold."},
+      "patient": {"how": "Quiet, patient and trusting, talking to her father when he hasn't answered. Kind to him. Not frightened and never frightening.", "says": "It's all right. I can wait. I know you're thinking. You can tell me when you're ready."}
+    }
+  },
+  "edith": {
+    "speaks": ["edith"],
+    "voice": "Female, about thirty, American, country woman from the hills of western Massachusetts in the 1920s. Gentle, clear, plain mezzo with warmth in it. Unhurried, natural, never theatrical.",
+    "moods": {"gentle": {"how": "Tender and certain, coaxing a small boy at bedtime, with something sad kept back.", "says": "Hush now, my love. You've had a long day of it. Lie down and let it all go, and I'll sit by you."}}
+  },
+  "lorraine": {
+    "speaks": ["lorraine"],
+    "voice": "Female, mid thirties, American, Boston, 1950s. A tired, smoky, intelligent mezzo. Natural film acting, close to a telephone.",
+    "moods": {"woken": {"how": "Just woken by the telephone before dawn. Whispering, breath held, afraid to hope.", "says": "Who is this? It's so early. Is something wrong? Please, just tell me what it is."}}
+  },
+  "child": {
+    "speaks": ["child"],
+    "voice": "A girl of eight, American, 1950s. Clear, small, careful voice on a telephone. Natural, never cute, never a cartoon.",
+    "moods": {"polite": {"how": "Very polite and brave, asking a grown-up stranger for help, trying to get the words right.", "says": "Hello? Excuse me, please. My aunt gave me this number. Is it all right if I ask you something?"}}
+  }
+}
