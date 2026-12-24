@@ -28,9 +28,9 @@ SceneScript build() {
         {"turned", "Look at them", {{WALT, "Go on. Look at the front."}}, "", ""},
         {"bible", "Look at the book", {{VO, "The big Bible had gone back to being mud and trees."}}, "", ""},
         {"keepers", "Read the board", {{WALT, "Keepers of the well. Nine of them."}, {VO, "The last one was E. Hale, 1915. Nobody had painted a year after it."}},
-         "Keepers of the well, nine names. The last: E. Hale, 1915.", ""},
+         "Keepers of the well, nine names. The last: E. Hale, 1915.", "", true},
         {"hymns", "Read the numbers", {{VO, "They weren't hymns. They were dates, with a tally chalked up beside each one."}, {WALT, "Who takes attendance at a funeral?"}},
-         "On the hymn board: dates, and heads. 4 in March 1919. 43 on October 7, 1928.", ""},
+         "On the hymn board: dates, and heads. 4 in March 1919. 43 on October 7, 1928.", "", true},
         {"pool", "Look into the pool", {{VO, "They'd done their baptizing in there. Seven feet deep, with steps down, and dry."}}, "", ""},
         {"ring", "Look at the ring", {{WALT, "For tying something down."}, {WALT, "Or stopping it going up.", 0.8f}}, "", ""},
         {"coil", "Take the rope", {{WALT, "Sound rope, with a hook at each end. About eight feet."}}, "Eight feet of sound rope, a hook at each end.", ""},
@@ -90,10 +90,9 @@ SceneScript build() {
           {HELEN, "Is that right? Is that all I am?", 1.0f},
           {HELEN, "You had a mother, Walter. Go and see.", 4.5f},
           {HELEN, "And when you find your box, go by the lid, not by the door.", 0.8f}},
-         true},
+         true, "Helen: when I find my box, go by the lid, not by the door."},
         {"Hold back", {{WALT, "Nothing worth the nickel."}, {WALT, "All right. All right, kid.", 10.0f, "wire"}}, false},
     };
-    s.call.note = "Helen: when I find my box, go by the lid, not by the door.";
 
     s.notYet = {{WALT, "Not yet. There's something in that building."}};
     s.leaving = {{VO, "I'd known the way for the last hundred yards. I put that down to there only being the one road."}};

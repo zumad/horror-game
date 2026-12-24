@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -18,6 +21,7 @@ namespace {
 constexpr float kTau = 6.28318531f;
 constexpr float kPool = -4.27f, kHeldBack = -3.55f, kFlooded = -2.95f;  // how high the water lies
 constexpr float kSlide = 0.33f;                                        // how far the drawer comes out
+constexpr float kTipped = -0.16f;                                      // the wheels, toward somebody who looks down on them
 const vec2 kAway(1000, 1000);
 const vec2 kLast(1.35f, -17.0f);  // at the back
 const vec3 kRegister(-0.14f, -0.068f, -0.20f), kKey(0.09f, -0.068f, -0.24f);
@@ -28,7 +32,13 @@ PostOffice::PostOffice(StreetPlace& place)
     place_.pillars.resize(pillars_ + place_.stands.size() + place_.crowd.size() + 1, vec3(kAway, 0));
 }
 
+void PostOffice::emptied() {
+    const size_t mine = place_.stands.size() + place_.crowd.size() + 1;
+    for (size_t k = pillars_; k < pillars_ + mine && k < place_.pillars.size(); ++k) place_.pillars[k] = vec3(kAway, 0);
+}
+
 void PostOffice::enter(Game& g) {
+    place_.pillars.resize(pillars_ + place_.stands.size() + place_.crowd.size() + 1, vec3(kAway, 0));  // whoever else stood here has gone
     place_.ground = cleanGround_;
     place_.silt = cleanSilt_;
     if (g.renderer()) {
@@ -37,7 +47,7 @@ void PostOffice::enter(Game& g) {
     }
     place_.south = P::kSouth;
     place_.things.resize(things_);
-    addThing("cashdrawer", inDrawer({0, 0.022f, 0}), 0.16f, 1.7f, inDrawer({0, 0.24f, 0.38f}), true);
+    addThing("cashdrawer", inDrawer({0, 0.022f, 0}), 0.16f, 1.7f, inDrawer({0, 0.15f, 0.25f}), true);
 
     figures_.clear();
     for (const P::Stand& s : place_.stands) figures_.push_back({s.who, Step, {s.step.x, s.high, s.step.y}, place_.toWell(s.step) + s.turn});
@@ -48,13 +58,12 @@ void PostOffice::enter(Game& g) {
     for (size_t k = 0; k < figures_.size(); ++k) place_.pillars[pillars_ + k] = figures_[k].here ? vec3(figures_[k].at.x, figures_[k].at.z, 0.34f) : vec3(kAway, 0);
 
     small_ = kAway;
-    before_ = g.wellhouse().notes();
-    forgot_ = g.wellhouse().reported();
+    before_ = g.page(g.wellhouse());
     for (int k = 0; k < 5; ++k) turns_[k] = 0, shown_[k] = 0;
     at_ = tries_ = crept_ = 0;
     drawer_ = rattle_ = 0;
     level_ = kPool;
-    dialing_ = open_ = keyTaken_ = reported_ = onCall_ = left_ = entered_ = faced_ = noticed_ = roadSeen_ = floodSeen_ = page_ = dragged_ = false;
+    dialing_ = open_ = keyTaken_ = onCall_ = left_ = entered_ = faced_ = noticed_ = roadSeen_ = floodSeen_ = page_ = dragged_ = false;
     sinceStage_ = ringIn_ = notYetIn_ = creepIn_ = 0;
     lastStage_ = Stage::Searching;
     g.hush(2.2f);
@@ -102,7 +111,7 @@ bool PostOffice::use(Game& g, const std::string& id) {
     if (id == "schoolkey") {
         keyTaken_ = true;
         g.audio().play(Sound::Keys, 0.5f, 0.8f);
-        g.say(g.story().examine(id));
+        g.remark(g.story().examine(id));
         dropThing("schoolkey");
         return true;
     }
@@ -118,6 +127,8 @@ bool PostOffice::use(Game& g, const std::string& id) {
 }
 
 std::string PostOffice::prompt(const Game& g, const std::string& id) const {
+    const bool behind = g.eye().x < P::kCounter0;
+    if ((id == "counter" && behind) || (id == "cashdrawer" && !behind)) return "";  // one is for customers, the other is under the counter
     return id == "phone" && g.story().stage() == Stage::Ringing ? "Answer the telephone" : Chapter::prompt(g, id);
 }
 
@@ -151,6 +162,9 @@ void PostOffice::tryDrawer(Game& g) {
     for (int k = 0; k < 5; ++k) set[k] = wheel(k);
     if (std::equal(set, set + 5, drawerNumber().begin())) {
         open_ = true;
+        dialing_ = false;
+        g.letGo();  // he makes room for it, and looks at what is in it
+        g.lookAt(inDrawer(vec3(0, 0, kSlide) + 0.5f * (kRegister + kKey)));
         g.say({});
         g.audio().play(Sound::Dial, 0.8f, 0.7f);
         g.audio().play(Sound::Drawer, 0.8f, 1.1f);
@@ -164,9 +178,20 @@ void PostOffice::tryDrawer(Game& g) {
     if (std::equal(set, set + 5, theirs)) {
         g.say(script().asides.at("commission"));
     } else if (++tries_ % 3 == 2) {
-        const char* id = !s.examined("note") ? "no-note" : !s.examined("route") ? "no-route" : !s.examined("tally") ? "no-tally" : "no-luck";
-        g.say(script().asides.at(id));
+        g.say(script().asides.at(toOpenIt(s)));
     }
+}
+
+// What he has not read yet of the three things it takes.
+const char* PostOffice::toOpenIt(const Story& s) const { return !s.examined("note") ? "no-note" : !s.examined("route") ? "no-route" : !s.examined("tally") ? "no-tally" : "no-luck"; }
+
+std::string PostOffice::missing(const Game& g) const {
+    const Story& s = g.story();
+    if (!entered_) return "no-post";
+    if (s.stage() == Stage::Called) return keyTaken_ ? "no-school" : "key-first";
+    if (s.stage() != Stage::Searching) return "";
+    if (open_) return s.examined("register") ? "no-tally" : "no-book";
+    return s.examined("cashdrawer") ? toOpenIt(s) : "no-register";
 }
 
 void PostOffice::overlay(const Game& g, Ui& ui) {
@@ -292,9 +317,9 @@ void PostOffice::targets(const Game&, std::vector<Thing>& out) const {
 
 void PostOffice::chose(Game& g, int choice) {
     const CallChoice& c = g.story().choose(choice);
-    reported_ = c.reports;
     g.say(c.lines);
-    level_ = reported_ ? kFlooded : kHeldBack;
+    note_ = c.note;
+    level_ = c.reports ? kFlooded : kHeldBack;
     // Where it comes over his knees.
     place_.south = P::kNorth;
     while (place_.south < P::kSouth && place_.groundAt({0, place_.south}) > level_ - 0.42f) place_.south += 0.1f;
@@ -351,16 +376,12 @@ void PostOffice::update(Game& g, float dt) {
     }
     onCall_ = stage == Stage::OnCall;
     left_ = stage == Stage::Left;
-    if (onCall_ && !g.choosing() && !g.speaking()) {
-        std::vector<Choice> asked;
-        for (const CallChoice& c : script().call.choices) asked.push_back({c.label, c.reports ? "Tell her about the Hale place." : "Keep it to yourself."});
-        g.ask(std::move(asked));
-    }
+    if (onCall_ && !g.choosing() && !g.speaking()) g.askToTell("Tell her that somebody at the Hale place never left.");
     if (stage == Stage::Called && sinceStage_ < 900 && !g.speaking()) {
         g.audio().play(Sound::HangUp, 0.7f);
         sinceStage_ = 1000;
-        page_ = forgot_;
-        if (reported_) g.jot(script().call.note);
+        page_ = before_.told;
+        if (!note_.empty()) g.jot(note_);
     }
     // If he told her about the overflow, half a page is gone, and he can't think what was on it.
     if (page_ && sinceStage_ > 1002.2f && !g.bookOpen() && !g.looking() && !g.speaking()) {
@@ -386,10 +407,7 @@ void PostOffice::update(Game& g, float dt) {
         else g.say(script().notYet);
         notYetIn_ = 12;
     }
-    if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) {
-        g.begin(g.school());
-        return;
-    }
+    if (stage == Stage::Left && sinceStage_ > 8.0f && !g.speaking()) return g.moveOn(g.school());
     // What was told goes out of the notebook while Walt looks at it.
     if (g.story().findingState() == FindingState::Told && g.bookOpen()) g.fadeInk(dt / 7.0f);
     sounds(g, dt);
@@ -455,7 +473,7 @@ void PostOffice::light(Game&, View& v, float) {
     const float give = 0.004f * rattle_ * std::abs(std::sin(rattle_ * 26));
     const mat4 drawer = glm::translate(place_.drawer, {0, 0, kSlide * ss(0, 1, drawer_) + give});
     v.props.push_back({P::Drawer, drawer});
-    for (int k = 0; k < 5; ++k) v.props.push_back({P::Dial, glm::rotate(glm::translate(drawer, place_.wheel[k]), std::fmod(shown_[k], 10.0f) * kTau / 10, vec3(1, 0, 0))});
+    for (int k = 0; k < 5; ++k) v.props.push_back({P::Dial, glm::rotate(glm::translate(drawer, place_.wheel[k]), std::fmod(shown_[k], 10.0f) * kTau / 10 + kTipped, vec3(1, 0, 0))});
     if (open_) {
         v.props.push_back({P::Register, glm::translate(drawer, kRegister)});
         if (!keyTaken_) v.props.push_back({P::SchoolKey, glm::translate(drawer, kKey)});
@@ -468,16 +486,16 @@ void PostOffice::light(Game&, View& v, float) {
 void PostOffice::card(Ui& ui, const std::string& name, float t) {
     const float cx = ui.width() / 2, lift = (1 - t) * 60;
     ui.panel(Panel::Flat, 0, 0, ui.width(), 1080, {0, 0, 0, 0.55f * t});
-    const vec4 ink(0.10f, 0.09f, 0.08f, t), blue(0.10f, 0.13f, 0.30f, t), lead = kPencil * vec4(1, 1, 1, t), rule(0.25f, 0.33f, 0.42f, 0.28f * t);
-    const auto written = [&](float size, float step, float x, float y, const std::string& words, float wide, vec4 color) {
-        for (const auto& row : ui.wrap(Face::Hand, size, words, wide)) ui.text(Face::Hand, size, x, y, row, color, Ink::Paper), y += step;
+    const vec4 ink(0.10f, 0.09f, 0.08f, t), blue(0.10f, 0.13f, 0.30f, t), lead = kPencil * vec4(1, 1, 1, t);
+    const auto written = [&](Face by, float size, float step, float x, float y, const std::string& words, float wide, vec4 color) {
+        for (const auto& row : ui.wrap(by, size, words, wide)) ui.text(by, size, x, y, row, color, Ink::Paper), y += step;
         return y;
     };
     if (name == "note") {
         const float w = 700, h = 470, x = cx - w / 2, y = 230 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.70f, 0.66f, 0.54f, t});
-        const float ly = written(50, 58, x + 54, y + 92, "If you're minding the drawer for me: it's my route. Heads per house, in the order I walk it. Leave out Hale's, she comes down for hers.", w - 110, blue);
-        ui.text(Face::Hand, 58, x + w - 190, ly + 24, "Peg", blue, Ink::Paper);
+        const float ly = written(Face::Peg, 58, 62, x + 54, y + 92, "If you're minding the drawer for me: it's my route. Heads per house, in the order I walk it. Leave out Hale's, she comes down for hers.", w - 110, blue);
+        ui.text(Face::Peg, 66, x + w - 190, ly + 24, "Peg", blue, Ink::Paper);
     } else if (name == "route") {
         const float w = 560, h = 720, x = cx - w / 2, y = 110 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.72f, 0.64f, 0.46f, t});
@@ -485,7 +503,7 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         ui.centered(Face::Type, 26, cx, y + 64, "SCARLET RUNNER", {0.42f, 0.12f, 0.07f, 0.85f * t}, Ink::Paper);
         ui.centered(Face::Type, 17, cx, y + 94, "Sow after the last frost, two inches deep", {0.30f, 0.16f, 0.08f, 0.8f * t}, Ink::Paper);
         ui.panel(Panel::Flat, x + 22, y + 116, w - 44, 2, {0.30f, 0.16f, 0.08f, 0.6f * t});
-        written(50, 60, x + 50, y + 190, "Parsonage first while the dog's still in. Then the two Metcalfs, Joss before Harry or there's words. Schoolhouse. Forge last, and sit down.", w - 96, lead);
+        written(Face::Peg, 56, 62, x + 50, y + 190, "Parsonage first while the dog's still in. Then the two Metcalfs, Joss before Harry or there's words. Schoolhouse. Forge last, and sit down.", w - 96, lead);
     } else if (name == "tally") {
         const float w = 760, h = 800, x = cx - w / 2, y = 70 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.74f, 0.70f, 0.58f, t});
@@ -508,11 +526,11 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
     } else if (name == "letter") {
         const float w = 820, h = 860, x = cx - w / 2, y = 40 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.72f, 0.70f, 0.62f, t});
-        ui.text(Face::Hand, 44, x + w - 330, y + 76, "Worcester, Sept. 30", blue, Ink::Paper);
-        ui.text(Face::Hand, 50, x + 60, y + 140, "Dear Peg,", blue, Ink::Paper);
-        float ly = written(47, 52, x + 60, y + 204, "You write that you're all to go down to the well the last night and hand the place over, and after that none of you will mind leaving. I don't like it, Peg.", w - 116, blue);
-        ly = written(47, 52, x + 60, ly + 22, "I asked your Harry about his mother at the wedding and he said, who? He was smiling.", w - 116, blue);
-        written(47, 52, x + 60, ly + 22, "That whole town is always smiling. You used to cry at anything.", w - 116, blue);
+        ui.text(Face::Sister, 48, x + w - 330, y + 80, "Worcester, Sept. 30", blue, Ink::Paper);
+        ui.text(Face::Sister, 58, x + 60, y + 156, "Dear Peg,", blue, Ink::Paper);
+        float ly = written(Face::Sister, 58, 64, x + 60, y + 232, "You write that you're all to go down to the well the last night and hand the place over, and after that none of you will mind leaving. I don't like it, Peg.", w - 116, blue);
+        ly = written(Face::Sister, 58, 64, x + 60, ly + 24, "I asked your Harry about his mother at the wedding and he said, who? He was smiling.", w - 116, blue);
+        written(Face::Sister, 58, 64, x + 60, ly + 24, "That whole town is always smiling. You used to cry at anything.", w - 116, blue);
     } else if (name == "register") {
         const float w = 1400, h = 850, x = cx - w / 2, y = 30 + lift, half = w / 2;
         ui.panel(Panel::Flat, x - 14, y - 10, w + 28, h + 22, {0.05f, 0.035f, 0.03f, t});
@@ -520,13 +538,14 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Paper, x + half + 1, y, half - 1, h, {0.72f, 0.69f, 0.58f, t});
         ui.text(Face::Type, 27, x + 44, y + 62, "REGISTER OF DEPARTURES", ink, Ink::Paper);
         ui.text(Face::Type, 27, x + half + 44, y + 62, "OCTOBER 7, 1928", ink, Ink::Paper);
-        struct House { const char* name; int heads; const char* signed_; };
+        // Everybody who could write signed for himself.
+        struct House { const char* name; int heads; std::vector<std::pair<const char*, Face>> all; };
         const House houses[] = {
-            {"Parsonage", 7, "Ezra Coombs   Lydia Coombs   Ruth   Amos   Grace   Silas   Mother Coombs"},
-            {"Metcalf, J.", 9, "Joss Metcalf   Ada Metcalf   Will   Ned   Clara   Tib   Rose   Sam   Old Joss, his mark"},
-            {"Metcalf, H.", 8, "H. Metcalf   Peg Metcalf   Harry jr.   Dora   Frances   Lew   May   Uncle Abel"},
-            {"Schoolhouse", 8, "Miss Orne   the Lunt girls, 3   Jas. Lunt   Etta Lunt   Mrs. Orne   Cyrus Orne"},
-            {"Forge", 9, "Tho. Reese   Hannah Reese   Tom   Bert   Alice   Jack   Nell   Bess   Grampa Reese"},
+            {"Parsonage", 7, {{"Ezra Coombs", Face::Clerk}, {"Lydia Coombs", Face::Sister}, {"Ruth", Face::Lorraine}, {"Amos", Face::Jim}, {"Grace", Face::Child}, {"Silas", Face::Child}, {"Mother Coombs", Face::Keeper}}},
+            {"Metcalf, J.", 9, {{"Joss Metcalf", Face::Joss}, {"Ada Metcalf", Face::Dot}, {"Will", Face::Smith}, {"Ned", Face::Jim}, {"Clara", Face::Teacher}, {"Tib", Face::Child}, {"Rose", Face::Lorraine}, {"Sam", Face::Child}, {"Old Joss, his mark  x", Face::Joss}}},
+            {"Metcalf, H.", 8, {{"H. Metcalf", Face::Smith}, {"Peg Metcalf", Face::Peg}, {"Harry jr.", Face::Jim}, {"Dora", Face::Teacher}, {"Frances", Face::Lorraine}, {"Lew", Face::Child}, {"May", Face::Child}, {"Uncle Abel", Face::Clerk}}},
+            {"Schoolhouse", 8, {{"Miss Orne", Face::Teacher}, {"the Lunt girls, 3", Face::Lorraine}, {"Jas. Lunt", Face::Joss}, {"Etta Lunt", Face::Lorraine}, {"Mrs. Orne", Face::Sister}, {"Cyrus Orne", Face::Clerk}}},
+            {"Forge", 9, {{"Tho. Reese", Face::Smith}, {"Hannah Reese", Face::Dot}, {"Tom", Face::Child}, {"Bert", Face::Jim}, {"Alice", Face::Teacher}, {"Jack", Face::Child}, {"Nell", Face::Child}, {"Bess", Face::Dot}, {"Grampa Reese", Face::Keeper}}},
         };
         float ly = y + 116;
         float px = x + 44;
@@ -540,23 +559,21 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         for (int k = 0; k < 5; ++k) {
             if (k == 3) px = x + half + 44, ly = y + 116;
             house(houses[k].name, houses[k].heads);
-            ly = written(38, 43, px + 14, ly, houses[k].signed_, half - 130, blue) + 26;
+            float nx = px + 14;
+            for (const auto& [name, by] : houses[k].all) {  // with room between them, for whoever counts heads
+                const float size = by == Face::Jim || by == Face::Dot || by == Face::Smith ? 56.0f : by == Face::Keeper || by == Face::Child ? 42.0f : 48.0f;
+                if (nx > px + 14 && nx + ui.measure(by, size, name) > px + half - 100) nx = px + 14, ly += 52;
+                nx += ui.text(by, size, nx, ly, name, blue, Ink::Paper) + 34;
+            }
+            ly += 76;
         }
         ly += 16;
         house("Hale place", 1);
         // Nothing is wrong with the ink.
-        ui.smeared(Face::Hand, 50, px + 14, ly + 8, "Walter", blue);
-        ui.text(Face::Hand, 50, px + 150, ly + 8, "Hale", blue, Ink::Paper);
-        ui.text(Face::Type, 25, px + 14, ly + 66, "aged 7, signed for by the driver", ink, Ink::Paper);
+        ui.smeared(Face::Driver, 76, px + 14, ly + 14, "Walter", blue);
+        ui.text(Face::Driver, 76, px + 34 + ui.measure(Face::Driver, 76, "Walter"), ly + 14, "Hale", blue, Ink::Paper);
+        ui.text(Face::Type, 25, px + 14, ly + 70, "aged 7, signed for by the driver", ink, Ink::Paper);
     } else if (name == "page") {
-        const float w = 1080, h = 880, x = cx - w / 2, y = 58 + lift;
-        ui.panel(Panel::Flat, x - 14, y - 6, w + 28, h + 18, {0.02f, 0.018f, 0.015f, 0.9f * t});
-        ui.panel(Panel::Paper, x, y, w, h, {0.66f, 0.62f, 0.52f, t});
-        for (int k = 0; k < 15; ++k) ui.panel(Panel::Flat, x + 70, y + 136 + 48.0f * static_cast<float>(k), w - 130, 1.4f, rule);
-        ui.panel(Panel::Flat, x + 58, y + 24, 1.6f, h - 48, {0.55f, 0.15f, 0.12f, 0.30f * t});
-        ui.text(Face::Hand, 62, x + 84, y + 78, wellhouseScript().book, alpha(kInk, t), Ink::Paper);
-        float ly = y + 130;
-        for (const std::string& n : before_) ly = written(47, 48, x + 84, ly, n, w - 150, alpha(kInk, t));
-        ui.panel(Panel::Flat, x + 84, std::max(ly + 16, y + 590) - 34, w - 170, 1.6f, {0.1f, 0.1f, 0.13f, 0.5f * t});
+        drawPage(ui, before_, cx - kPage.x / 2, 58 + lift, t);
     }
 }

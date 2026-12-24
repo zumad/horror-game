@@ -60,12 +60,12 @@ SceneScript build() {
          "Sept 1928: Forge 9, Hale 2, H. Metcalf 8, J. Metcalf 9, Parsonage 7, Schoolhouse 8. Total 43.", "tally"},
         {"letter", "Read the letter",
          {{VO, "It had never been opened. I've read other people's mail for a living, and I still looked over my shoulder."}}, "", "letter"},
-        {"cashdrawer", "Look at the lock", {{WALT, "Five wheels."}}, "", ""},
+        {"cashdrawer", "Look at the lock", {{WALT, "Five wheels."}}, "", "", true},
         {"register", "Open the register",
          {{WALT, "Everybody who got on a truck, October seventh, twenty-eight. They signed for it, like a parcel."},
           {WALT, "I can't make out the name.", 1.0f}},
          "On the trucks: 7, 9, 8, 8, 9. Hale place, 1, aged seven.", "register"},
-        {"schoolkey", "Take the key", {{WALT, "School."}}, "", ""},
+        {"schoolkey", "Take the key", {{WALT, "School."}}, "The school key, out of the same drawer. Top of the road.", ""},
         {"page", "Look at the notebook", {{WALT, "I had something there.", 1.6f}}, "", "page"},
     };
 
@@ -84,6 +84,9 @@ SceneScript build() {
         {"no-register", {{WALT, "There's a cash drawer in there that I haven't had open."}}},
         {"flooded", {{VO, "The bottom of the street was gone. The water had come up while I was on the telephone."}}},
         {"key-first", {{WALT, "The school will be locked. There was a key in that drawer."}}},
+        {"no-book", {{VO, "A town leaves paper behind. People forget that."}}},
+        {"no-post", {{VO, "I was looking for the post office."}}},
+        {"no-school", {{WALT, "School first."}}},
         {"road", {{VO, "They'd come out into the road."}, {VO, "There was a small one with them now.", 0.8f}}},
     };
 
@@ -109,10 +112,9 @@ SceneScript build() {
           {HELEN, "Is that so? I hadn't been told that."},
           {HELEN, "When you get to the school, think where each of them sat. The teacher kept a troublemaker by the stove and a dreamer by the window.", 2.2f, "breath"},
           {HELEN, "The window is the one you want."}},
-         true},
+         true, "Helen: stove for the troublemaker, window for the dreamer. The window's the one I want."},
         {"Hold back", {{WALT, "Old paperwork."}, {HELEN, "Poor man. Do you never go home, Mr. Dunning?"}}, false},
     };
-    s.call.note = "Helen: stove for the troublemaker, window for the dreamer. The window's the one I want.";
 
     s.notYet = {{WALT, "Post office first."}};
     s.leaving = {{VO, "The school was at the top. I walked up the middle of the road, and I didn't count them."}};

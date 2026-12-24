@@ -47,15 +47,17 @@ void Meetinghouse::enter(Game& g) {
     sincePull_ = 100, swing_ = quiet_ = slackFor_ = used_ = 0;
     rope_ = {};
     bar_ = true;
-    pulp_ = book_ = up_ = knocked_ = taut_ = reading_ = false;
+    pulp_ = book_ = shut_ = up_ = knocked_ = taut_ = reading_ = false;
     barOut_ = lid_ = 0;
     page_ = 0;
     looks_.clear();
     for (const P::Seat& s : hollow_.seats) looks_.push_back({0, 0, s.tilt});
     sat_ = taken_ = false;
-    ringing_ = onCall_ = reported_ = left_ = false;
+    ringing_ = onCall_ = left_ = false;
     sinceStage_ = ringIn_ = notYetIn_ = 0;
     lastStage_ = Stage::Searching;
+    g.stand({hollow_.start.x, hollow_.start.z});  // at the foot of the hill, whichever meetinghouse this was when he was last in it
+    g.face(hollow_.start.y, -0.03f);
     g.hush(2.2f);
 }
 
@@ -103,7 +105,9 @@ void Meetinghouse::targets(const Game& g, std::vector<Thing>& out) const {
     if (taken_) out.push_back({"taken", hollow_.small.at + vec3(0, 0.80f, 0), 0.42f, 2.2f, {}, false, true});
     if (!rope_.his && !rope_.chest && !rope_.ring) out.push_back({"coil", {1.20f, 0.50f, -1.12f}, 0.30f, 1.9f, {}, false, true});
     const vec3 lid = P::kChest + vec3(0, P::kChestH, 0), over = lid + vec3(0.16f, 0.86f, 0.78f);
-    if (bar_) out.push_back({seen(g, "chest") ? "bar" : "chest", lid, 0.40f, 1.9f, over, !seen(g, "chest"), true});
+    if (bar_ && !seen(g, "chest")) out.push_back({"chest", lid, 0.40f, 1.9f, over, true, true});
+    else if (g.eye().y > 0.5f) return;  // from the edge of the pool he can see it, and that is all
+    else if (bar_) out.push_back({"bar", lid, 0.40f, 1.9f, over, false, true});
     else if (!pulp_ && !(rope_.his && !rope_.chest)) out.push_back({"pulp", lid, 0.40f, 1.9f, over, true, true});
     else if (!rope_.chest && (rope_.his || rope_.ring)) out.push_back({"hook-chest", lid, 0.40f, 1.9f, {}, false, true});
     else if (!pulp_) out.push_back({"pulp", lid, 0.40f, 1.9f, over, true, true});
@@ -113,6 +117,7 @@ std::string Meetinghouse::prompt(const Game& g, const std::string& id) const {
     if (id == "phone") return "Answer the telephone";
     if (id == "ring" && !here().high() && !rope_.ring && (rope_.his || rope_.chest)) return rope_.chest ? "Hook the other end to the ring" : "Hook the rope to the ring";
     if (id == "sit" && (taken_ || here().high())) return "";
+    if (id == "pool" && g.eye().y < 0) return "";  // he is standing in it
     if (id == "book" && book_) return "Read it again";
     if (id == "figures" && turned_) return g.story().find("turned")->prompt;
     return Chapter::prompt(g, id);
@@ -135,7 +140,7 @@ bool Meetinghouse::use(Game& g, const std::string& id) {
     if (id == "sit") {
         if (taken_ || here().high()) return true;
         g.audio().playAt(Sound::Creak, {-1.12f, 0.5f, P::kLastRow}, 0.7f);
-        g.say(g.story().examine(id));
+        g.remark(g.story().examine(id));
         g.leanOn({id, {0.1f, 1.25f, -6.0f}, 0.4f, 2, {-1.12f, 1.17f, P::kLastRow + 0.02f}, true, true});
         sat_ = true;
         return true;
@@ -195,8 +200,8 @@ std::string Meetinghouse::missing(const Game& g) const {
 
 void Meetinghouse::chose(Game& g, int choice) {
     const CallChoice& c = g.story().choose(choice);
-    reported_ = c.reports;
     g.say(c.lines);
+    note_ = c.note;
 }
 
 void Meetinghouse::turnPage(Game& g) {
@@ -406,7 +411,7 @@ void Meetinghouse::update(Game& g, float dt) {
     // He shuts the book, and then he says it.
     if (reading_ && !g.looking()) {
         reading_ = false;
-        if (stage == Stage::Solved) g.aside("deaf");
+        if (stage == Stage::Solved && !std::exchange(shut_, true)) g.aside("deaf");
     }
     telephone(g, dt);
 
@@ -421,10 +426,7 @@ void Meetinghouse::update(Game& g, float dt) {
         }
     }
     left_ = stage == Stage::Left;
-    if (left_ && sinceStage_ > 7.0f && !g.speaking()) {
-        g.begin(g.hale());
-        return;
-    }
+    if (left_ && sinceStage_ > 7.0f && !g.speaking()) return g.moveOn(g.hale());
     if (g.story().findingState() == FindingState::Told && g.bookOpen()) g.fadeInk(dt / 6.0f);
     const float want = quiet_ > 0.5f ? 0.8f : turned_ && !here().high() ? 0.55f : onCall_ ? 0.4f : pass_ < 90 ? 0.6f : ringing_ ? 0.3f : 0.22f;
     g.dread(want, dt);
@@ -447,16 +449,10 @@ void Meetinghouse::telephone(Game& g, float) {
     // The wait, and what comes after it.
     if (const Line* l = g.line(); l && l->cue == "wire" && g.lineAge() < 0.1f) g.flicker(1.2f);
     if (g.speaking() || g.choosing()) return;
-    if (stage == Stage::OnCall) {
-        std::vector<Choice> asked;
-        const FindingDef& f = script().finding;
-        for (const CallChoice& c : script().call.choices) asked.push_back({c.label, c.reports ? "\"" + f.text[0] + "\"" : ""});
-        g.ask(std::move(asked));
-        return;
-    }
+    if (stage == Stage::OnCall) return g.askToTell("Tell her that she only knows what she's been told.");
     onCall_ = false;
     g.audio().play(Sound::HangUp, 0.7f);
-    if (reported_) g.jot(script().call.note);
+    if (!note_.empty()) g.jot(note_);
 }
 
 void Meetinghouse::sounds(Game& g, float dt) {
@@ -591,15 +587,16 @@ void Meetinghouse::card(Ui& ui, const std::string&, float t) {
     ui.panel(Panel::Flat, page_ % 2 ? x + w - 3 : x, y, 3, h, {0.10f, 0.05f, 0.03f, 0.5f * t});
     // Her grandmother wrote larger, and pressed harder.
     const bool old = page_ == 0;
-    const float size = old ? 70.0f : 54.0f, step = old ? 84.0f : 61.0f;
+    const Face hand = old ? Face::Keeper : Face::Edith;
+    const float size = old ? 74.0f : 58.0f, step = old ? 88.0f : 62.0f;
     const vec4 ink = old ? vec4(0.24f, 0.13f, 0.06f, 0.92f * t) : vec4(0.08f, 0.09f, 0.16f, t);
     float ly = y + (old ? 190.0f : 98.0f);
     for (const char* row : kKeepers[page_]) {
         if (!*row) continue;
         const std::string s = row;
-        if (s == "E.H.") ui.text(Face::Hand, size * 1.3f, x + w - 210, ly + 6, s, ink, Ink::Paper);
+        if (s == "E.H.") ui.text(hand, size * 1.3f, x + w - 210, ly + 6, s, ink, Ink::Paper);
         else
-            for (const auto& line : ui.wrap(Face::Hand, size, s, w - 150)) ui.text(Face::Hand, size, x + 76, ly, line, ink, Ink::Paper), ly += step;
+            for (const auto& line : ui.wrap(hand, size, s, w - 150)) ui.text(hand, size, x + 76, ly, line, ink, Ink::Paper), ly += step;
         ly += step * 0.55f;
     }
 }

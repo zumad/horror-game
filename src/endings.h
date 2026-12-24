@@ -32,7 +32,9 @@ public:
     bool hasTorch() const override { return false; }
     void overlay(const Game& g, Ui& ui) override;
     void card(Ui& ui, const std::string& name, float shown) override;
-    void ending(Ui& ui, float age) override;
+    bool morePages() const override { return act_ == Act::Done && how_ != Telling::Act::Kept && !rolled_; }  // she let them go by before the end of it
+    void turnPage(Game&) override { rolled_ = true; }
+    void ending(const Game& g, Ui& ui, float age) override;
     std::string called(Voice who, const std::string& name) const override;
     glm::vec3 mouthOf(Voice) const override { return glm::vec3(kitchen_.seat * glm::vec4(0, 1.05f, 0.15f, 1)); }  // hers
 
@@ -50,6 +52,8 @@ private:
     void car(Game& g, View& v);
     void morning(Game& g, View& v, float dt);
     void credits(Ui& ui, float in) const;
+    void told(const Game& g, Ui& ui, float age) const;
+    int which() const { return static_cast<int>(how_) - static_cast<int>(Telling::Act::Told); }  // of the three, counting from 0
 
     OfficePlace& office_;
     DinerPlace& diner_;
@@ -60,5 +64,5 @@ private:
     Act act_ = Act::Wallet;
     float since_ = 0, ringIn_ = 0, eye_ = 2.6f, sign_ = 1, black_ = 0, stir_ = 1, turn_ = 0, dripIn_ = 0, falling_ = -1, carIn_ = 9;
     int rings_ = 0;
-    bool shown_ = false, taken_ = false, spoke_ = false;
+    bool shown_ = false, taken_ = false, spoke_ = false, rolled_ = false;
 };

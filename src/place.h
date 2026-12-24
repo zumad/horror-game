@@ -6,6 +6,7 @@
 
 #include <glm/glm.hpp>
 
+#include "face.h"
 #include "figure.h"
 #include "geometry.h"
 #include "lightfield.h"
@@ -18,8 +19,9 @@ struct Heightmap {
     float cell() const { return (hi.x - lo.x) / static_cast<float>(w); }
     bool contains(glm::vec2 p) const { return p.x > lo.x && p.y > lo.y && p.x < hi.x && p.y < hi.y; }
     float height(glm::vec2 p) const;
-    // Presses a boot into the ground. Returns the touched texels as x0, y0, x1, y1.
-    glm::ivec4 boot(glm::vec2 at, float yaw, bool left, float depth);
+    // Presses a boot into the ground. A print that has had days to fill holds water: 1 is full.
+    // Returns the touched texels as x0, y0, x1, y1.
+    glm::ivec4 boot(glm::vec2 at, float yaw, bool left, float depth, float water = 0);
 };
 
 struct Decal {
@@ -27,6 +29,8 @@ struct Decal {
     glm::mat4 transform;  // unit quad in xy, facing +z
     float height;         // of the letters, meters
     glm::vec3 color;
+    Face face = Face::Type;
+    std::vector<glm::vec2> shape = {};  // in place of words, one flat ink: triangles, meters
 };
 
 // Laid over the walls once they are drawn: it changes their color, and takes the light they have.
@@ -110,5 +114,6 @@ struct Place {
 protected:
     void stain(Stain::Kind kind, glm::vec3 middle, float yaw, glm::vec2 size, glm::vec3 color);  // on a wall that faces yaw
     void ceilingStain(Stain::Kind kind, glm::vec3 middle, float turn, glm::vec2 size, glm::vec3 color);
+    void lakeView(glm::mat4 at);  // the picture on the calendars
     glm::vec2 around(glm::vec2 p, float r) const;  // out of every pillar and block
 };

@@ -18,7 +18,8 @@ const vec3 kStreet(0, 0.5f, -4.5f);  // where the street is heard from: under th
 
 void Office::enter(Game& g) {
     go(State::Dark);
-    asked_[0] = asked_[1] = false;
+    asked_[0] = asked_[1] = packing_ = false;
+    toWrite_ = {script().call.note};
     ringIn_ = 1.3f;
     carIn_ = kFourRings + 7;
     knockIn_ = kFourRings + 16;
@@ -40,11 +41,12 @@ bool Office::use(Game& g, const std::string& id) {
     if (id == "hat" && state_ == State::Ready) {
         g.audio().play(Sound::Cloth, 0.7f, 0.85f);
         g.openBook(false);
-        go(State::Leaving);
+        if (g.story().examined("photo")) go(State::Leaving);
+        else packing_ = true, g.show("photo");  // his hat, his wallet. Nobody leaves without having looked in it
         return true;
     }
     if (id == "door" && state_ == State::Ready) {
-        g.say(g.story().examine("rain"));
+        g.remark(g.story().examine("rain"));
         return true;
     }
     if (id == "bottle") g.audio().playAt(Sound::Glass, place_.thing(id)->at, 0.6f);
@@ -74,14 +76,20 @@ void Office::offer(Game& g) {
 
 void Office::chose(Game& g, int choice) {
     const int k = offered_[static_cast<size_t>(choice)];
-    if (k < 0) {
-        g.say(script().call.closing);
-        go(State::Closing);
+    if (k >= 0) {
+        asked_[k] = true;
+        g.say(script().call.choices[static_cast<size_t>(k)].lines);
+        toWrite_.push_back(script().call.choices[static_cast<size_t>(k)].note);
+        go(State::Call);
         return;
     }
-    asked_[k] = true;
-    g.say(script().call.choices[static_cast<size_t>(k)].lines);
-    go(State::Call);
+    if (!asked_[1]) {  // she tells him where his money is all the same
+        const CallChoice& paid = script().call.choices[1];
+        g.say({paid.lines.back()});
+        toWrite_.push_back(paid.note);
+    }
+    g.say(script().call.closing, false);
+    go(State::Closing);
 }
 
 void Office::step(Game& g, vec2, bool left) { g.audio().play(Sound::StepWood, 0.42f + 0.06f * g.speed(), left ? 1.0f : 1.05f); }
@@ -111,9 +119,10 @@ void Office::update(Game& g, float dt) {
             break;
         case State::Writing:
             // His hand does it. He hardly has to look.
-            if (since_ > 1.0f && !g.bookOpen() && g.story().notes().empty()) {
+            if (since_ > 1.0f && !g.writing() && !toWrite_.empty()) {
                 g.openBook(true);
-                g.write(script().call.note);
+                g.write(toWrite_.front());
+                toWrite_.erase(toWrite_.begin());
             }
             if (since_ > 1.6f && g.writing()) {
                 since_ = 1.7f;
@@ -127,6 +136,9 @@ void Office::update(Game& g, float dt) {
                 go(State::Ready);
             }
             break;
+        case State::Ready:
+            if (packing_ && !g.looking() && !g.speaking()) go(State::Leaving);
+            break;
         case State::Leaving: {
             const float before = since_ - dt;
             if (before < 1.1f && since_ >= 1.1f) g.audio().playAt(Sound::Click, place_.bulb, 1.0f, 0.8f);
@@ -134,7 +146,7 @@ void Office::update(Game& g, float dt) {
             if (before < 4.4f && since_ >= 4.4f) g.audio().playAt(Sound::HangUp, {0, 1, 3}, 1.1f, 0.55f);
             g.fade(ss(4.6f, 3.3f, since_));
             if (since_ > 7.0f && !g.speaking()) {
-                g.begin(g.diner());
+                g.moveOn(g.diner());
                 return;
             }
             break;
@@ -216,10 +228,12 @@ void Office::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Flat, cx - 190, y + 186, 380, 2, alpha(ink, 0.7f * t));
         ui.centered(Face::Italic, 40, cx, y + 252, "Commendation", ink, Ink::Paper);
         ui.centered(Face::Italic, 28, cx, y + 306, "awarded to", ink, Ink::Paper);
-        ui.centered(Face::Hand, 66, cx, y + 382, "Det. Walter Dunning", {0.08f, 0.09f, 0.20f, t}, Ink::Paper);
+        ui.centered(Face::Clerk, 66, cx, y + 382, "Det. Walter Dunning", {0.08f, 0.09f, 0.20f, t}, Ink::Paper);
         ui.centered(Face::Italic, 28, cx, y + 446, "for meritorious service in the finding", ink, Ink::Paper);
         ui.centered(Face::Italic, 28, cx, y + 484, "of persons lost", ink, Ink::Paper);
         ui.text(Face::Type, 24, x + 90, y + 566, "March 9, 1953", alpha(ink, 0.85f * t), Ink::Paper);
         ui.panel(Panel::Flat, x + w - 330, y + 566, 240, 1.6f, alpha(ink, 0.7f * t));
+        ui.centered(Face::Joss, 54, x + w - 210, y + 556, "R. Halloran", {0.08f, 0.09f, 0.20f, t}, Ink::Paper);
+        ui.centered(Face::Italic, 26, x + w - 210, y + 595, "Commissioner", ink, Ink::Paper);
     }
 }

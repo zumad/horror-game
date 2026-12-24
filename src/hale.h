@@ -21,8 +21,9 @@ public:
     std::string prompt(const Game& g, const std::string& id) const override;
     void targets(const Game& g, std::vector<Thing>& out) const override;
     bool held() const override { return dark_ > 0; }
-    bool canOpenBook() const override { return !pegging_ && dark_ <= 0; }
+    bool canOpenBook() const override { return dark_ <= 0; }
     bool handling() const override { return pegging_; }
+    bool canLetGo() const override { return !open_; }
     void hands(Game& g, const Input& in) override;
     void overlay(const Game& g, Ui& ui) override;
     std::string hint() const override;

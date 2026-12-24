@@ -27,7 +27,7 @@ SceneScript build() {
         {"watch", "Look at the watch",
          {{VO, "A steel watch, shut, laid out in front of him like a place setting. Something about it bothered me."}}, "", ""},
         {"watch-open", "Open the watch", {{WALT, "Helen. Nineteen-nine to nineteen fifty-three."}},
-         "True. And cut in the lid: Helen, 1909 to 1953.", "watch"},
+         "The watch: her picture, true. Cut in the lid: Helen, 1909 to 1953.", "watch"},
         {"phone", "Listen", {{HELEN, "Mr. Dunning? Are you still there?"}}, "", ""},
 
         // What he asks her
@@ -64,7 +64,7 @@ SceneScript build() {
           {VO, "There was a mussel shell. And a card, in a big round hand."}},
          "The Hale boy's desk: one to bring it up, two to send it down. Never three.", "card"},
         {"teacher", "Speak to him", {{HOWARD, "Hello. Are you the new teacher?"}}, "", ""},
-        {"chalkboard", "Pick up the chalk", {{VO, "He'd got as far as the verb."}}, "", ""},
+        {"chalkboard", "Pick up the chalk", {{VO, "He'd got as far as the verb."}}, "", "", true},
         {"face", "",
          {{HOWARD, "She wanted company. That's all I thought.", 1.6f},
           {HOWARD, "I only told it about her, and it was so quiet, it was such a good listener."},
@@ -86,6 +86,10 @@ SceneScript build() {
         {"hold", {{WALT, "Hold the line, Mrs. Pask."}}},
         {"breath", {{VO, "I'd like to say I had a line for that."}}},
         {"not-him", {{HOWARD, "Hello. Are you the new teacher?"}}},
+        {"no-school", {{WALT, "School first."}}},
+        {"no-answer", {{WALT, "There's a telephone ringing back there."}}},
+        {"no-watch", {{VO, "A steel watch, shut, laid out in front of him like a place setting. Something about it bothered me."}}},
+        {"no-word", {{VO, "She was still on the line."}}},
         {"no-card", {{WALT, "The boy from the Hale place sat in here somewhere."}}},
         {"no-daybook", {{WALT, "Six lids, and they all look alike. The teacher would know who sat where."}}},
         {"no-name", {{WALT, "I came for Pask. He wants somebody to finish his sentence."}}},

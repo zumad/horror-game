@@ -322,8 +322,15 @@ void Renderer::load(const Place& w, Ui& ui) {
     for (const Decal& d : w.decals) {
         std::vector<vec4> v;
         DecalMesh m{};
-        m.tex = ui.decal(Face::Type, d.text, v);
-        for (vec4& p : v) p.x *= d.height, p.y *= d.height;
+        if (d.shape.empty()) {
+            m.tex = ui.decal(d.face, d.text, v);
+            for (vec4& p : v) p.x *= d.height, p.y *= d.height;
+        } else {
+            static const unsigned char full = 255;
+            static const GLuint plain = texture2D(1, 1, GL_R8, GL_RED, GL_UNSIGNED_BYTE, &full, GL_NEAREST, GL_CLAMP_TO_EDGE);
+            m.tex = plain;
+            for (const vec2 p : d.shape) v.push_back({p, 0.5f, 0.5f});
+        }
         GLuint vbo;
         glGenVertexArrays(1, &m.vao);
         glGenBuffers(1, &vbo);

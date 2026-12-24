@@ -13,8 +13,9 @@ SceneScript build() {
         {VO, "You learn a town at its diner. Two in the morning is best."},
         {VO, "Nobody's got the strength to lie."},
     };
+    const Line offer{DOT, "Sit down before you fall down, hon. Coffee?", 0.6f};
     s.talk = {
-        {DOT, "Sit down before you fall down, hon. Coffee?", 0.6f},
+        offer,
         {WALT, "Black."},
         {WALT, "I'm looking for Howard Pask.", 1.6f, "pour"},
         {DOT, "Howard? Sure. Engineer. He's only been here a year and a half."},
@@ -58,7 +59,7 @@ SceneScript build() {
         {"lost", "Go out to the car", {{VO, "I still didn't know the way to the dam. Dot would."}}, "", ""},
     };
     s.finding.id = "missing";
-    s.finding.text = {"There are", "people missing from New Harken, and the people here", "."};
+    s.finding.text = {"There are ", " people missing from New Harken, and the people here ", "."};
     s.finding.gaps = {
         {{"two", "four", "six"}, 1, "Ten mugs on the wall. Six people to drink out of them."},
         {{"are hiding it", "don't know it", "did it"}, 1, "People with something to hide would start with the mugs."},
@@ -72,6 +73,9 @@ SceneScript build() {
         {"no-mugs", {{VO, "There was a wall of mugs behind that girl, and nobody in to drink out of them. I hadn't asked her."}}},
         {"no-cup", {{VO, "Earl had two coffees in front of him. I hadn't asked who the other one was for."}}},
         {"no-photo", {{VO, "There was a picture by the door with Earl in it. I hadn't asked him about that."}}},
+        {"no-way", {{VO, "I still didn't know the way to the dam. Dot would."}}},
+        {"no-seat", {offer}},
+        {"no-diner", {{VO, "You learn a town at its diner. Two in the morning is best."}}},
     };
     s.notYet = {{VO, "I'd driven two hours. I could stand to ask one more question."}};
     return s;

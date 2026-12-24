@@ -27,6 +27,7 @@ struct ExamineDef {
     std::vector<Line> lines;  // may be empty when there is a card to read
     std::string fact;  // notebook entry, empty when there is none
     std::string card;  // close-up drawing to show with it, empty when there is none
+    bool once = false;  // there is something to do or to read there, and he has nothing to add the second time
 };
 
 struct Gap {
@@ -46,17 +47,20 @@ struct FindingDef {
     bool carried = false;    // he came in with it: there is nothing to fill in, only somebody to tell
 };
 
+std::string inFull(const FindingDef& finding);  // with every gap filled in, as it has to be
+
 struct CallChoice {
     std::string label;
     std::vector<Line> lines;
     bool reports;  // true: the finding is told, and fades
+    std::string note = {};  // what he writes down of it when he has hung up
 };
 
 struct CallDef {
     std::vector<Line> opening;
     std::vector<CallChoice> choices;
     std::vector<Line> closing;  // after the last answer, empty when that ends it
-    std::string note;           // what Walt writes down when he has hung up
+    std::string note = {};      // what Walt writes down when he has hung up, whatever was said
 };
 
 struct SceneScript {
@@ -124,7 +128,8 @@ public:
     Stage stage() const { return stage_; }
 
     const ExamineDef* find(const std::string& id) const;
-    // Returns what is said. Looking twice repeats the lines but not the note.
+    // Returns what is said. Looking twice repeats the lines but not the note. What is on a card, or marked
+    // once, speaks for itself the second time.
     std::vector<Line> examine(const std::string& id);
     void note(const std::string& text) { notes_.push_back(text); }
     bool examined(const std::string& id) const { return seen_.count(id) > 0; }

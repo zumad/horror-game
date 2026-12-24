@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "chapter.h"
+#include "progress.h"
 #include "street_world.h"
 
 class PostOffice : public Chapter {
@@ -20,14 +21,16 @@ public:
     std::string prompt(const Game& g, const std::string& id) const override;
     void targets(const Game& g, std::vector<Thing>& out) const override;
     bool held() const override { return onCall_; }
-    bool canOpenBook() const override { return !onCall_ && !left_ && !drawerMoving(); }
+    bool canOpenBook() const override { return !onCall_ && !left_ && !drawerMoving() && !(lastStage_ == Stage::Solved && sinceStage_ > 1.6f); }
     bool handling() const override { return dialing_; }
+    bool canLetGo() const override { return !open_; }
     void hands(Game& g, const Input& in) override;
     void overlay(const Game& g, Ui& ui) override;
     std::string hint() const override;
+    std::string missing(const Game& g) const override;
     void card(Ui& ui, const std::string& name, float shown) override;
 
-    bool reported() const { return reported_; }  // that somebody never left
+    void emptied();  // nobody of its own is standing in the road any more
 
     // For the self-playing test.
     bool open() const { return open_; }
@@ -51,6 +54,7 @@ private:
     bool move(Game& g, size_t k, glm::vec2 to, float width, float loud, float pitch);
     void people(Game& g, float dt);
     void tryDrawer(Game& g);
+    const char* toOpenIt(const Story& s) const;
     void sounds(Game& g, float dt);
     glm::vec3 inDrawer(glm::vec3 p) const;
     void addThing(const char* id, glm::vec3 at, float size, float reach, glm::vec3 eye, bool lean);
@@ -60,11 +64,12 @@ private:
     Heightmap cleanGround_, cleanSilt_;
     size_t things_, pillars_;       // how many there are before anything has happened
     std::vector<Figure> figures_;   // those with a doorstep, then the others, and the small one last
-    std::vector<std::string> before_;  // the page he comes to when he looks back
+    Page before_;                   // the one he comes to when he looks back
     glm::vec2 small_{0};
     int turns_[5] = {0, 0, 0, 0, 0}, at_ = 0, tries_ = 0, crept_ = 0;
     float shown_[5] = {0, 0, 0, 0, 0}, drawer_ = 0, rattle_ = 0, level_ = -9;
-    bool dialing_ = false, open_ = false, keyTaken_ = false, forgot_ = false, reported_ = false, onCall_ = false, left_ = false;
+    bool dialing_ = false, open_ = false, keyTaken_ = false, onCall_ = false, left_ = false;
+    std::string note_;              // what he is going to write down of the call
     bool entered_ = false, faced_ = false, noticed_ = false, roadSeen_ = false, floodSeen_ = false, page_ = false, dragged_ = false;
     float sinceStage_ = 0, ringIn_ = 0, dripIn_ = 2, groanIn_ = 20, notYetIn_ = 0, creepIn_ = 0;
     Stage lastStage_ = Stage::Searching;

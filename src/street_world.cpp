@@ -96,7 +96,7 @@ Mesh dial() {
                 const float a = (q.y - 0.5f) * 0.0125f / R;  // laid round the wheel
                 way.push_back(vec3((q.x - 0.3f) * 0.0125f, R * std::sin(a), R * std::cos(a)));
             }
-            m.add(tube(way, {0.00095f}, 6).paint(M_ENAMEL, vec3(0.02f, 0.018f, 0.015f), 0.3f), face);
+            m.add(tube(way, {0.0012f}, 6).paint(M_ENAMEL, vec3(0.02f, 0.018f, 0.015f), 0.7f), face);
         }
         // A groove between one number and the next, for a thumbnail.
         const mat4 between = glm::rotate(mat4(1), -(k + 0.5f) * PI / 5, vec3(1, 0, 0));
@@ -137,16 +137,16 @@ void StreetPlace::buildGround() {
         }
     });
     // Howard Pask, up the middle, and in at the post office to hang his telephone.
-    const auto track = [this](Heightmap& map, std::vector<vec2> way, float depth) {
+    const auto track = [this](Heightmap& map, std::vector<vec2> way, float depth, float water) {
         bool left = false;
         for (size_t k = 0; k + 1 < way.size(); ++k) {
             const vec2 d = way[k + 1] - way[k];
             const int steps = std::max(1, static_cast<int>(glm::length(d) / 0.62f));
-            for (int s = 0; s < steps; ++s, left = !left) map.boot(way[k] + d * (static_cast<float>(s) / steps), std::atan2(-d.x, -d.y) + 0.06f * noise3(vec3(s, k, 0)), left, depth);
+            for (int s = 0; s < steps; ++s, left = !left) map.boot(way[k] + d * (static_cast<float>(s) / steps), std::atan2(-d.x, -d.y) + 0.06f * noise3(vec3(s, k, 0)), left, depth, water);
         }
     };
-    track(ground, {{0.3f, 35}, {0.2f, 20}, {-0.2f, 6}, {-0.6f, -7}, {-1.8f, -12.5f}, {-3.6f, -14}}, 0.026f);
-    track(ground, {{-3.6f, -14.2f}, {-1.2f, -16}, {0.2f, -22}, {0.3f, -43}}, 0.026f);
+    track(ground, {{0.3f, 35}, {0.2f, 20}, {-0.2f, 6}, {-0.6f, -7}, {-1.8f, -12.5f}, {-3.6f, -14}}, 0.026f, 0.95f);
+    track(ground, {{-3.6f, -14.2f}, {-1.2f, -16}, {0.2f, -22}, {0.3f, -43}}, 0.026f, 0.95f);
 
     silt.lo = {-11, -17.75f};
     silt.hi = {-4, -10.25f};
@@ -164,7 +164,7 @@ void StreetPlace::buildGround() {
             silt.data[static_cast<size_t>(y) * silt.w + x] = {h, 0.32f + 0.3f * ss(0.0f, -0.25f, low)};
         }
     });
-    track(silt, {{-4.7f, -14.0f}, {-6.0f, -13.2f}, {-6.7f, -12.4f}}, 0.013f);
+    track(silt, {{-4.7f, -14.0f}, {-6.0f, -13.2f}, {-6.7f, -12.4f}}, 0.013f, 0);
 
     const float s = 0.25f;
     const vec2 lo(-34, -58), size(68, 104);

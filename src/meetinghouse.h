@@ -23,6 +23,7 @@ public:
     bool held() const override { return onCall_; }
     bool canOpenBook() const override { return !onCall_ && !holding_ && !left_; }
     bool handling() const override { return holding_; }
+    bool canLetGo() const override { return !slack_; }
     void hands(Game& g, const Input& in) override;
     std::string hint() const override;
     std::string missing(const Game& g) const override;
@@ -36,7 +37,6 @@ public:
     bool turnedRound() const { return turned_; }  // they have all had a look at him
     bool canPull() const { return holding_ && pulls_ < 3 && sincePull_ > 1.15f; }
     bool ringing() const { return ringIn_ > -90 && ringing_; }
-    bool reported() const { return reported_; }   // what she is
 
 private:
     // Eight feet of rope, and what each end of it is on.
@@ -71,7 +71,7 @@ private:
 
     // The chest
     Rope rope_;
-    bool bar_ = true, pulp_ = false, book_ = false, up_ = false, knocked_ = false, taut_ = false;
+    bool bar_ = true, pulp_ = false, book_ = false, shut_ = false, up_ = false, knocked_ = false, taut_ = false;
     float barOut_ = 0, lid_ = 0;
     int page_ = 0;
     bool reading_ = false;
@@ -81,7 +81,8 @@ private:
     std::vector<Look> looks_;
     bool sat_ = false, taken_ = false;
 
-    bool ringing_ = false, onCall_ = false, reported_ = false, left_ = false;
+    bool ringing_ = false, onCall_ = false, left_ = false;
+    std::string note_;            // what he is going to write down of the call
     float sinceStage_ = 0, ringIn_ = 0, dripIn_ = 2, groanIn_ = 20, notYetIn_ = 0;
     Stage lastStage_ = Stage::Searching;
 };

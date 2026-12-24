@@ -11,7 +11,7 @@ export OUT=assets/voices
 vo-it-was-raining-and-9d94fb00 vo-it-was-raining-and-c218900d 0 5.80
 vo-hungry-05038916 vo-it-was-raining-and-c218900d 5.79 99
 girl-yan-tan-teth-cacfc2bd girl-yan-tan-teth-cacfc2bd 0 1.83
-lorraine-she-was-b76f6a2c lorraine-she-was-b76f6a2c 0 0.42
+lorraine-she-was-b76f6a2c lorraine-she-was-b76f6a2c 0 0.48
 PIECES
   ls "$TAKES" | sed -n 's/\.wav$//p' | sed 's/.*/& & 0 99/'
 } | awk '!seen[$1]++' | xargs -P 4 -L 1 sh -c '

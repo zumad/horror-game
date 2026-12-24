@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -18,6 +20,8 @@ using glm::vec3;
 namespace {
 constexpr float kDt = 1.0f / 30.0f;
 
+struct Interrupted {};  // he has had enough of this scene
+
 struct Player {
     Game& game;
     Audio& audio;
@@ -25,10 +29,20 @@ struct Player {
     const std::function<void(const std::string&)>& picture;
     std::vector<float> heard;
     std::string lastLine;
+    std::vector<std::string> said;  // every line so far, in order
+    size_t listened = 0;            // how far into them he has been asked about
     float clock = 0;
     int count = 0;
+    float stopAt = std::numeric_limits<float>::infinity();
+    bool handled = false;  // his hands were on something a frame ago
 
     void tick(Input in = {}) {
+        if (clock >= stopAt) throw Interrupted{};
+        // Somebody who has read enough subtitles: on to the next the moment the game allows it. Only standing
+        // still with nothing under the crosshair, so that E is sure to mean "go on" and not "use that".
+        const bool handling = game.chapter().handling(), still = in.move == vec2(0) && in.look == vec2(0);
+        if (options.impatient && game.screen() == Game::Screen::Playing && game.line() && game.lineAge() > 0.36f && still && game.aimedAt().empty() && !game.bookOpen() && !game.choosing() && !handling && !handled) in.use = true;
+        handled = handling;
         game.update(kDt, in);
         clock += kDt;
         std::vector<float> block(2 * static_cast<size_t>(Audio::kRate / 30));
@@ -37,8 +51,23 @@ struct Player {
         if (!options.sound.empty()) heard.insert(heard.end(), block.begin(), block.end());
         if (game.subtitle() != lastLine) {
             lastLine = game.subtitle();
-            if (!lastLine.empty()) std::printf("%6.1fs  %s\n", clock, lastLine.c_str());
+            if (!lastLine.empty()) std::printf("%6.1fs  %s\n", clock, lastLine.c_str()), said.push_back(lastLine);
         }
+    }
+    // Waits for a line that starts with these words. One that came and went since the last line he waited for
+    // counts too, so that a player who skips lines is not told he missed one while he was looking at something.
+    bool hear(const std::string& words, float seconds) {
+        for (float s = 0;; s += kDt) {
+            for (; listened < said.size(); ++listened)
+                if (said[listened].rfind(words, 0) == 0) return ++listened, true;
+            if (s >= seconds) return false;
+            tick();
+        }
+    }
+    // The same, and then until it is being said, if it still is.
+    void listen(const std::string& words, float seconds) {
+        if (!hear(words, seconds)) stuck("never heard: " + words);
+        for (int k = 0; k < 300 && !game.line() && game.subtitle().rfind(words, 0) == 0; ++k) tick();
     }
     void wait(float seconds) {
         for (float t = 0; t < seconds; t += kDt) tick();
@@ -87,7 +116,7 @@ struct Player {
     void hush() {
         for (int k = 0; k < 1500 && (game.speaking() || game.looking()); ++k) {
             Input in;
-            in.use = !game.speaking() && !game.card().empty() && k % 15 == 0;
+            in.use = !game.speaking() && (!game.card().empty() || game.studying()) && k % 15 == 0;
             tick(in);
         }
         if (game.speaking() || game.looking()) stuck("Walt will not stop talking");
@@ -98,6 +127,23 @@ struct Player {
         in.*key = true;
         tick(in);
         wait(0.35f);
+    }
+    // What he would say now to somebody who is getting nowhere.
+    void hint(const std::string& id) {
+        const std::string now = game.chapter().missing(game);
+        if (now != id) stuck("the hint is '" + now + "' and not '" + id + "'");
+    }
+    // On the telephone: tell her, or keep it. Somebody who is only pressing her words away has not answered.
+    void answer(int which) {  // which: its bit in holdBackAt
+        press(&Input::use);
+        wait(0.6f);
+        shot("call");
+        press(&Input::use);
+        if (!game.choosing()) stuck("she was answered by accident");
+        press(&Input::down);
+        if (options.holdBack || (options.holdBackAt & which)) press(&Input::down);
+        press(&Input::use);
+        if (game.choosing()) stuck("she was not answered");
     }
     Thing find(const std::string& id) {
         std::vector<Thing> all = game.chapter().place().things;
@@ -139,13 +185,20 @@ void playOffice(Player& p) {
     using State = Office::State;
     p.wait(6);
     p.shot("title");
+    if (g.progress().under()) p.press(&Input::down);  // "Continue" stands first
     p.press(&Input::down);
     p.press(&Input::use);  // Choose a scene
     if (g.screen() != Game::Screen::Scenes) p.stuck("the title has no scenes to choose from");
     p.wait(0.3f);
     p.shot("scenes");
     p.press(&Input::back);
-    p.press(&Input::up);
+    p.press(&Input::down);
+    p.press(&Input::use);
+    if (g.screen() != Game::Screen::Options) p.stuck("the title has no options");
+    p.wait(0.3f);
+    p.shot("options");
+    p.press(&Input::back);
+    p.press(&Input::up), p.press(&Input::up);
     p.press(&Input::use);  // Begin
     p.wait(6);
     p.shot("rain");
@@ -161,7 +214,8 @@ void playOffice(Player& p) {
     if (o.state() != State::Ringing) p.stuck("Walt left with the telephone ringing");
 
     // Round the room, looking at whatever is near.
-    std::vector<std::string> left = {"drawing", "notebooks", "bottle", "letter", "photo", "citation"};
+    std::vector<std::string> left = {"drawing", "notebooks", "bottle", "letter", "citation"};
+    if (!p.options.holdBack) left.push_back("photo");
     const std::vector<vec2> round = {{1.3f, 1.0f}, {1.5f, 0.1f}, {1.6f, -0.9f}, {1.5f, -1.9f}, {1.6f, -0.9f}, {1.3f, -0.2f}, {0.0f, -0.2f}, {-1.3f, -0.6f}, {-1.4f, -1.9f}, {-1.3f, -0.6f}, {0.2f, -0.2f}};
     for (const vec2& to : round) {
         p.go(to, 0.3f);
@@ -190,7 +244,7 @@ void playOffice(Player& p) {
     for (int asked = 0; asked < 2; ++asked) {
         for (int k = 0; k < 2400 && !g.choosing(); ++k) p.tick();
         if (!g.choosing()) p.stuck("Walt was not asked anything");
-        p.wait(0.3f);
+        p.wait(0.6f);
         p.shot(asked ? "second-question" : "question");
         if (p.options.holdBack) p.press(&Input::down);  // one question, and that is enough
         p.press(&Input::use);
@@ -200,13 +254,23 @@ void playOffice(Player& p) {
     p.wait(4);
     p.shot("writing");
     for (int k = 0; k < 900 && o.state() == State::Writing; ++k) p.tick();
-    if (o.state() != State::Ready || g.bookOpen() || g.story().notes().size() != 1) p.stuck("the notebook did not close");
+    if (o.state() != State::Ready || g.bookOpen() || g.story().notes().size() != (p.options.holdBack ? 2 : 3)) p.stuck("the notebook did not close");
     p.hush();
     for (const vec2 to : {vec2(-1.5f, 0.1f), vec2(0.0f, 0.4f), vec2(1.2f, 1.7f)}) p.go(to, 0.4f);
     p.look(o.place().thing("hat")->at);
     p.wait(0.4f);
     p.shot("hat");
     p.press(&Input::use);
+    if (p.options.holdBack) {  // somebody who has not looked in his wallet
+        p.wait(3);
+        if (g.card() != "photo") p.stuck("he left without his wallet");
+        p.shot("wallet");
+        for (int k = 0; k < 600 && o.state() == State::Ready; ++k) {
+            Input in;
+            in.use = !g.speaking() && k % 15 == 0;
+            p.tick(in);
+        }
+    }
     if (o.state() != State::Leaving) p.stuck("could not take the hat");
     p.wait(1.4f);
     p.shot("lamp-out");
@@ -225,6 +289,7 @@ void playDiner(Player& p) {
     for (int k = 0; k < 300 && d.state() == State::Arriving; ++k) p.tick();
     p.wait(3.5f);
     p.shot("neon");
+    p.hint("no-diner");
     p.hush();
     p.go({3.6f, 11.0f}, 0.3f);
     p.examine("dark", true);
@@ -256,10 +321,8 @@ void playDiner(Player& p) {
     struct Moment { const char* words; int who; const char* name; float wait; };
     const Moment moments[] = {{"Sit down before", 0, "dot", 1.5f}, {"Howard? Sure.", 0, "pouring", 1.7f}, {"He asked me how", 1, "earl", 1.2f}, {"Here? Nobody", 1, "nobody-leaves", 1.0f}, {"We're very happy", 2, "very-happy", 0.6f}, {"You look tired", 0, "tell-the-lake", 1.4f}};
     for (const Moment& m : moments) {
-        for (int k = 0; k < 2400 && g.subtitle().rfind(m.words, 0) != 0; ++k) p.tick();
-        if (g.subtitle().rfind(m.words, 0) != 0) p.stuck(std::string("never heard: ") + m.words);
+        p.listen(m.words, 80);
         p.look(toward(m.who));
-        while (!g.line()) p.tick();
         p.wait(m.wait);
         p.shot(m.name);
     }
@@ -335,8 +398,10 @@ void playDiner(Player& p) {
     p.hush();
     p.press(&Input::book);
     p.wait(0.5f);
+    p.hint("no-way");
     talk(0, "dot");
     if (d.state() != State::Told) p.stuck("she did not tell him the way");
+    p.hint(Chapter::kNothing);
     p.go({3.2f, 0.76f}, 0.2f);
     p.go({3.85f, 1.2f}, 0.2f);
     p.look({3.95f, 1.10f, 2.27f});
@@ -396,22 +461,23 @@ void playGatehouse(Player& p) {
     p.hush();
     p.go({-0.1f, -0.95f}, 0.2f);
     p.examine("newspaper", true);
-    p.examine("log", true);
+    const bool hasty = p.options.holdBack;  // goes by the desk without reading what is on it, or in it
+    if (!hasty) p.examine("log", true);
     p.go({0.0f, -0.2f}, 0.2f);
     p.go({1.15f, -0.6f}, 0.2f);
     p.look(h.place().thing("phone")->at);
     p.examine("phone", true);
-    std::vector<Thing> more;
-    h.targets(g, more);
-    for (const Thing& t : more)
-        if (t.id == "drawer") p.look(t.at);
-    p.tick();
-    if (g.aimedAt() != "drawer") p.stuck("cannot reach the drawer");
-    p.press(&Input::use);
-    p.wait(1);
-    p.shot("drawer");
-    p.examine("money", true);
-    p.examine("list", true);
+    const auto searchDesk = [&] {
+        p.look(p.find("drawer").at);
+        p.tick();
+        if (g.aimedAt() != "drawer") p.stuck("cannot reach the drawer");
+        p.press(&Input::use);
+        p.wait(1);
+        p.shot("drawer");
+        p.examine("money", true);
+        p.examine("list", true);
+    };
+    if (!hasty) searchDesk();
     p.go({1.3f, -0.3f}, 0.2f);
     p.examine("map", true);
     p.go({1.2f, 0.6f}, 0.2f);
@@ -422,10 +488,7 @@ void playGatehouse(Player& p) {
     p.go({-0.2f, 0.5f}, 0.3f);
     for (const int hook : {4, stairHook()}) {
         p.go({-1.3f, -1.05f}, 0.2f);
-        more.clear();
-        h.targets(g, more);
-        for (const Thing& t : more)
-            if (t.id == "hook" + std::to_string(hook)) p.look(t.at);
+        p.look(p.find("hook" + std::to_string(hook)).at);
         p.wait(0.3f);
         p.shot("hook");
         if (g.aimedAt() != "hook" + std::to_string(hook)) p.stuck("cannot reach the key");
@@ -451,11 +514,28 @@ void playGatehouse(Player& p) {
     p.shot("water");
     for (int k = 0; k < 1500 && h.state() != State::Open; ++k) p.tick();
     if (h.state() != State::Open) p.stuck("Helen never hung up");
-    p.go({-0.2f, -0.2f}, 0.2f);
-    p.go({-1.3f, -1.05f}, 0.2f);
-    p.look({-1.45f, 1.05f, -2.24f});
-    p.tick();
-    p.press(&Input::use);
+    if (hasty) {
+        p.wait(2.5f);
+        if (g.card() != "log") p.stuck("he never read the log beside the telephone");
+        p.shot("log-by-the-phone");
+        p.hush();
+    }
+    const auto toTheStair = [&] {
+        p.go({-0.2f, -0.2f}, 0.2f);
+        p.go({-1.3f, -1.05f}, 0.2f);
+        p.look({-1.45f, 1.05f, -2.24f});
+        p.tick();
+        p.press(&Input::use);
+    };
+    toTheStair();
+    if (hasty) {
+        if (!g.speaking()) p.stuck("he left without a word about the desk");
+        p.hush();
+        p.go({-0.2f, -0.2f}, 0.2f);
+        p.go({1.15f, -0.6f}, 0.2f);
+        searchDesk();
+        toTheStair();
+    }
     p.wait(3.6f);
     p.look({-1.45f, 0.9f, -4});
     p.shot("foot-stair");
@@ -499,6 +579,7 @@ void playWellHouse(Player& p) {
     p.examine("stove", true);
     p.look({0, 4.0f, -60});
     p.shot("town");
+    p.hint("no-wellhouse");
     p.go({-6.0f, -6.0f});
     p.go({-6.4f, 8.0f});
     p.go({1.7f, 7.6f});
@@ -510,6 +591,7 @@ void playWellHouse(Player& p) {
     p.wait(1.5f);
     p.look({0, 0.5f, -0.5f});
     p.shot("room");
+    p.hint("");
     p.go({0.55f, 1.5f});
     p.examine("well", true);
 
@@ -563,12 +645,10 @@ void playWellHouse(Player& p) {
     if (g.story().stage() != Stage::OnCall) p.stuck("could not answer the telephone");
     for (int k = 0; k < 1500 && !g.choosing(); ++k) p.tick();
     if (!g.choosing()) p.stuck("Helen never got an answer");
-    p.wait(0.3f);
-    p.shot("call");
-    if (p.options.holdBack) p.press(&Input::down);
-    p.press(&Input::use);
+    p.answer(1);
     if (g.story().stage() != Stage::Called) p.stuck("the call did not end");
     p.hush();
+    p.hint("no-street");
     if (glm::distance(vec2(g.wellhouse().figure()), g.position()) > 3.0f) p.stuck("nobody is standing behind Walt");
     p.look({g.wellhouse().figure().x, 1.35f, g.wellhouse().figure().y});
     p.shot("behind-you");
@@ -637,6 +717,7 @@ void playPostOffice(Player& p) {
     p.go({-0.5f, -14}, 0.3f);
     p.look({-6, 1.4f, -14});
     p.shot("post-office");
+    p.hint("no-post");
     p.go({-3.3f, -14}, 0.2f);
     p.go({-5.6f, -14}, 0.2f);
     p.wait(2);
@@ -647,6 +728,7 @@ void playPostOffice(Player& p) {
     stand("phone", {-6.45f, -12.4f});
     stand("clock", {-6.4f, -13.6f});
     stand("counter", {-6.4f, -15.2f});
+    p.hint("no-register");
     stand("tally", {p.find("tally").eye.x, p.find("tally").at.z});
     p.go({-6.4f, -11.2f}, 0.2f);
     p.go({-8.4f, -11.2f}, 0.2f);
@@ -683,6 +765,7 @@ void playPostOffice(Player& p) {
     p.press(&Input::back);
     p.wait(1);
     if (h.handling()) p.stuck("cannot let go of the lock");
+    p.hint("no-luck");
     p.look(p.find("cashdrawer").at);
     p.tick();
     p.press(&Input::use);
@@ -691,9 +774,8 @@ void playPostOffice(Player& p) {
     p.shot("right-number");
     p.press(&Input::use);
     if (!h.open()) p.stuck("the drawer did not open");
-    p.wait(0.8f);
+    p.wait(2.3f);
     p.shot("drawer");
-    p.wait(1.5f);
     p.examine("register", true);
     p.examine("schoolkey");
     if (g.story().stage() != Stage::Reasoning) p.stuck("every fact is found but the notebook has no sentence");
@@ -723,14 +805,11 @@ void playPostOffice(Player& p) {
     if (g.story().stage() != Stage::OnCall) p.stuck("could not answer the telephone");
     for (int k = 0; k < 1500 && !g.choosing(); ++k) p.tick();
     if (!g.choosing()) p.stuck("Helen never got an answer");
-    p.wait(0.3f);
-    p.shot("call");
-    if (p.options.holdBack) p.press(&Input::down);
-    p.press(&Input::use);
+    p.answer(2);
     if (g.story().stage() != Stage::Called) p.stuck("the call did not end");
     while (g.speaking()) p.tick();
     p.wait(5.5f);
-    if (g.wellhouse().reported()) {
+    if (g.told(g.wellhouse())) {
         if (g.card() != "page") p.stuck("he did not look back at the page");
         p.shot("page");
     }
@@ -750,6 +829,7 @@ void playPostOffice(Player& p) {
     p.hush();
     p.go({-0.5f, -16.2f}, 0.3f);
     p.examine("small", true);
+    p.hint("no-school");
     p.go({-3.0f, -11}, 0.4f);
     p.go({-3.3f, 8}, 0.6f);
     p.go({-3.3f, 14}, 0.6f);
@@ -805,6 +885,7 @@ void playSchool(Player& p) {
     p.go({5.2f, 6.0f}, 0.2f);
     p.examine("meetinghouse", true);
     p.go({0, 6.0f}, 0.15f);
+    p.hint("no-school");
     p.examine("schooldoor");
     p.wait(2);
     p.shot("door-open");
@@ -816,6 +897,7 @@ void playSchool(Player& p) {
     p.look({0, 1.25f, -3.8f});
     until("the telephone never rang", 12, [&] { return h.ringing(); });
     p.shot("howard");
+    p.hint("no-answer");
     // He can look about while it rings.
     stand("frames", {0.85f, -0.35f});
     aisle(1, -2.25f);
@@ -835,7 +917,7 @@ void playSchool(Player& p) {
     p.look({0.3f, 1.2f, -3.8f});
     for (int asked = 0; asked < 5; ++asked) {
         until("she was never asked", 25, [&] { return g.choosing(); });
-        p.wait(0.4f);
+        p.wait(0.6f);
         if (asked == 0) p.shot("questions");
         if (asked % 2 && asked < 4) p.press(&Input::down);  // not in the order they are written
         p.press(&Input::use);
@@ -845,6 +927,7 @@ void playSchool(Player& p) {
     }
     p.hush();
     if (g.story().stage() != Stage::Searching) p.stuck("the sentence came before the watch");
+    p.hint("no-watch");
     p.go({0.0f, -2.25f}, 0.12f);
     p.examine("watch-open", true);
     p.wait(0.5f);
@@ -869,6 +952,7 @@ void playSchool(Player& p) {
     p.hush();
 
     // She is still on the line.
+    p.hint("no-word");
     p.go({2.1f, -3.65f}, 0.15f);
     p.look(p.find("phone").at);
     p.tick();
@@ -879,6 +963,8 @@ void playSchool(Player& p) {
     p.wait(1);
     p.shot("four-years");
     until("the call did not end", 25, [&] { return g.story().stage() == Stage::Called; });
+    p.wait(0.5f);
+    if (static_cast<SchoolPlace&>(g.chapter().place()).open) p.stuck("the door opened again after the call, and he could walk out on the lesson");
     p.press(&Input::book);
     p.wait(1.5f);
     p.shot("ink");
@@ -955,7 +1041,7 @@ void playSchool(Player& p) {
         if (g.aimedAt() != "chalkboard") p.stuck("cannot reach the blackboard");
         p.press(&Input::use);
         until("he was never asked what to write", 20, [&] { return g.choosing(); });
-        p.wait(0.3f);
+        p.wait(0.6f);
         if (name == 1) p.shot("chalk");
         for (int k = 0; k < name; ++k) p.press(&Input::down);
         p.press(&Input::use);
@@ -966,6 +1052,11 @@ void playSchool(Player& p) {
     write(1);
     p.wait(2.0f);
     p.shot("writing");
+    // The chalk is not his to put down, so Esc is the menu here, as it is anywhere else.
+    p.press(&Input::back);
+    if (g.screen() != Game::Screen::Paused) p.stuck("no menu while he is writing");
+    p.press(&Input::back);
+    if (g.screen() != Game::Screen::Playing || !h.handling()) p.stuck("the menu took the chalk out of his hand");
     until("he never stopped writing", 12, [&] { return !h.handling(); });
     p.wait(1);
     p.shot("wrong-name");
@@ -1154,8 +1245,8 @@ void playMeetinghouse(Player& p) {
     p.look({0, 1.6f, -6});
     p.shot("from-the-door");
     pull(1);  // it is up already, and it says so
-    p.wait(0.5f);
     if (m.lake() != Lake::Here || !g.speaking()) p.stuck("one pull did something with the water up");
+    p.wait(0.5f);
     p.hush();
     pull(2);
     until("the water never went", 6, [&] { return m.lake() == Lake::Going; });
@@ -1240,10 +1331,7 @@ void playMeetinghouse(Player& p) {
     p.shot("phone");
     p.press(&Input::use);
     until("she never asked", 40, [&] { return g.choosing(); });
-    p.wait(0.3f);
-    p.shot("call");
-    if (p.options.holdBack) p.press(&Input::down);
-    p.press(&Input::use);
+    p.answer(4);
     until("the call did not end", 60, [&] { return g.story().stage() == Stage::Called && !m.held(); });
     p.hush();
     p.press(&Input::book);
@@ -1321,6 +1409,12 @@ void playHale(Player& p) {
     if (!h.handling()) p.stuck("he would not take up the box");
     p.wait(1.4f);
     p.shot("pegs");
+    // The numbers are in the notebook, and the hint says Tab.
+    p.press(&Input::book);
+    if (!g.bookOpen()) p.stuck("the notebook would not open over the box");
+    p.wait(0.4f);
+    p.press(&Input::book);
+    if (g.bookOpen() || !h.handling()) p.stuck("he lost the box putting the notebook away");
     peg(5), peg(6);
     p.wait(0.3f);
     p.shot("two-pegs");
@@ -1328,6 +1422,7 @@ void playHale(Player& p) {
     p.wait(0.5f);
     if (h.open() || !g.speaking()) p.stuck("the wrong order was not refused");
     p.wait(1.5f);
+    peg(2);  // and it is up again when he comes back to it
     p.press(&Input::back);
     p.wait(1);
     if (h.handling()) p.stuck("cannot let go of the box");
@@ -1336,7 +1431,7 @@ void playHale(Player& p) {
     p.tick();
     p.press(&Input::use);
     p.wait(1.4f);
-    peg(6), peg(5), peg(7);
+    peg(6), peg(4), peg(4), peg(5), peg(7);  // a slip, and taken back
     until("the box did not open", 4, [&] { return h.open() && !h.handling(); });
     p.shot("open");
     p.wait(1.2f);
@@ -1395,11 +1490,8 @@ void playTelling(Player& p) {
     using Act = Telling::Act;
     using Where = Telling::Where;
     const float began = p.clock;
-    const auto until = [&](const std::string& words, float at_most) {
-        for (float s = 0; s < at_most && g.subtitle().rfind(words, 0) != 0; s += kDt) p.tick();
-        if (g.subtitle().rfind(words, 0) != 0) p.stuck("never heard: " + words);
-        while (!g.line()) p.tick();
-    };
+    if (p.options.answer == "false" && g.told(g.meetinghouse())) p.stuck("--answer false needs the meetinghouse call held back: the well cannot be lied to about what it was told");
+    const auto until = [&](const std::string& words, float at_most) { p.listen(words, at_most); };
     p.wait(6.5f);
     p.shot("school-door");
     p.look({1.0f, 1.0f, 14.5f});
@@ -1411,6 +1503,9 @@ void playTelling(Player& p) {
         p.tick(in);
     }
     if (t.where() != Where::Street) p.stuck("the road does not go on");
+    // Whoever stood in this road an hour ago is at the kerb now, with the rest.
+    for (const vec3& c : g.chapter().place().pillars)
+        if (std::abs(c.x) < 2.5f && std::abs(c.y) < 30.0f && c.z > 0.2f) p.stuck("somebody nobody can see is standing in the road");
     p.look({0.2f, 2.5f, -24});
     p.wait(1.0f);
     p.shot("they-look");
@@ -1494,6 +1589,9 @@ void playTelling(Player& p) {
     for (int k = 0; k < 300 && !g.choosing(); ++k) p.tick();
     p.wait(1);
     p.shot("it-begins");
+    p.press(&Input::use);  // nothing is picked yet: he is told how, and it goes on waiting
+    if (!g.choosing()) p.stuck("it took an answer nobody gave");
+    p.shot("how-to-answer");
     if (p.options.answer == "kept") {
         until("Yan.", 90);
         p.shot("counting");
@@ -1563,12 +1661,12 @@ void playEnding(Player& p) {
     Endings& e = g.endings();
     using Act = Endings::Act;
     const float began = p.clock;
-    const auto until = [&](const std::string& words) {
-        for (int k = 0; k < 1800 && g.subtitle().rfind(words, 0) != 0; ++k) p.tick();
-        if (g.subtitle().rfind(words, 0) != 0) p.stuck("never heard: " + words);
-        while (!g.line()) p.tick();
-    };
+    const auto until = [&](const std::string& words) { p.listen(words, 60); };
     if (e.act() == Act::Wallet) {
+        // An impatient hand: E as the photograph comes up. It has to be seen first.
+        for (int k = 0; k < 600 && g.card().empty(); ++k) p.tick();
+        p.press(&Input::use);
+        if (g.card().empty()) p.stuck("the photograph was put away before it was up");
         until("Off some old case");
         p.wait(1.5f), p.shot("old-case");
         p.hush();
@@ -1598,43 +1696,183 @@ void playEnding(Player& p) {
     }
     for (int k = 0; k < 1800 && g.screen() != Game::Screen::Ended; ++k) p.tick();
     if (g.screen() != Game::Screen::Ended) p.stuck("the ending never ended");
-    p.wait(5), p.shot("the-end");
+    p.wait(10), p.shot("the-end");
     p.press(&Input::use);
+    if (g.screen() == Game::Screen::Ended) p.wait(8), p.shot("the-credits"), p.press(&Input::use);
     if (g.screen() != Game::Screen::Title) p.stuck("there is no way back to the title");
+    if (!g.progress().endings || (!p.options.scene && (!g.progress().over || g.progress().under()))) p.stuck("nobody took note of how it ended");
     std::printf("The ending took %.0f s\n", p.clock - began);
+}
+
+// Somebody goes to bed in the middle of a scene, and comes back to the beginning of it.
+void comeBack(Player& p, Chapter& here, const Chapter& last) {
+    Game& g = p.game;
+    p.wait(8);
+    const Page before = g.page(last);
+    p.press(&Input::back);
+    p.shot("paused");
+    p.press(&Input::up), p.press(&Input::use);
+    if (g.screen() != Game::Screen::Title || !g.progress().under()) p.stuck("his place was not kept");
+    p.wait(4);
+    p.shot("title-again");
+    p.press(&Input::use);
+    if (&g.chapter() != &here || g.screen() != Game::Screen::Playing) p.stuck("he did not come back to where he was");
+    if (before.notes.empty() || g.page(last).notes != before.notes || g.page(last).told != before.told) p.stuck("he forgot more than he should have");
+    for (int k = 0; k < 600 && g.since() < 1; ++k) p.tick();
+    // And he can turn back to what he wrote there, and forward again.
+    p.press(&Input::book);
+    p.press(&Input::older);
+    p.shot("page-before");
+    p.press(&Input::letters);
+    p.shot("page-in-print");
+    p.press(&Input::letters);
+    if (g.pagesBack() != 1) p.stuck("the notebook has only one page");
+    p.press(&Input::right);
+    if (g.pagesBack() != 0) p.stuck("the notebook does not turn forward");
+    p.press(&Input::book);
+    if (g.bookOpen()) p.stuck("the notebook will not shut");
+}
+
+// From the title, the way a player would get to a scene: Begin for the first, "Choose a scene" for the rest.
+// The office finds its own way, and photographs the title as it goes.
+void choose(Player& p, int scene) {
+    if (scene <= 1) return;
+    p.wait(1);
+    if (p.game.progress().under()) p.press(&Input::down);  // "Continue" comes first
+    p.press(&Input::down), p.press(&Input::use);
+    for (int k = 1; k < scene; ++k) p.press(&Input::down);
+    p.press(&Input::use);
+    if (p.game.screen() != Game::Screen::Playing) p.stuck("the title would not start scene " + std::to_string(scene));
+}
+
+// One scene, or with 0 all of them, to the end. The last one runs on into whatever comes of it.
+void play(Player& p, int scene) {
+    const auto plays = [&](int k) { return !scene || scene == k || (p.options.onward && scene < k); };
+    if (plays(1)) playOffice(p);
+    if (plays(2)) playDiner(p);
+    if (plays(3)) playGatehouse(p);
+    if (plays(4)) playWellHouse(p);
+    if (!scene) comeBack(p, p.game.postoffice(), p.game.wellhouse());
+    if (plays(5)) playPostOffice(p);
+    if (plays(6)) playSchool(p);
+    if (plays(7)) playMeetinghouse(p);
+    if (!scene) comeBack(p, p.game.hale(), p.game.meetinghouse());
+    if (plays(8)) playHale(p);
+    if (plays(9)) playTelling(p);
+    if (plays(9) || scene >= 9) playEnding(p);
+}
+
+// Esc, and "Leave". Esc first lets go of whatever he is holding and shuts the notebook, so it can take a few.
+void leave(Player& p) {
+    Game& g = p.game;
+    for (int k = 0; k < 2 && g.screen() == Game::Screen::Ended; ++k) p.wait(3), p.press(&Input::use);  // what he told, and the credits
+    // The first Esc may only put down what he has in his hands, and the bell rope wants a second to settle.
+    for (int k = 0; k < 6 && g.screen() == Game::Screen::Playing; ++k) p.press(&Input::back), p.wait(0.4f);
+    if (g.screen() == Game::Screen::Title) return;
+    if (g.screen() != Game::Screen::Paused) p.stuck("Esc would not bring up the menu");
+    p.press(&Input::up), p.press(&Input::use);  // the last one on the list
+    if (g.screen() != Game::Screen::Title) p.stuck("the menu would not let him leave");
+}
+
+// Somebody's cat on the keyboard. Nothing it does may break the game, and nothing may leave the player
+// with nothing to do: held where he is, nobody speaking, nothing to answer and nothing in his hands.
+void monkey(Player& p, unsigned seed, float seconds) {
+    Game& g = p.game;
+    std::mt19937 dice(seed);
+    const auto chance = [&](float odds) { return std::uniform_real_distribution<float>(0, 1)(dice) < odds; };
+    const auto between = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(dice); };
+    const float until = p.clock + seconds;
+    vec2 move(0), turn(0), lo(1e9f), hi(-1e9f);
+    bool run = false;
+    float change = 0, idle = 0, worst = 0;
+    const Chapter* in_ = &g.chapter();
+    const auto report = [&] {
+        std::printf("  monkey: walked %.1f..%.1f by %.1f..%.1f, longest with nothing to do %.0f s\n", lo.x, hi.x, lo.y, hi.y, worst);
+        lo = vec2(1e9f), hi = vec2(-1e9f), worst = idle = 0;
+    };
+    while (p.clock < until) {
+        if (g.screen() == Game::Screen::Ended) p.wait(3), p.press(&Input::use);
+        if (g.screen() == Game::Screen::Title) break;  // it got to the end of the story
+        Input in;
+        if (g.screen() != Game::Screen::Playing) {
+            in.back = true;  // out of the menu again; leaving is tried on purpose, afterwards
+            p.tick(in);
+            continue;
+        }
+        if ((change -= kDt) <= 0) {
+            change = between(0.2f, 2.5f);
+            move = chance(0.25f) ? vec2(0) : vec2(chance(0.3f) ? between(-1, 1) : 0.0f, chance(0.85f) ? 1.0f : -1.0f);
+            turn = chance(0.4f) ? vec2(0) : vec2(between(-2.2f, 2.2f), between(-0.6f, 0.6f));
+            if (chance(0.15f)) turn.y = -g.heading().y * 2;  // level again
+            run = chance(0.3f);
+        }
+        in.move = move, in.look = turn * kDt, in.run = run;
+        in.use = chance(g.aimedAt().empty() ? 0.04f : 0.3f);
+        in.click = chance(0.01f);
+        in.cursor = {between(0, 1920), between(0, 1080)};
+        in.cursorMoved = chance(0.05f);
+        in.book = chance(0.004f);
+        in.back = chance(0.003f);
+        in.torch = chance(0.01f);
+        in.older = chance(0.01f), in.letters = chance(0.004f);
+        in.up = chance(0.03f), in.down = chance(0.03f), in.left = chance(0.03f), in.right = chance(0.03f);
+        if (chance(0.01f)) in.number = 1 + static_cast<int>(between(0, 8.99f));
+        p.tick(in);
+
+        const vec2 at = g.position();
+        if (!std::isfinite(at.x + at.y + g.eye().y)) p.stuck("he is nowhere");
+        if (&g.chapter() != in_) report(), in_ = &g.chapter();
+        lo = glm::min(lo, at), hi = glm::max(hi, at);
+        const bool free = !g.chapter().held() && !g.looking() && g.since() >= 0;
+        const bool busy = g.speaking() || g.choosing() || g.bookOpen() || !g.card().empty() || g.chapter().handling() || g.screen() != Game::Screen::Playing;
+        idle = free || busy ? 0.0f : idle + kDt;
+        worst = std::max(worst, idle);
+        if (idle > 120) p.stuck("he has had nothing to do for two minutes");
+    }
+    report();
 }
 }  // namespace
 
 int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
              const std::function<void(const std::string&)>& picture) {
-    Player p{game, audio, options, picture, {}, {}, 0, 0};
+    Player p{game, audio, options, picture, {}, {}, {}};
     int result = 0, silent = 0;
     for (const SceneScript* s : allScripts())
         for (const Line& l : spokenLines(*s))
             if (assetOr("assets/voices/" + voiceName(l) + ".mp3", "").empty() && ++silent <= 20) std::printf("not recorded: %s  %s\n", voiceName(l).c_str(), l.text.c_str());
     if (silent) std::printf("%d lines have no voice\n", silent);
-    try {
-        if (!options.scene || options.scene == 1) playOffice(p);
-        else if (options.scene == 10) {  // only what comes of it
+    const auto start = [&](int scene) {
+        if (scene == 10) {  // only what comes of it
             const Telling::Act how = options.answer == "kept" ? Telling::Act::Kept : options.answer == "false" ? Telling::Act::False : Telling::Act::Told;
             game.telling().suppose(how, how != Telling::Act::False);
             game.endings().choose(how);
             game.begin(game.endings());
-        } else {  // from the title, the way a player would
-            p.wait(1);
-            p.press(&Input::down), p.press(&Input::use);
-            for (int k = 1; k < options.scene; ++k) p.press(&Input::down);
-            p.press(&Input::use);
+        } else if (scene) {
+            choose(p, scene);
         }
-        if (!options.scene || options.scene == 2) playDiner(p);
-        if (!options.scene || options.scene == 3) playGatehouse(p);
-        if (!options.scene || options.scene == 4) playWellHouse(p);
-        if (!options.scene || options.scene == 5) playPostOffice(p);
-        if (!options.scene || options.scene == 6) playSchool(p);
-        if (!options.scene || options.scene == 7) playMeetinghouse(p);
-        if (!options.scene || options.scene == 8) playHale(p);
-        if (!options.scene || options.scene == 9) playTelling(p);
-        if (!options.scene || options.scene >= 9) playEnding(p);
+    };
+    try {
+        const bool wanders = options.interrupt > 0 || options.monkey;
+        if (wanders) {  // some of a scene, then out of it and into another: nothing may be left behind
+            try {
+                p.stopAt = options.interrupt > 0 ? options.interrupt : 0.0f;
+                start(options.scene);
+                play(p, options.scene);
+            } catch (const Interrupted&) {
+            }
+            p.stopAt = std::numeric_limits<float>::infinity();
+            std::printf("Walked out after %.0f s\n", p.clock);
+            if (options.monkey) monkey(p, options.monkey, options.monkeyFor);
+            leave(p);
+            p.listened = p.said.size();  // whatever was said while nobody was listening for it is not what comes next
+            const int then = options.then ? options.then : std::min(options.scene, 9);
+            choose(p, then);
+            play(p, then);
+        } else {
+            start(options.scene);
+            play(p, options.scene);
+            if (options.twice) start(options.scene), play(p, options.scene);
+        }
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());
         p.shot("stuck");

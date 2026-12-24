@@ -271,11 +271,12 @@ void KitchenPlace::buildWalls() {
     solid.add(bottle(0.27f, vec3(0.05f, 0.03f, 0.012f), vec3(0.62f, 0.54f, 0.36f), 0.4f), place({0.98f, 1.622f, kBack + 0.08f}));
     solid.add(::pan(0.095f), back * place({1.24f, 1.95f, 0.02f}));
     solid.add(ladle(), back * place({1.40f, 1.93f, 0.02f}));
-    // Somebody's calendar, from a garage.
+    // The calendar that hangs in the diner. He never brought one home.
     const mat4 page = back * place({0.72f, 2.04f, 0.004f}, 0, vec3(1), 0, 0.012f);
     solid.add(box({0.30f, 0.44f, 0.004f}).paint(M_PAPER, vec3(0.74f, 0.70f, 0.58f)), page);
-    solid.add(box({0.27f, 0.19f, 0.002f}).paint(M_PAPER, vec3(0.22f, 0.30f, 0.30f)), page * place({0, 0.105f, 0.003f}));
-    decals.push_back({"NOVEMBER", page * place({-0.115f, -0.040f, 0.0035f}), 0.034f, vec3(0.32f, 0.03f, 0.02f)});
+    solid.add(box({0.27f, 0.19f, 0.002f}).paint(M_PAPER, vec3(0.40f, 0.47f, 0.42f)), page * place({0, 0.105f, 0.003f}));
+    lakeView(page * place({0, 0.010f, 0.0042f}));
+    decals.push_back({"NOVEMBER", page * place({-0.127f, -0.040f, 0.0035f}), 0.034f, vec3(0.32f, 0.03f, 0.02f)});
     for (int r = 0; r < 5; ++r) block(solid, at(page, {-0.13f, -0.075f - 0.030f * r, 0.0022f}), at(page, {0.13f, -0.0742f - 0.030f * r, 0.0030f}), M_VOID);
     // A bulb in a glass bowl, off.
     rod(solid, {{-0.2f, kHigh, 0.3f}, {-0.2f, kHigh - 0.05f, 0.3f}}, 0.05f, M_LEAD, vec3(1.2f, 0.9f, 0.5f));

@@ -56,15 +56,16 @@ void Telling::enter(Game& g) {
     unlocked_ = read_ = spoke_ = hinted_ = no_ = beside_ = brink_ = asking_ = nameTold_ = swallowed_ = carrying_ = gone_ = flat_ = siren_ = false;
     for (float& c : clear_) c = 0;
     level_ = World::kFlood;
-    canLie_ = !g.meetinghouse().reported();  // that it only knows what it is told
+    canLie_ = !g.told(g.meetinghouse());  // that it only knows what it is told
     says_.clear();
     turns_ = {"helen", "edith"};
-    if (g.wellhouse().reported()) turns_.push_back("echo-wellhouse");
-    if (g.postoffice().reported()) turns_.push_back("echo-post");
+    if (g.told(g.wellhouse())) turns_.push_back("echo-wellhouse");
+    if (g.told(g.postoffice())) turns_.push_back("echo-post");
     turns_.push_back("echo-school");
-    if (g.meetinghouse().reported()) turns_.push_back("echo-meeting");
+    if (g.told(g.meetinghouse())) turns_.push_back("echo-meeting");
     turns_.push_back("nancy");
     crowd();
+    g.postoffice().emptied();  // the ones who stood in the road have gone to the kerb with the rest
     const vec3 him(ruin_.seat * vec4(ruin_.eyes, 1));
     ruin_.glows = {{him + vec3(0.7f, 0.9f, 1.3f), vec3(0.85f, 1.10f, 1.20f)}};  // what comes in where the roof is off
     g.stand({0.12f, 6.7f});
@@ -205,14 +206,10 @@ void Telling::step(Game& g, vec2 foot, bool left) {
 
 bool Telling::use(Game& g, const std::string& id) {
     if (id == "box" && where_ == Where::Valley) {
-        if (!unlocked_) {
-            unlocked_ = true;
-            act_ = Act::Box;
-            since_ = 0;
-            g.audio().playAt(Sound::KeyTurn, valley_.papers, 1.1f);
-        } else {
-            g.audio().play(Sound::Page, 0.5f, 0.9f);
-        }
+        unlocked_ = true;
+        act_ = Act::Box;
+        since_ = 0;
+        g.audio().playAt(Sound::KeyTurn, valley_.papers, 1.1f);
         page_ = 0;
     }
     if (id == "her" && act_ == Act::Kept) {
@@ -224,8 +221,7 @@ bool Telling::use(Game& g, const std::string& id) {
 }
 
 std::string Telling::prompt(const Game& g, const std::string& id) const {
-    if (id == "box") return act_ == Act::Road && where_ == Where::Valley ? "Try the key" : act_ == Act::Box ? "Read them again" : "";
-    return Chapter::prompt(g, id);
+    return id == "box" && (act_ != Act::Road || where_ != Where::Valley) ? "" : Chapter::prompt(g, id);
 }
 
 void Telling::targets(const Game&, std::vector<Thing>& out) const {
@@ -421,7 +417,7 @@ void Telling::last(Game& g, float dt) {
 
 void Telling::leave(Game& g) {
     g.endings().choose(act_);
-    g.begin(g.endings());
+    g.moveOn(g.endings());
 }
 
 void Telling::told(Game& g, float dt) {
@@ -790,14 +786,14 @@ void Telling::card(Ui& ui, const std::string& name, float t) {
         float ly = y + 153;
         for (const char* row : {"5.10am. Father located, sitting on the ground against the well house wall. Dry eyes, polite. Asked him for a description of the child. He said, What child? Asked was he not Detective Dunning. He said yes. Asked again. He said he was sorry, there must be some mistake, he had no children.",
                                 "Door sealed, lead intact, not opened. Small overflow opening, part silted, too tight for a man. To be looked at when the light's better.", "9pm. Rain at last. Water rising. Search called off the town."})
-            ly = rows(Face::Hand, 55, 66, x + 66, ly, row, w - 136, ink);
+            ly = rows(Face::Pask, 60, 66, x + 66, ly, row, w - 136, ink);
     } else {
         const float w = 900, h = 900, x = cx - w / 2, y = 50 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.76f, 0.73f, 0.64f, t});
-        ui.text(Face::Hand, 50, x + w - 230, y + 80, "Tuesday", blue, Ink::Paper);
+        ui.text(Face::Pask, 56, x + w - 230, y + 80, "Tuesday", blue, Ink::Paper);
         float ly = y + 156;
         for (const char* row : {"It's the Dunning girl. I was on the search. I looked up her father in the directory and had the telephone in my hand, and I thought, what do I say to him? He's the same as Earl. He's the same as all of them. People have been telling him for a year, and he can't hear it. It's a shame about him.",
                                 "Eighteen months I've looked, and she's the first one I ever found. I'll leave it for the police in the morning. Go and sit with the little one a while first."})
-            ly = rows(Face::Hand, 57, 67, x + 66, ly, row, w - 130, blue) + 26;
+            ly = rows(Face::Pask, 62, 67, x + 66, ly, row, w - 130, blue) + 26;
     }
 }

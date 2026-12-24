@@ -20,7 +20,6 @@ SceneScript build() {
     s.book = "";
     s.examines = {
         {"box", "Try the key", {}, "", "papers"},
-        {"again", "Read them again", {}, "", "papers"},
         {"her", "Pick her up", {}, "", ""},
     };
 
@@ -56,8 +55,8 @@ SceneScript build() {
           {NANCY, "I can hear you breathing.", 2.0f, "", 0.85f},
           {NANCY, "You don't have to do it right. Just say it.", 2.4f, "", 0.72f},
           {NANCY, "You told me such a lot, before.", 2.6f, "", 0.60f},
-          {NANCY, "It's cold, Daddy.", 2.8f, "", 0.48f},
-          {NANCY, "I'll count. And then you say something.", 2.8f, "", 0.38f},
+          {NANCY, "It's cold, Daddy.", 2.8f, "", 0.58f},
+          {NANCY, "I'll count. And then you say something.", 2.8f, "", 0.50f},
           {NANCY, "Yan. Tan. Teth", 2.4f, "off", 0.30f}}},
 
         // Told

@@ -17,12 +17,12 @@ public:
     std::string prompt(const Game& g, const std::string& id) const override;
     void targets(const Game& g, std::vector<Thing>& out) const override;
     bool held() const override { return onCall_; }
-    bool canOpenBook() const override { return !onCall_ && !left_; }
+    // Not while the place goes quiet around what he has just worked out: it would only be shut again.
+    bool canOpenBook() const override { return !onCall_ && !left_ && !(lastStage_ == Stage::Solved && sinceStage_ > 1.6f); }
+    std::string missing(const Game& g) const override;
     void card(Ui& ui, const std::string& name, float shown) override;
 
     void titleView(View& v, float clock) const;  // behind the title: the well house, and nobody at it
-    bool reported() const { return reported_; }                      // and so forgot it
-    const std::vector<std::string>& notes() const { return notes_; }  // the page as he left it
     glm::vec3 figure() const { return figure_; }
     const glm::vec3& phone() const { return world_.phone; }
 
@@ -35,8 +35,8 @@ private:
     glm::vec3 figure_{0};
     size_t figureSpot_ = 0, pillar_ = 0;
     int figureWants_ = 0;
-    bool behindYou_ = false, floodSeen_ = false, reported_ = false, laughed_ = false, onCall_ = false, left_ = false;
+    bool entered_ = false, behindYou_ = false, floodSeen_ = false, laughed_ = false, onCall_ = false, left_ = false;
+    std::string note_;  // what he is going to write down of the call
     float water_ = -9, sinceStage_ = 0, ringIn_ = 0, dripIn_ = 2, groanIn_ = 14, notYetIn_ = 0;
-    std::vector<std::string> notes_;
     Stage lastStage_ = Stage::Searching;
 };

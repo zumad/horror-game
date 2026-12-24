@@ -455,7 +455,7 @@ void HalePlace::buildDoor() {
     const struct { float y; const char* word; } marks[] = {{0.745f, "yan"}, {0.850f, "tan"}, {0.930f, "tethera"}, {0.995f, "methera"}, {1.055f, "pip"}, {1.110f, "sethera"}, {1.165f, "lethera"}};
     for (const auto& m : marks) {
         block(solid, {-kDoorHalf - 0.108f, m.y - 0.0016f, kZ - 0.0275f}, {-kDoorHalf - 0.060f, m.y + 0.0016f, kZ - 0.0255f}, M_WOOD, vec3(0.95f, 0.72f, 0.46f));
-        decals.push_back({m.word, place({-kDoorHalf - 0.004f, m.y + 0.004f, kZ - 0.0272f}, PI), 0.0145f, vec3(0.03f)});
+        decals.push_back({m.word, place({-kDoorHalf - 0.004f, m.y + 0.004f, kZ - 0.0272f}, PI), 0.0145f, vec3(0.03f), Face::Edith});
     }
     lean("marks", {-kDoorHalf - 0.055f, 1.04f, kZ - 0.03f}, 0.26f, 1.9f, {-kDoorHalf + 0.10f, 1.16f, kZ - 0.62f});
     // A dog's collar, that nobody has had the heart to put away.
@@ -531,7 +531,7 @@ void HalePlace::buildThings() {
         for (Vertex& v : m.v) {
             const float r = glm::length(vec2(v.p.x / 0.86f, v.p.z / 0.52f)), a = std::atan2(v.p.z, v.p.x);
             const int ring = static_cast<int>(glm::clamp((r - 0.02f) / 0.98f, 0.0f, 0.999f) * 19);
-            v.tint = vec4(rags[(ring * 5 + static_cast<int>(3 + 1.6f * a + ring * 0.7f) % 2) % 6] * (0.8f + 0.3f * noise3(v.p * 9.0f)), 0);
+            v.tint = vec4(rags[(ring * 5 + (static_cast<int>(3 + 1.6f * a + ring * 0.7f) & 1)) % 6] * (0.8f + 0.3f * noise3(v.p * 9.0f)), 0);
         }
         solid.add(m, place({0.02f, 0, -0.86f}, 0.03f));
     }

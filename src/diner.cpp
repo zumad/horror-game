@@ -33,7 +33,7 @@ void Diner::enter(Game& g) {
     notYetIn_ = front_ = sit_ = stare_ = chuckle_ = ring_ = stream_ = dotTurn_ = 0;
     groanIn_ = 22;
     eye_ = 1.9f;
-    frontOpen_ = quiet_ = clear_ = watching_ = false;
+    frontOpen_ = offered_ = quiet_ = clear_ = watching_ = false;
     place_.open = false;
     cued_.clear();
     served_ = -1;
@@ -64,8 +64,11 @@ bool Diner::use(Game& g, const std::string& id) {
     }
     if (id == "stool") {
         g.audio().play(Sound::Cloth, 0.6f, 0.8f);
-        g.say(script().talk);
-        g.hush(1.6f);
+        std::vector<Line> talk = script().talk;
+        if (offered_) talk.erase(talk.begin());
+        const bool offering = offered_ && g.speaking();
+        g.say(talk, !offering);
+        if (!offering) g.hush(1.6f);
         go(State::Talking);
         return true;
     }
@@ -77,7 +80,7 @@ bool Diner::use(Game& g, const std::string& id) {
             begin(place_.cold + vec3(0, 0.006f, 0), true, true);
             go(State::Glance);
         } else if (g.story().stage() == Stage::Solved) {
-            g.say(g.story().examine("lost"));
+            g.remark(g.story().examine("lost"));
         } else {
             g.notYet();
         }
@@ -118,6 +121,13 @@ std::string Diner::prompt(const Game& g, const std::string& id) const {
     if (id == "dot" && g.story().stage() == Stage::Solved && state_ == State::Free) return Chapter::prompt(g, "way");
     if (const char* about = asks(g, id)) return std::string(about) == "mugs" ? "Ask Dot about all those mugs" : std::string(about) == "cup" ? "Ask Earl about the second coffee" : "Ask Earl about the picture by the door";
     return Chapter::prompt(g, id);
+}
+
+std::string Diner::missing(const Game& g) const {
+    if (state_ == State::Outside) return "no-diner";
+    if (state_ == State::Inside) return "no-seat";
+    if (state_ != State::Free) return kNothing;
+    return g.story().stage() == Stage::Solved ? "no-way" : "";
 }
 
 void Diner::targets(const Game&, std::vector<Thing>& out) const {
@@ -165,7 +175,10 @@ void Diner::update(Game& g, float dt) {
                 go(State::Inside);
             }
             break;
-        case State::Inside: break;
+        case State::Inside:  // she does not wait all night for him to sit
+            if (!offered_ && since_ > 18 && !g.speaking()) g.aside("no-seat");
+            offered_ |= g.line() && g.line()->who == Voice::Dot;
+            break;
         case State::Talking:
             if (const Line* l = g.line(); l && l->cue != cued_) {
                 cued_ = l->cue;
@@ -194,7 +207,7 @@ void Diner::update(Game& g, float dt) {
         case State::Leaving:
             g.fade(ss(1.4f, 0.0f, since_));
             if (since_ > 3.0f) {
-                g.begin(g.gatehouse());
+                g.moveOn(g.gatehouse());
                 return;
             }
             break;
@@ -393,6 +406,6 @@ void Diner::card(Ui& ui, const std::string& name, float t) {
     ui.panel(Panel::Paper, x, y, w, h, {0.74f, 0.71f, 0.62f, t});
     ui.print("assets/people/team.jpg", x + 40, y + 40, pw, pw * 900 / 1470, {1, 1, 1, t});
     const std::pair<const char*, float> men[] = {{"Carl", 0.165f}, {"Earl", 0.335f}, {"Frank", 0.480f}, {"Lou", 0.680f}, {"Sonny", 0.825f}};
-    for (const auto& [man, at] : men) ui.centered(Face::Hand, 54, x + 40 + at * pw, y + h - 74, man, {0.10f, 0.12f, 0.22f, 0.9f * t}, Ink::Paper);
+    for (const auto& [man, at] : men) ui.centered(Face::Dot, 60, x + 40 + at * pw, y + h - 74, man, {0.10f, 0.12f, 0.22f, 0.9f * t}, Ink::Paper);
     ui.centered(Face::Italic, 32, x + w / 2, y + h - 22, "New Harken Lanes, 1955", {0.10f, 0.09f, 0.08f, t}, Ink::Paper);
 }

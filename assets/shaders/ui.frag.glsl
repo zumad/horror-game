@@ -158,6 +158,7 @@ vec3 surveyed(vec2 p) {  // 1000 by 740
     c = mix(c, vec3(0.80, 0.76, 0.64), smoothstep(5.0, 3.5, road));
     c = mix(c, black, 0.8 * smoothstep(1.4, 0.4, abs(road - 5.0)));
     for (int k = 0; k < 16; ++k) {
+        if (k == 4 || k == 6) continue;  // room for the school, and for a name under the meetinghouse
         float along = float(k) / 15.0, side = k % 2 == 0 ? 1.0 : -1.0;
         vec2 at = along < 0.55 ? mix(vec2(540.0, 412.0), vec2(700.0, 520.0), along / 0.55) : mix(vec2(700.0, 520.0), vec2(890.0, 557.0), (along - 0.55) / 0.45);
         vec2 q = p - at - side * vec2(-10.0, 17.0);
@@ -166,7 +167,8 @@ vec3 surveyed(vec2 p) {  // 1000 by 740
     }
     // The dam, the school, the meetinghouse, the well house.
     c = mix(c, black, smoothstep(2.0, 1.0, abs(seg(p, vec2(84.0, 330.0), vec2(116.0, 560.0)) - 4.0)));
-    if (max(abs(p.x - 330.0) - 9.0, abs(p.y - 494.0) - 6.0) < 0.0) c = black;
+    vec2 s = mat2(0.83, -0.56, 0.56, 0.83) * (p - vec2(607.0, 482.0));
+    if (max(abs(s.x) - 9.0, abs(s.y) - 6.0) < 0.0) c = black;
     vec2 m = abs(p - vec2(652.0, 484.0));
     if (max(m.x - 7.0, m.y - 7.0) < 0.0 || max(min(m.x, m.y) - 1.0, max(m.x, m.y + 8.0) - 14.0) < 0.0) c = black;
     c = mix(c, black, smoothstep(6.0, 5.0, length(p - vec2(478.0, 372.0))));

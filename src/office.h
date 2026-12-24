@@ -21,6 +21,7 @@ public:
     bool held() const override { return state_ == State::Call || state_ == State::Asking || state_ == State::Closing || state_ == State::Writing || state_ == State::Leaving; }
     bool canOpenBook() const override { return state_ == State::Ringing || state_ == State::Ready; }
     bool hasTorch() const override { return false; }
+    std::string missing(const Game&) const override { return state_ == State::Ready && !packing_ ? "no-hat" : kNothing; }
     void card(Ui& ui, const std::string& name, float shown) override;
 
     enum class State {
@@ -42,6 +43,7 @@ private:
     OfficePlace& place_;
     State state_ = State::Dark;
     float since_ = 0, ringIn_ = 0, carIn_ = 0, knockIn_ = 0, pencilIn_ = 0, sign_ = 1, lamp_ = 1, eye_ = 2.6f;
-    bool asked_[2] = {false, false};
+    bool asked_[2] = {false, false}, packing_ = false;
+    std::vector<std::string> toWrite_;
     std::vector<int> offered_;  // which question each line on the screen is, -1 to stop asking
 };

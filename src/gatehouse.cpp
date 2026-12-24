@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -27,7 +28,7 @@ void Gatehouse::enter(Game& g) {
     if (g.renderer()) g.renderer()->groundChanged(place_, false, {0, 0, place_.ground.w, place_.ground.h});
     place_.things.resize(things_);
     place_.frontOpen = place_.stairOpen = false;
-    frontOpen_ = stairOpen_ = drawerOpen_ = false;
+    frontOpen_ = stairOpen_ = drawerOpen_ = entered_ = thorough_ = false;
     front_ = stair_ = drawer_ = dim_ = 0;
     headlights_ = lamp_ = 1;
     eye_ = 1.5f;
@@ -66,15 +67,17 @@ bool Gatehouse::use(Game& g, const std::string& id) {
         return true;
     }
     if (id == "stairdoor") {
-        if (state_ == State::Open) {
+        if (state_ == State::Open && !g.story().examined("list") && !std::exchange(thorough_, true)) {
+            g.aside("no-list");
+        } else if (state_ == State::Open) {
             stairOpen_ = true;
             g.audio().playAt(Sound::KeyTurn, kStairAt, 0.9f);
             since_ = 0;
         } else if (state_ == State::Ringing) {
-            g.say(g.story().examine("ringing"));
+            g.remark(g.story().examine("ringing"));
         } else {
             g.audio().playAt(Sound::KeyStuck, kStairAt, 0.8f, key_ ? 1.0f : 0.8f);
-            g.say(g.story().examine(!key_ ? "stairdoor" : key_ == 4 ? "wrongfour" : "wrongkey"));
+            g.remark(g.story().examine(!key_ ? "stairdoor" : key_ == 4 ? "wrongfour" : "wrongkey"));
             g.hush(0.5f);
         }
         return true;
@@ -138,6 +141,7 @@ void Gatehouse::update(Game& g, float dt) {
     const float before = since_ - dt;
     const auto passed = [&](float t) { return before < t && since_ >= t; };
     const bool inside = place_.inside(vec3(g.position().x, 1, g.position().y));
+    entered_ |= inside;
 
     switch (state_) {
         case State::Car:
@@ -174,6 +178,8 @@ void Gatehouse::update(Game& g, float dt) {
         case State::Closing:
             if (g.speaking()) break;
             g.audio().play(Sound::HangUp, 0.7f);
+            if (!g.story().examined("log")) g.show("log");  // it has been lying open beside the telephone all this time
+            hintIn_ = 80;
             go(State::Open);
             break;
         case State::Open:
@@ -183,7 +189,7 @@ void Gatehouse::update(Game& g, float dt) {
         case State::Leaving:
             g.fade(ss(2.6f, 0.4f, since_));
             if (since_ > 3.4f) {
-                g.begin(g.wellhouse());
+                g.moveOn(g.wellhouse());
                 return;
             }
             break;
@@ -211,7 +217,11 @@ void Gatehouse::update(Game& g, float dt) {
         groanIn_ = chance(40, 75);
         g.audio().playAt(Sound::Groan, {0, -20, -30}, 3.2f, chance(0.75f, 0.9f));
     }
-    if (state_ == State::Looking && !g.speaking() && !g.looking() && !g.bookOpen() && (hintIn_ -= dt) <= 0) hintIn_ = 80, g.aside(g.story().examined("card") ? "no-luck" : "no-card");
+    if ((state_ == State::Looking || state_ == State::Open) && !g.speaking() && !g.looking() && !g.bookOpen() && (hintIn_ -= dt) <= 0) {
+        hintIn_ = 80;
+        if (state_ == State::Looking && entered_) g.aside(g.story().examined("card") ? "no-luck" : "no-card");
+        else g.say(script().notYet);
+    }
     if (g.position().x > 9.0f && notYetIn_ <= 0 && !g.speaking()) g.say(script().notYet), notYetIn_ = 25;
     notYetIn_ -= dt;
 
@@ -264,8 +274,8 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         const float w = 560, h = 400, x = cx - w / 2, y = 270 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.72f, 0.69f, 0.60f, t});
         float ly = y + 88;
-        for (const char* row : {"Weds. Fog so thick I walked", "past your gate twice.", "Knocked, no answer."}) ui.text(Face::Hand, 50, x + 52, ly, row, kPencil * vec4(1, 1, 1, t), Ink::Paper), ly += 64;
-        ui.text(Face::Hand, 56, x + 370, ly + 40, "Jim", kPencil * vec4(1, 1, 1, t), Ink::Paper);
+        for (const auto& row : ui.wrap(Face::Jim, 66, "Weds. Fog so thick I walked past your gate twice. Knocked, no answer.", w - 100)) ui.text(Face::Jim, 66, x + 52, ly, row, kPencil * vec4(1, 1, 1, t), Ink::Paper), ly += 64;
+        ui.text(Face::Jim, 74, x + 390, y + 330, "Jim", kPencil * vec4(1, 1, 1, t), Ink::Paper);
     } else if (name == "keys") {
         const float w = 520, h = 620, x = cx - w / 2, y = 160 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.74f, 0.70f, 0.58f, t});
@@ -276,8 +286,8 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Map, x, y, w, h, {1, 1, 1, t});
         const vec4 brown(0.20f, 0.11f, 0.05f, t);
         ui.text(Face::Type, 22, x + 497, y + 352, "WELL HO.", ink, Ink::Paper);
-        ui.text(Face::Type, 18, x + 496, y + 520, "MEETING HO.", ink, Ink::Paper);
-        ui.text(Face::Type, 18, x + 300, y + 520, "SCHOOL", ink, Ink::Paper);
+        ui.text(Face::Type, 18, x + 530, y + 520, "MEETING HO.", ink, Ink::Paper);
+        ui.text(Face::Type, 18, x + 520, y + 490, "SCHOOL", ink, Ink::Paper);
         ui.text(Face::Type, 18, x + 64, y + 306, "DAM", ink, Ink::Paper);
         ui.text(Face::Type, 24, x + 640, y + 672, "HARKEN VALLEY, 1926", ink, Ink::Paper);
         ui.text(Face::Type, 16, x + 640, y + 700, "Contours at ten feet", brown, Ink::Paper);
@@ -298,9 +308,9 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         const auto page = [&](float px, std::vector<Entry> entries) {
             float ly = y + 96;
             for (const Entry& e : entries) {
-                ui.text(Face::Hand, 48, px, ly, e.day, ink, Ink::Paper);
+                ui.text(Face::Pask, 54, px, ly, e.day, ink, Ink::Paper);
                 ly += 50;
-                for (const auto& row : ui.wrap(Face::Hand, 48, e.words, w / 2 - 88)) ui.text(Face::Hand, 48, px, ly, row, blue, Ink::Paper), ly += 50;
+                for (const auto& row : ui.wrap(Face::Pask, 54, e.words, w / 2 - 88)) ui.text(Face::Pask, 54, px, ly, row, blue, Ink::Paper), ly += 50;
                 ly += 50;
             }
         };
@@ -313,13 +323,13 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Flat, x - 14, y - 10, w + 28, h + 22, {0.05f, 0.07f, 0.12f, t});
         ui.panel(Panel::Paper, x, y, w / 2 - 1, h, {0.74f, 0.72f, 0.64f, t});
         ui.panel(Panel::Paper, x + w / 2 + 1, y, w / 2 - 1, h, {0.74f, 0.72f, 0.64f, t});
-        float size = 40, step = 41;
+        float size = 44, step = 42;
         const auto put = [&](float px, float& ly, const std::string& words, vec4 color, float gap) {
-            for (const auto& row : ui.wrap(Face::Hand, size, words, w / 2 - 90)) ui.text(Face::Hand, size, px, ly, row, color, Ink::Paper), ly += step;
+            for (const auto& row : ui.wrap(Face::Pask, size, words, w / 2 - 90)) ui.text(Face::Pask, size, px, ly, row, color, Ink::Paper), ly += step;
             ly += gap;
         };
         float ly = y + 70;
-        ui.text(Face::Hand, 48, x + 46, ly, "PEOPLE WHO AREN'T HERE", ink, Ink::Paper);
+        ui.text(Face::Pask, 54, x + 46, ly, "PEOPLE WHO AREN'T HERE", ink, Ink::Paper);
         ly += 44;
         put(x + 46, ly, "Started June 1956", ink, 14);
         put(x + 46, ly, "Carl Voigt. His brother says he's an only child.", blue, 8);
@@ -328,12 +338,12 @@ void Gatehouse::card(Ui& ui, const std::string& name, float t) {
         put(x + 46, ly, "Sonny Reese, nineteen. His mother has turned his room into a sewing room and can't say why it has a baseball glove in it.", blue, 12);
         const char* rest[][2] = {{"Alma Crewe", "Feb 9"}, {"Joe Haskell", "Mar 30"}, {"The older Lunt boy", "May 2"}, {"Ruth Pomeroy", "June 21"}, {"Lester Cobb", "Aug 8"}, {"Mrs. Amory at the library", "Sept 15"}, {"Pete Sawyer", "Oct 27"}};
         for (const auto& r : rest) {
-            ui.text(Face::Hand, size, x + 46, ly, r[0], blue, Ink::Paper);
-            ui.text(Face::Hand, size, x + w / 2 - 150, ly, r[1], blue, Ink::Paper);
+            ui.text(Face::Pask, size, x + 46, ly, r[0], blue, Ink::Paper);
+            ui.text(Face::Pask, size, x + w / 2 - 150, ly, r[1], blue, Ink::Paper);
             ly += step;
         }
         const float px = x + w / 2 + 44;
-        size = 45, step = 49;
+        size = 53, step = 55;
         ly = y + 74;
         put(px, ly, "Eleven since I came. I went to the state police. A trooper drove out, asked every family, and every family said nobody was missing. He told me to take a vacation.", ink, 22);
         put(px, ly, "They go down to the shore and talk to the water when they're low. It's just manners here. Then they come back up cheerful, and there's one less.", ink, 22);

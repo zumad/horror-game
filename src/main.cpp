@@ -5,9 +5,10 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <stdexcept>
 #include <string>
-#include <thread>
+#include <utility>
 
 #include <gl.h>
 #define GLFW_INCLUDE_NONE
@@ -37,19 +38,24 @@ void complain(const std::string& what) {
 #endif
 }
 
-std::string settingsPath() {
+std::filesystem::path keptIn() {  // the settings, and how far somebody has come
     namespace fs = std::filesystem;
-    const char* base = std::getenv("APPDATA");
     fs::path dir;
-    if (base) dir = fs::path(base) / "WhatTheWaterWasTold";
+#ifdef _WIN32
+    // In wide characters, and kept that way: a user name with a letter the code page lacks must not stop the game.
+    wchar_t base[MAX_PATH];
+    if (const DWORD n = GetEnvironmentVariableW(L"APPDATA", base, MAX_PATH); n > 0 && n < MAX_PATH) dir = fs::path(base) / "WhatTheWaterWasTold";
+#else
+    if (const char* base = std::getenv("APPDATA")) dir = fs::path(base) / "WhatTheWaterWasTold";
     else if (const char* home = std::getenv("HOME")) dir = fs::path(home) / ".config" / "what-the-water-was-told";
+#endif
     std::error_code ignored;
     if (!dir.empty()) fs::create_directories(dir, ignored);
-    return (dir / "settings.ini").string();
+    return dir;
 }
 
 struct Pressed {
-    bool use = false, torch = false, book = false, back = false, up = false, down = false, left = false, right = false, click = false, screen = false;
+    bool use = false, torch = false, book = false, back = false, older = false, letters = false, up = false, down = false, left = false, right = false, click = false, screen = false;
     int number = 0;
 } pressed;
 
@@ -61,6 +67,8 @@ void onKey(GLFWwindow*, int key, int, int action, int mods) {
     if (key == GLFW_KEY_F) pressed.torch = true;
     if (key == GLFW_KEY_TAB) pressed.book = true;
     if (key == GLFW_KEY_ESCAPE) pressed.back = true;
+    if (key == GLFW_KEY_Q) pressed.older = true;
+    if (key == GLFW_KEY_R) pressed.letters = true;
     if (key == GLFW_KEY_UP || key == GLFW_KEY_W) pressed.up = true;
     if (key == GLFW_KEY_DOWN || key == GLFW_KEY_S) pressed.down = true;
     if (key == GLFW_KEY_LEFT || key == GLFW_KEY_A) pressed.left = true;
@@ -92,6 +100,14 @@ Arguments parse(int argc, char** argv) {
         else if (s == "--shots") a.auto_.shots = next();
         else if (s == "--only") a.auto_.only = next();
         else if (s == "--sound") a.auto_.sound = next();
+        else if (s == "--hold-back-at") a.auto_.holdBackAt = std::atoi(next().c_str());
+        else if (s == "--onward") a.auto_.onward = true;
+        else if (s == "--impatient") a.auto_.impatient = true;
+        else if (s == "--twice") a.auto_.twice = true;
+        else if (s == "--interrupt") a.auto_.interrupt = static_cast<float>(std::atof(next().c_str()));
+        else if (s == "--monkey") a.auto_.monkey = static_cast<unsigned>(std::atoi(next().c_str()));
+        else if (s == "--monkey-for") a.auto_.monkeyFor = static_cast<float>(std::atof(next().c_str()));
+        else if (s == "--then") a.auto_.then = std::atoi(next().c_str());
         else if (s == "--windowed") a.windowed = true;
         else if (s == "--light") a.light = next();
         else if (s == "--rays") a.rays = std::atoi(next().c_str());
@@ -123,7 +139,7 @@ void fullscreen(GLFWwindow* w, bool on) {
 
 int run(const Arguments& args) {
     Settings settings;
-    const std::string path = settingsPath();
+    const std::filesystem::path folder = keptIn(), path = folder / "settings.ini", place = folder / "progress.txt";
     if (!args.autoplay) settings.load(path);
     if (args.windowed) settings.fullscreen = false;
 
@@ -166,20 +182,24 @@ int run(const Arguments& args) {
     HalePlace home;
     KitchenPlace kitchen;
     Audio audio;
-    std::thread sounds([&] { audio.start(!args.autoplay); });
     const bool pictures = !args.autoplay || !args.auto_.shots.empty();
-    std::thread midnight([&] { counter.build(); });
-    std::thread uphill([&] { street.build(); });
-    std::thread top([&] { ruin.build(), lesson.build(), home.build(); });
-    std::thread hill([&] { hollow.build(), meeting.build(), kitchen.build(); });
-    world.build();
-    room.build();
-    yard.build();
-    midnight.join();
-    uphill.join();
-    top.join();
-    hill.join();
-    sounds.join();
+    {
+        // Whatever goes wrong in one of them comes back here, where there is somebody to say so.
+        const auto beside = [](auto&& work) { return std::async(std::launch::async, std::forward<decltype(work)>(work)); };
+        auto sounds = beside([&] { audio.start(!args.autoplay); });
+        auto midnight = beside([&] { counter.build(); });
+        auto uphill = beside([&] { street.build(); });
+        auto top = beside([&] { ruin.build(), lesson.build(), home.build(); });
+        auto hill = beside([&] { hollow.build(), meeting.build(), kitchen.build(); });
+        world.build();
+        room.build();
+        yard.build();
+        midnight.get();
+        uphill.get();
+        top.get();
+        hill.get();
+        sounds.get();
+    }
     Renderer renderer;
     if (pictures) {
         renderer.init(args.autoplay && args.width < 1200 ? 512 : 1024);  // small pictures are for testing, and need no more
@@ -231,10 +251,12 @@ int run(const Arguments& args) {
         return result;
     }
 
+    game.resume(Progress::load(place));
+
     glfwSetKeyCallback(window, onKey);
     glfwSetMouseButtonCallback(window, onButton);
     if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
-    double lastX = 0, lastY = 0, last = glfwGetTime(), slow = 0;
+    double lastX = 0, lastY = 0, last = glfwGetTime(), slow = last;
     int frames = 0, detail = settings.detail;
     bool free = true, first = true;
     width = height = 0;
@@ -275,6 +297,7 @@ int run(const Arguments& args) {
         in.move = {held(GLFW_KEY_D, GLFW_KEY_RIGHT) - held(GLFW_KEY_A, GLFW_KEY_LEFT), held(GLFW_KEY_W, GLFW_KEY_UP) - held(GLFW_KEY_S, GLFW_KEY_DOWN)};
         in.run = held(GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT) > 0;
         in.use = pressed.use, in.torch = pressed.torch, in.book = pressed.book, in.back = pressed.back;
+        in.older = pressed.older, in.letters = pressed.letters;
         in.up = pressed.up, in.down = pressed.down, in.left = pressed.left, in.right = pressed.right;
         in.click = pressed.click, in.number = pressed.number;
         if (pressed.screen) {
@@ -293,16 +316,18 @@ int run(const Arguments& args) {
             audio.weather(settings.weather);
             fullscreen(window, settings.fullscreen);
         }
+        if (game.progressChanged()) game.progress().save(place);
         game.draw(renderer, ui, width, height, 0);
         renderer.keepUp(dt);
         glfwSwapBuffers(window);
-        if (++frames % 60 == 0) {
-            const double each = (now - slow) * 1000 / 60;
-            slow = now;
+        ++frames;
+        if (now - slow >= 1) {  // by the clock: sixty frames are a third of a second on some screens
+            const double each = (now - slow) * 1000 / frames;
             if (args.stats) {
                 std::printf("%.1f ms a frame, %.1f of them the graphics card's, at %.0f%%, %d triangles\n", each, renderer.cost(), 100 * renderer.pace(), renderer.trianglesDrawn());
                 std::fflush(stdout);
             }
+            slow = now, frames = 0;
         }
     }
     glfwTerminate();

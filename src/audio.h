@@ -1,4 +1,4 @@
-// Every sound is synthesized at start-up and mixed here, but for the footsteps and the voices.
+// Every sound is built at start-up, from short recordings or from nothing, and mixed here. The voices are recordings too.
 #pragma once
 #include <memory>
 #include <string>
@@ -52,6 +52,7 @@ public:
     void play(Sound s, float gain = 1, float pitch = 1);
     void playAt(Sound s, glm::vec3 at, float gain = 1, float pitch = 1);
     void stop(Sound s);
+    void stopAll();  // everything that happens once, not the ambience or the speech
     // Says a recorded line (assets/voices/name.mp3) and returns how long it is, 0 when there is no recording.
     // Whoever was speaking stops.
     float speak(const std::string& name, Heard how, glm::vec3 at = {}, float gain = 1);

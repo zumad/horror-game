@@ -16,6 +16,7 @@ WellHouse::WellHouse(World& world) : world_(world), cleanGround_(world.ground), 
 }
 
 void WellHouse::enter(Game& g) {
+    world_.pillars.resize(pillar_ + 1);  // whoever else stood here has gone
     world_.ground = cleanGround_;
     world_.silt = cleanSilt_;
     if (g.renderer()) {
@@ -23,7 +24,7 @@ void WellHouse::enter(Game& g) {
         g.renderer()->groundChanged(world_, true, {0, 0, world_.silt.w, world_.silt.h});
     }
     figureWants_ = 0;
-    behindYou_ = floodSeen_ = reported_ = laughed_ = onCall_ = left_ = false;
+    entered_ = behindYou_ = floodSeen_ = laughed_ = onCall_ = left_ = false;
     water_ = -9;
     sinceStage_ = ringIn_ = notYetIn_ = 0;
     lastStage_ = Stage::Searching;
@@ -74,9 +75,14 @@ bool WellHouse::use(Game& g, const std::string& id) {
 
 void WellHouse::chose(Game& g, int choice) {
     const CallChoice& c = g.story().choose(choice);
-    reported_ = c.reports;
     g.say(c.lines);
+    note_ = c.note;
     water_ = World::kFlood;
+}
+
+std::string WellHouse::missing(const Game& g) const {
+    if (!entered_) return "no-wellhouse";
+    return g.story().stage() == Stage::Called ? "no-street" : "";
 }
 
 std::string WellHouse::prompt(const Game& g, const std::string& id) const {
@@ -128,8 +134,7 @@ void WellHouse::update(Game& g, float dt) {
         // The laugh comes when Walt has finished talking, then nothing at all, then the bell.
         if (g.speaking()) sinceStage_ = std::min(sinceStage_, 2.0f);
         else if (sinceStage_ < 100) {
-            sinceStage_ = 100;  // the place goes quiet first
-            laughed_ = false;
+            sinceStage_ = 100;  // the place goes quiet first, and again if he talks over it. It only laughs once
         } else if (!laughed_ && sinceStage_ > 101.8f) {
             // It has to be heard wherever Walt was standing when he worked it out.
             laughed_ = true;
@@ -150,13 +155,10 @@ void WellHouse::update(Game& g, float dt) {
     }
     onCall_ = stage == Stage::OnCall;
     left_ = stage == Stage::Left;
-    if (onCall_ && !g.choosing() && !g.speaking()) {
-        std::vector<Choice> asked;
-        for (const CallChoice& c : g.story().script().call.choices) asked.push_back({c.label, c.reports ? "Tell her how the child got in." : "Keep it to yourself."});
-        g.ask(std::move(asked));
-    }
+    if (onCall_ && !g.choosing() && !g.speaking()) g.askToTell("Tell her how the child got in.");
     if (stage == Stage::Called && sinceStage_ > 0 && !g.speaking() && sinceStage_ < 900) {
         g.audio().play(Sound::HangUp, 0.7f);
+        g.jot(note_);
         sinceStage_ = 1000;
     }
     if (stage == Stage::Called) {
@@ -164,22 +166,22 @@ void WellHouse::update(Game& g, float dt) {
             floodSeen_ = true;
             g.say(g.story().script().stairFlooded);
         }
-        if (at.y < World::kNorth + 1.0f && g.story().leave()) g.say(g.story().script().leaving);
+        if (at.y < World::kNorth + 1.0f && g.story().leave()) {
+            g.say(g.story().examined("stair") ? std::vector<Line>{} : script().asides.at("going-on"));  // the police could have the rest. He has a client
+            g.say(script().leaving, false);
+        }
     } else if (stage != Stage::Left && at.y < World::kNorth + 1.6f && notYetIn_ <= 0) {
         g.notYet();
         notYetIn_ = 12;
     }
-    if (stage == Stage::Left && sinceStage_ > 9.0f && !g.speaking()) {
-        notes_ = g.story().notes();
-        g.begin(g.postoffice());
-        return;
-    }
+    if (stage == Stage::Left && sinceStage_ > 9.0f && !g.speaking()) return g.moveOn(g.postoffice());
     // What was told goes out of the notebook while Walt looks at it.
     if (g.story().findingState() == FindingState::Told && g.bookOpen()) g.fadeInk(dt / 7.0f);
 
     // Sound of the place.
     const vec3 ear = g.eye();
     const bool in = World::indoors(ear);
+    entered_ |= World::indoors(vec3(g.position().x, 1, g.position().y));
     const float toWell = glm::length(ear - vec3(0, 0.4f, 0));
     const float hush = stage == Stage::Solved && sinceStage_ > 100 ? 0.06f : 1.0f;
     Ambience a;

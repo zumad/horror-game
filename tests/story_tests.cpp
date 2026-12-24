@@ -1,8 +1,16 @@
 // Tests for the rules of the story. No test library: each CHECK reports its own line.
+#include "progress.h"
 #include "story.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
 #include <vector>
 
 static int failures = 0;
@@ -48,7 +56,7 @@ static void theOfficeIsWellFormed() {
     CHECK(s.notes().empty());  // nothing in the office is about the case
     CHECK(s.stage() == Stage::Searching && s.findingState() == FindingState::Hidden);
     CHECK(s.script().call.choices.size() == 2);
-    for (const auto& c : s.script().call.choices) CHECK(!c.lines.empty() && !c.reports);
+    for (const auto& c : s.script().call.choices) CHECK(!c.lines.empty() && !c.reports && !c.note.empty());
     CHECK(!s.script().call.closing.empty() && !s.script().leaving.empty());
     s.note(s.script().call.note);
     CHECK(s.notes().size() == 1 && !s.notes()[0].empty());
@@ -287,6 +295,10 @@ static void lookingTwiceNotesOnce() {
     CHECK(!s.examine("sandal").empty());
     CHECK(!s.examine("sandal").empty());
     CHECK(s.notes().size() == 1);
+    CHECK(!s.examine("sweater").empty());
+    CHECK(s.examine("sweater").empty());  // it is there to be seen
+    Story town(postScript());
+    CHECK(!town.examine("cashdrawer").empty() && town.examine("cashdrawer").empty());
     CHECK(s.examine("no such thing").empty());
 }
 
@@ -350,6 +362,89 @@ static void whatIsMissingHasAName() {
     // At the school every clue is something to ask Pask, and his silences are what asks for it.
     for (const char* id : {"no-card", "no-daybook", "no-name"}) CHECK(schoolScript().asides.count(id) == 1);
     CHECK(!dinerScript().addUp.empty());
+    // And one for every place he can be stuck in.
+    const std::pair<const SceneScript*, std::vector<const char*>> places[] = {
+        {&officeScript(), {"no-hat"}},
+        {&dinerScript(), {"no-diner", "no-seat", "no-way"}},
+        {&gatehouseScript(), {"no-card", "no-luck", "no-list"}},
+        {&wellhouseScript(), {"no-wellhouse", "no-street", "no-answer"}},
+        {&postScript(), {"no-post", "no-book", "no-note", "no-route", "no-tally", "no-luck", "no-register", "key-first", "no-school", "no-answer"}},
+        {&schoolScript(), {"no-school", "no-answer", "no-watch", "no-word", "flooded"}},
+        {&meetingScript(), {"no-answer", "no-hale", "no-lamp", "no-down-bar", "no-book", "no-down", "no-chest", "no-bar", "no-up", "no-ring", "no-water", "no-coil"}},
+        {&haleScript(), {"no-bed", "no-letter", "no-sampler", "no-marks", "no-box"}},
+        {&tellingScript(), {"no-coat", "no-stair", "no-name", "no-box", "no-down"}},
+    };
+    for (const auto& [script, ids] : places)
+        for (const char* id : ids) CHECK(script->asides.count(id) == 1 && !script->asides.at(id).empty());
+}
+
+static Story asked(const SceneScript& script, int choice) {
+    Story s(script);
+    gather(s);
+    for (int g = 0; g < 3; ++g)
+        while (s.selected(g) != script.finding.gaps[static_cast<size_t>(g)].correct) s.cycle(g, 1);
+    s.attempt();
+    s.ring();
+    s.pickUp();
+    s.choose(choice);
+    return s;
+}
+
+static void aTurnedPageKeepsWhatHeKept() {
+    for (const SceneScript* script : {&wellhouseScript(), &postScript()}) {
+        Story open(*script);
+        gather(open);
+        CHECK(turned(open).sentence.empty() && !turned(open).told);  // he never finished it
+        for (int choice = 0; choice < 2; ++choice) {
+            const Page p = turned(asked(*script, choice));
+            CHECK(p.title == script->book && p.notes.size() >= script->finding.needs.size());
+            CHECK(p.told == script->call.choices[static_cast<size_t>(choice)].reports);
+            CHECK(p.sentence == (p.told ? "" : inFull(script->finding)));
+        }
+    }
+    // Some of it can be left: up to where it starts to go.
+    const FindingDef& f = schoolScript().finding;
+    const Page p = turned(asked(schoolScript(), schoolScript().call.choices[0].reports ? 0 : 1));
+    CHECK(p.told && !f.fades.empty() && !p.sentence.empty());
+    CHECK(inFull(f).rfind(p.sentence + " " + f.fades, 0) == 0);
+}
+
+static void howFarHeHasComeIsKept() {
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "what-the-water-was-told.test";
+    std::filesystem::remove(path);
+    CHECK(!Progress::load(path).under());
+    Progress p;
+    CHECK(!p.under());
+    p.scene = 5;
+    p.endings = 5;
+    p.pages[3] = turned(asked(wellhouseScript(), 0));
+    p.pages[4] = turned(asked(postScript(), 1));
+    CHECK(p.save(path) && p.save(path));  // over the old one, too
+    const Progress back = Progress::load(path);
+    CHECK(back.under() && back.scene == 5 && !back.over && back.endings == 5);
+    for (size_t k = 0; k < p.pages.size(); ++k)
+        CHECK(back.pages[k].title == p.pages[k].title && back.pages[k].notes == p.pages[k].notes && back.pages[k].sentence == p.pages[k].sentence && back.pages[k].told == p.pages[k].told);
+    p.over = true;
+    CHECK(p.save(path) && Progress::load(path).over && !Progress::load(path).under());
+
+    // Half a file is no file, and a file somebody has been at does no harm.
+    std::string all;
+    {
+        std::ifstream f(path, std::ios::binary);
+        all.assign(std::istreambuf_iterator<char>(f), {});
+    }
+    const auto with = [&](const std::string& words) {
+        std::ofstream(path, std::ios::binary | std::ios::trunc) << words;
+        return Progress::load(path);
+    };
+    CHECK(with(all).endings == 5);
+    for (size_t cut : {size_t{0}, size_t{7}, all.size() / 2, all.size() - 4}) CHECK(with(all.substr(0, cut)).endings == 0);
+    const std::string head = all.substr(0, all.find('\n') + 1);
+    CHECK(with(head + "scene 99\nend\n").scene == Progress::kScenes - 1);
+    CHECK(with(head + "scene -3\nendings 4096\npage 77\nnote x\nnote\n\nend\n").scene == 0);
+    CHECK(with(head + "scene 2\r\nend\r\n").scene == 2);
+    CHECK(with("something else\nscene 4\nend\n").scene == 0);
+    std::filesystem::remove(path);
 }
 
 static void everyRecordingHasItsOwnName() {
@@ -383,6 +478,8 @@ int main() {
     everyWrongSentenceIsRefusedAndTheRightOneIsNot();
     cyclingGoesBothWays();
     whatIsToldIsLost();
+    aTurnedPageKeepsWhatHeKept();
+    howFarHeHasComeIsKept();
     std::printf(failures ? "%d checks failed\n" : "all story tests passed\n", failures);
     return failures ? 1 : 0;
 }

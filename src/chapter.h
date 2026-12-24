@@ -44,6 +44,8 @@ public:
     // His hands are on something. The keys go there until he lets go of it.
     virtual bool handling() const { return false; }
     virtual void hands(Game&, const Input&) {}
+    // Esc takes his hands off it. Where it cannot, Esc is the menu, as it is everywhere else.
+    virtual bool canLetGo() const { return true; }
     virtual void overlay(const Game&, Ui&) {}
     virtual std::string hint() const { return ""; }    // the line at the bottom, empty for none
     virtual glm::vec3 mouthOf(Voice) const { return glm::vec3(0); }  // where somebody in the place speaks from
@@ -59,7 +61,8 @@ public:
     virtual void card(Ui&, const std::string& /*name*/, float /*shown*/) {}
     virtual bool morePages() const { return false; }   // of the card he is holding
     virtual void turnPage(Game&) {}
-    virtual std::string missing(const Game&) const { return ""; }  // the aside that says what to do next, empty to go by what the finding needs
-    virtual void ending(Ui&, float /*age*/) {}
+    static constexpr const char* kNothing = "-";
+    virtual std::string missing(const Game&) const { return ""; }  // the aside that says what to do next, empty to go by what the finding needs, kNothing for not a word
+    virtual void ending(const Game&, Ui&, float /*age*/) {}
     virtual std::string called(Voice, const std::string& name) const { return name; }  // who the words under the picture say is talking
 };
