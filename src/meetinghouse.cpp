@@ -115,6 +115,7 @@ std::string Meetinghouse::prompt(const Game& g, const std::string& id) const {
     if (id == "phone") return "Answer the telephone";
     if (id == "ring" && !here().high() && !rope_.ring && (rope_.his || rope_.chest)) return rope_.chest ? "Hook the other end to the ring" : "Hook the rope to the ring";
     if (id == "sit" && (taken_ || here().high())) return "";
+    if (id == "pool" && g.eye().y < 0) return "";  // he is standing in it
     if (id == "book" && book_) return "Read it again";
     if (id == "figures" && turned_) return g.story().find("turned")->prompt;
     return Chapter::prompt(g, id);
