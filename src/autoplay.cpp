@@ -1589,6 +1589,9 @@ void playTelling(Player& p) {
     for (int k = 0; k < 300 && !g.choosing(); ++k) p.tick();
     p.wait(1);
     p.shot("it-begins");
+    p.press(&Input::use);  // nothing is picked yet: he is told how, and it goes on waiting
+    if (!g.choosing()) p.stuck("it took an answer nobody gave");
+    p.shot("how-to-answer");
     if (p.options.answer == "kept") {
         until("Yan.", 90);
         p.shot("counting");

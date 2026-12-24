@@ -16,7 +16,7 @@ SceneScript build() {
         {"fire", "Look at the fire", {{WALT, "Somebody's kept that in."}}, "", ""},
         {"window", "Look out", {{VO, "There were lamps lit all the way down the road. The lake was on top of every one of them."}}, "", ""},
         {"chair", "Look at the chair", {{VO, "She'd been darning. A very small sock."}}, "", ""},
-        {"collar", "Look at the collar", {{WALT, "Tige."}, {WALT, "Hello, Tige.", 1.2f}}, "On a nail by the door: a dog's collar. TIGE.", ""},
+        {"collar", "Look at the collar", {{WALT, "Tige."}, {WALT, "Hello, Tige.", 1.2f}}, "On a nail by the door: a dog's collar. Tige.", ""},
         {"sampler", "Read the sampler",
          {{WALT, "Yan, tan, tethera, methera, pip. Sethera, lethera, hovera, dovera, dick."}, {WALT, "Where did I get that?", 1.8f}},
          "Counting sheep: yan 1, tan 2, tethera 3, methera 4, pip 5, sethera 6, lethera 7, hovera 8, dovera 9, dick 10.", "sampler"},

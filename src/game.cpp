@@ -15,6 +15,7 @@ using glm::vec4;
 namespace {
 constexpr float kPi = 3.14159265f, kEye = 1.68f, kRadius = 0.24f;
 constexpr float kPatience = 80;  // seconds of getting nowhere before he says what is missing
+constexpr const char* kHowToAnswer = "W S  choose     E  answer";
 
 float reading(const std::string& s) { return 1.5f + 0.058f * static_cast<float>(s.size()); }
 bool inside(vec4 box, vec2 p) { return p.x >= box.x && p.y >= box.y && p.x <= box.x + box.z && p.y <= box.y + box.w; }
@@ -460,7 +461,7 @@ void Game::askToTell(const std::string& what) {
     std::vector<Choice> choices;
     for (const CallChoice& c : story_.script().call.choices) choices.push_back({c.label, c.reports ? what : "Keep it to yourself."});
     ask(std::move(choices), -1);  // it matters: whoever is only pressing her words away has not answered
-    choiceHint_ = "W S  choose     E  answer";
+    choiceHint_ = kHowToAnswer;
 }
 
 // Somebody is waiting for an answer.
@@ -475,7 +476,8 @@ void Game::hold(const Input& in) {
             if (in.click) choice_ = k, pressed = true;
         }
     if (in.number >= 1 && in.number <= n) choice_ = in.number - 1, pressed = true;
-    if (!pressed || choice_ < 0 || choiceAge_ < 0.5f) return;  // that press was for the line before
+    if (!pressed || choiceAge_ < 0.5f) return;  // that press was for the line before
+    if (choice_ < 0) return void(choiceHint_ = kHowToAnswer);
     const int k = choice_;
     choices_.clear();
     chapter_->chose(*this, k);
@@ -735,7 +737,7 @@ void Game::drawSubtitle(Ui& ui) {
     const bool quiet = lines_.empty() || lineAge_ < 0;
     if (quiet && captionLeft_ > 0 && bookShown_ <= 0 && settings_.subtitles) {
         const float a = ss(0, 0.4f, captionFor_ - captionLeft_) * ss(0, 0.6f, captionLeft_), w = ui.measure(Face::Italic, 32 * k, caption_);
-        ui.panel(Panel::Flat, ui.width() / 2 - w / 2 - 22, 966 - 36 * k, w + 44, 52 * k, {0, 0, 0, 0.36f * a});
+        ui.panel(Panel::Flat, ui.width() / 2 - w / 2 - 22, 966 - 36 * k, w + 44, 52 * k, {0, 0, 0, 0.52f * a});
         ui.centered(Face::Italic, 32 * k, ui.width() / 2, 966, caption_, alpha(kDim, a));
         return;
     }
@@ -755,7 +757,7 @@ void Game::drawSubtitle(Ui& ui) {
     float y = 968 - step * static_cast<float>(rows.size() - 1);
     float widest = 0;
     for (const auto& row : rows) widest = std::max(widest, ui.measure(face, size, row));
-    ui.panel(Panel::Flat, ui.width() / 2 - widest / 2 - 26, y - 42 * k, widest + 52, step * static_cast<float>(rows.size()) + 14, {0, 0, 0, (book_ || choosing() || cardShown_ > 0 ? 0.66f : 0.36f) * a});
+    ui.panel(Panel::Flat, ui.width() / 2 - widest / 2 - 26, y - 42 * k, widest + 52, step * static_cast<float>(rows.size()) + 14, {0, 0, 0, (book_ || choosing() || cardShown_ > 0 ? 0.70f : 0.52f) * a});
     for (const auto& row : rows) {
         const float x = ui.width() / 2 - ui.measure(face, size, row) / 2;
         ui.text(face, size, x + 2, y + 2, row, {0, 0, 0, 0.85f * a});
@@ -811,7 +813,7 @@ void Game::drawPrompt(Ui& ui) {
 
 void Game::drawHint(Ui& ui, const std::string& hint, float a) {
     const float cx = ui.width() / 2, w = ui.measure(Face::Type, 21, hint);
-    ui.panel(Panel::Flat, cx - w / 2 - 14, 1010, w + 28, 36, {0, 0, 0, 0.36f * a});
+    ui.panel(Panel::Flat, cx - w / 2 - 14, 1010, w + 28, 36, {0, 0, 0, 0.46f * a});
     ui.centered(Face::Type, 21, cx + 1, 1035, hint, {0, 0, 0, 0.8f * a});
     ui.centered(Face::Type, 21, cx, 1034, hint, alpha(kPale, 0.85f * a));
 }
@@ -955,13 +957,13 @@ void Game::drawChoices(Ui& ui) {
     }
     const float n = static_cast<float>(choices_.size()), x = ui.width() / 2 - wide / 2;
     float y = 830 - step * n + 30 * (big - 1);
-    ui.panel(Panel::Flat, x - 40, y - 60 * big, wide + 80, step * n + (step > 62 * big ? 60.0f : 80.0f) * big, {0, 0, 0, 0.55f});
+    ui.panel(Panel::Flat, x - 40, y - 60 * big, wide + 80, step * n + 42 * big, {0, 0, 0, 0.70f});  // as much air under the last as over the first
     for (int k = 0; k < static_cast<int>(choices_.size()); ++k, y += step) {
         const Choice& c = choices_[static_cast<size_t>(k)];
-        const bool on = k == choice_;
+        const bool on = k == choice_, open = choice_ < 0;  // nothing picked yet: none of them steps back
         if (on) ui.panel(Panel::Flat, x - 22, y - 34 * big, 4, (c.detail.empty() ? 42.0f : 76.0f) * big, kPale);
-        ui.text(Face::Type, 30 * big, x, y, std::to_string(k + 1) + ".  " + c.label, on ? kPale : alpha(kDim, 0.8f));
-        if (!c.detail.empty()) ui.text(Face::Italic, 30, x + 52, y + 34, c.detail, alpha(on ? kPale : kDim, 0.9f));
+        ui.text(Face::Type, 30 * big, x, y, std::to_string(k + 1) + ".  " + c.label, on ? kPale : open ? alpha(kPale, 0.85f) : alpha(kDim, 0.8f));
+        if (!c.detail.empty()) ui.text(Face::Italic, 30, x + 52, y + 34, c.detail, alpha(on || open ? kPale : kDim, 0.9f));
         hot_.push_back({x - 40, y - 44 * big, wide + 80, step - 6});
     }
 }
