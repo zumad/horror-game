@@ -44,6 +44,8 @@ public:
     // His hands are on something. The keys go there until he lets go of it.
     virtual bool handling() const { return false; }
     virtual void hands(Game&, const Input&) {}
+    // Esc takes his hands off it. Where it cannot, Esc is the menu, as it is everywhere else.
+    virtual bool canLetGo() const { return true; }
     virtual void overlay(const Game&, Ui&) {}
     virtual std::string hint() const { return ""; }    // the line at the bottom, empty for none
     virtual glm::vec3 mouthOf(Voice) const { return glm::vec3(0); }  // where somebody in the place speaks from

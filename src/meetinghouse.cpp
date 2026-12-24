@@ -56,6 +56,8 @@ void Meetinghouse::enter(Game& g) {
     ringing_ = onCall_ = left_ = false;
     sinceStage_ = ringIn_ = notYetIn_ = 0;
     lastStage_ = Stage::Searching;
+    g.stand({hollow_.start.x, hollow_.start.z});  // at the foot of the hill, whichever meetinghouse this was when he was last in it
+    g.face(hollow_.start.y, -0.03f);
     g.hush(2.2f);
 }
 

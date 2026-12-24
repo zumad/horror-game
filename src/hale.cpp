@@ -43,6 +43,8 @@ void Hale::enter(Game& g) {
     well_ = g.told(g.wellhouse());
     post_ = g.told(g.postoffice());
     told_ = g.told(g.meetinghouse());
+    g.stand({home_.start.x, home_.start.z});  // indoors, even when the last he saw of this place was the hole it left
+    g.face(home_.start.y, -0.03f);
     g.hush(3.0f);
 }
 
