@@ -106,11 +106,11 @@ When it plays all of them it also leaves the game twice on the way and goes on w
 | `src/keepsakes.*` | the four things with her in them, blurred until he knows her name |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
 | `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
-| `src/audio.*`, `assets/sounds/` | every sound, synthesized at start-up, but for the footsteps, which are recordings |
+| `src/audio.*`, `assets/sounds/` | every sound: built at start-up from short recordings (steps, doors, keys, paper, cloth, water) and synthesis, then mixed |
 | `assets/voices/`, `tools/voices/` | every spoken line, and how to record a new one ([how](tools/voices/README.md)) |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people, the light, the voices and the footsteps there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the light, the voices and the short recordings under the sound effects there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
@@ -135,6 +135,6 @@ If the file does not fit the room, the game says so when it starts and works out
 
 The people start from MakeHuman's base body and its photographs of skin, which are in the public domain (CC0).
 The voices are made with Qwen3-TTS (Apache 2.0) from written descriptions; no real person was copied.
-The footsteps are cut from recordings by Erdie and AGFX (CC BY 3.0), worthahep88 and Ryding (CC0), changed as
-[the credits](assets/sounds/CREDITS.txt) say.
+The sound effects are built from recordings by Erdie, AGFX, bennstir and HazMatt (CC BY 3.0), and by Kenney, worthahep88,
+Ryding, mhtaylor67, Yuval and iankath (CC0), changed as [the credits](assets/sounds/CREDITS.txt) say.
 Fonts: Special Elite (Apache 2.0), La Belle Aurore and Crimson Text (SIL OFL). Licences are beside them.
