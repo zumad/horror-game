@@ -1647,7 +1647,7 @@ void playEnding(Player& p) {
 // From the title, the way a player would get to a scene: Begin for the first, "Choose a scene" for the rest.
 // The office finds its own way, and photographs the title as it goes.
 void choose(Player& p, int scene) {
-    if (scene == 1) return;
+    if (scene <= 1) return;
     p.wait(1);
     p.press(&Input::down), p.press(&Input::use);
     for (int k = 1; k < scene; ++k) p.press(&Input::down);
@@ -1771,6 +1771,7 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
             std::printf("Walked out after %.0f s\n", p.clock);
             if (options.monkey) monkey(p, options.monkey, options.monkeyFor);
             leave(p);
+            p.listened = p.said.size();  // whatever was said while nobody was listening for it is not what comes next
             const int then = options.then ? options.then : std::min(options.scene, 9);
             choose(p, then);
             play(p, then);
