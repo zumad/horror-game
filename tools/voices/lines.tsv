@@ -108,6 +108,7 @@
 3	walt-doesnt-turn-thats-the-ed25a53e	walt	Doesn't turn. That's the one it ought to be.
 3	walt-not-with-the-phone-fc67caab	walt	Not with the phone ringing.
 3	walt-theres-an-iron-door-ffe2565b	walt	There's an iron door in the back, and a rack of keys beside it. One of them has to be for the stair. There's a card.
+3	vo-i-hadnt-been-through-4edcb26d	vo	I hadn't been through his desk. You always go through the desk.
 3	walt-the-card-says-six-d8dc6e7c	walt	The card says six keys. The crane key's gone, and somebody's moved the rest along.
 3	helen-you-came-im-so-4a08e897	helen	You came. I'm so glad.
 3	walt-mrs-pask-this-line-461c99bb	walt	Mrs. Pask. This line doesn't go anyplace but the town.
@@ -155,6 +156,7 @@
 4	walt-not-yet-i-never-f3985d09	walt	Not yet. I never looked at the floor in there. Floors remember who's been in.
 4	walt-not-yet-somebody-cut-84da9ad9	walt	Not yet. Somebody cut that strip of lead off the door. I want a look at it.
 4	walt-not-yet-theres-a-90b253ec	walt	Not yet. There's a hole in the far wall of that well house, down low.
+4	vo-i-was-looking-for-d51826f4	vo	I was looking for the post office.
 4	walt-not-yet-there-was-6afddefd	walt	Not yet. There was a sweater in there. A kid's.
 4	walt-no-the-door-was-08d36bea	walt	No. The door was sealed till Tuesday, and there isn't a mark in the silt around the well.
 4	walt-no-nobody-was-wearing-e739e0f2	walt	No. Nobody was wearing Orlon before they flooded it.
@@ -227,6 +229,7 @@
 5	walt-shed-have-left-word-18296990	walt	She'd have left word for whoever was minding it.
 5	walt-theres-a-cash-drawer-e149561d	walt	There's a cash drawer in there that I haven't had open.
 5	walt-the-order-she-walks-6b67aaa4	walt	The order she walks it. That'd be written down somewhere too.
+5	walt-school-first-12222123	walt	School first.
 5	walt-heads-per-house-somebody-1ec736e6	walt	Heads per house. Somebody must have counted them.
 5	vo-theyd-come-out-into-f0e895f1	vo	They'd come out into the road.
 5	vo-there-was-a-small-23c79644	vo	There was a small one with them now.
@@ -299,17 +302,18 @@
 6	vo-id-been-hired-to-974f46ce	vo	I'd been hired to find Howard Pask, and there he was. Case closed. I could have sent a bill.
 6	walt-mr-pask-your-wifes-4af74022	walt	Mr. Pask? Your wife's been asking for
 6	walt-hold-the-line-mrs-0117bed0	walt	Hold the line, Mrs. Pask.
+6	walt-theres-a-telephone-ringing-92ffbf5f	walt	There's a telephone ringing back there.
 6	walt-the-boy-from-the-e501e12a	walt	The boy from the Hale place sat in here somewhere.
 6	walt-six-lids-and-they-26d2407c	walt	Six lids, and they all look alike. The teacher would know who sat where.
 6	walt-i-came-for-pask-cc1661e9	walt	I came for Pask. He wants somebody to finish his sentence.
+6	walt-school-first-12222123	walt	School first.
+6	vo-she-was-still-on-a5ec4da4	vo	She was still on the line.
 6	walt-no-she-has-stars-0453e882	walt	No. She has stars out. It's been fog since Wednesday morning, and his log stops the night before.
 6	walt-no-hes-sitting-right-eba44065	walt	No. He's sitting right in front of me, and she has him in the well house.
 6	walt-no-look-at-whats-ac4fec0d	walt	No. Look at what's cut in the lid.
-6	vo-she-was-still-on-a5ec4da4	vo	She was still on the line.
 6	walt-lady-youve-been-dead-145b5670	walt	Lady, you've been dead four years.
 6	helen-have-i-nobody-told-00610fc8	helen	Have I? Nobody told me that.
 6	vo-i-had-a-key-fe2c7b60	vo	I had a key that wasn't mine and a card that wasn't meant for me. I went up the hill.
-6	walt-school-first-12222123	walt	School first.
 6	vo-i-had-it-all-a0669089	vo	I had it all in the notebook. I just hadn't added it up.
 7	vo-by-the-time-i-7bea77d0	vo	By the time I got to the top of the hill the lake had gone out again. It had left its door open.
 7	walt-harken-seventeen-forty-one-106d9c67	walt	Harken, seventeen forty-one. He that hath ears to hear.

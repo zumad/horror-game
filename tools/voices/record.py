@@ -8,6 +8,7 @@
 """
 import argparse
 import csv
+import dataclasses
 import difflib
 import json
 import re
@@ -83,11 +84,30 @@ def alike(a, b):
     return float(torch.dot(a, b) / (a.norm() * b.norm()))
 
 
+def feeling(wav, rate):
+    """How far the pitch travels, in semitones: 3 is a man reading a list, 8 and more is a man who means it."""
+    import librosa
+    low = librosa.resample(wav.astype(np.float32), orig_sr=rate, target_sr=12000)
+    f0, voiced, _ = librosa.pyin(low, fmin=60, fmax=400, sr=12000, frame_length=1024, hop_length=240)
+    f0 = f0[voiced & np.isfinite(f0)]
+    return float(12 * np.log2(np.percentile(f0, 92) / np.percentile(f0, 8))) if len(f0) > 12 else 0.0
+
+
+def manner(person, mood):
+    """What the voice is told: an acted mood gets the bare voice, without the habits that would hold it back."""
+    d = person["moods"][mood]
+    return f"{person['timbre'] if d.get('acted') else person['voice']} {d['how']}"
+
+
+def voice_of(base, wav, rate):
+    return base.create_voice_clone_prompt(ref_audio=(wav, rate), x_vector_only_mode=True)[0].ref_spk_embedding
+
+
 def cast(args):
     people = json.loads((HERE / "cast.json").read_text(encoding="utf-8"))
     out = HERE / "out" / "cast"
     out.mkdir(parents=True, exist_ok=True)
-    want = [(w, m, p, d) for w, p in people.items() for m, d in p["moods"].items() if not args.only or w.startswith(args.only)]
+    want = [(w, m, p, d) for w, p in people.items() for m, d in p["moods"].items() if f"{w}-{m}".startswith(tuple(args.only.split(",")))]
     model = load("VoiceDesign", args)
     for who, mood, p, d in want:
         for k in range(args.takes):
@@ -95,7 +115,7 @@ def cast(args):
             if file.exists():
                 continue
             torch.manual_seed(1957 + k)
-            wavs, rate = model.generate_voice_design(text=d["says"], language="English", instruct=f"{p['voice']} {d['how']}")
+            wavs, rate = model.generate_voice_design(text=d["says"], language="English", instruct=manner(p, mood))
             wav = trimmed(wavs[0], rate)
             if wav is not None:
                 sf.write(file, wav, rate)
@@ -107,6 +127,10 @@ def cast(args):
     ear, base = Ear(), load("Base", args)
     chosen = json.loads((out / "chosen.json").read_text()) if (out / "chosen.json").exists() else {}
     main = {}
+    for who in {w for w, m, p, d in want if m != next(iter(p["moods"]))}:
+        first = next(iter(people[who]["moods"]))
+        if f"{who}-{first}" in chosen and (who, first) not in [(w, m) for w, m, _, _ in want]:
+            main[who] = voice_of(base, *sf.read(out / chosen[f"{who}-{first}"], dtype="float32"))
     for who, mood, p, d in want:
         takes = []
         for file in sorted(out.glob(f"{who}-{mood}-*.wav")):
@@ -114,13 +138,14 @@ def cast(args):
             score, heard = ear.score(wav, rate, d["says"])
             print(f"{file.name}  words {score:.2f}  {len(wav) / rate:.1f} s  {heard}", flush=True)
             if score > 0.9:
-                takes.append((file.name, base.create_voice_clone_prompt(ref_audio=(wav, rate), ref_text=d["says"])[0].ref_spk_embedding))
+                takes.append((file.name, voice_of(base, wav, rate), feeling(wav, rate) if d.get("acted") else 0.0))
+                print(f"    voice {alike(takes[-1][1], main[who]) if who in main else 0:.3f}  feeling {takes[-1][2]:.1f}", flush=True)
         if not takes:
             raise SystemExit(f"no usable take of {who} {mood}: run again with more --takes")
         def fit(t):
             others = [main[who]] if who in main else [o[1] for o in takes if o is not t] or [t[1]]
             return sum(alike(t[1], o) for o in others) / len(others)
-        best = max(takes, key=fit)
+        best = max(takes, key=lambda t: fit(t) + 0.012 * min(t[2], 12))  # an acted mood: like him, and felt
         likeness = fit(best)
         main.setdefault(who, best[1])
         chosen[f"{who}-{mood}"] = best[0]
@@ -151,12 +176,46 @@ def sounds(args):
                     k += 1
 
 
+def act(args, people, todo):
+    """Has every line acted out once by whoever the description brings: right in the feeling, not yet in the voice."""
+    model = load("VoiceDesign", args)
+    for name, (who, mood, text) in todo.items():
+        folder = HERE / "out" / "acted" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        for k in range(args.guides):
+            if (folder / f"{k}.wav").exists():
+                continue
+            torch.manual_seed(args.seed + k)
+            torch.cuda.empty_cache()
+            wavs, rate = model.generate_voice_design(text=text, language="English", instruct=manner(people[who], mood), max_new_tokens=400)
+            wav = trimmed(wavs[0], rate)
+            if wav is not None:
+                sf.write(folder / f"{k}.wav", wav, rate)
+        print("acted", name, mood, flush=True)
+    del model
+    torch.cuda.empty_cache()
+
+
+def guide(args, base, ear, name, text, him):
+    """The acted take that is most like him and most felt, as something for his voice to follow."""
+    best = None
+    for file in sorted((HERE / "out" / "acted" / name).glob("*.wav")):
+        wav, rate = sf.read(file, dtype="float32")
+        words, _ = ear.score(wav, rate, text)
+        voice, felt = alike(voice_of(base, wav, rate), him), feeling(wav, rate)
+        print(f"  acted {file.stem}  words {words:.2f}  voice {voice:.3f}  feeling {felt:.1f}", flush=True)
+        mark = min(words, 0.97) + voice + 0.012 * min(felt, 12)
+        if words > 0.9 and (best is None or mark > best[0]):
+            best = (mark, wav, rate)
+    return best and base.create_voice_clone_prompt(ref_audio=best[1:], ref_text=text)
+
+
 def lines(args):
     people = json.loads((HERE / "cast.json").read_text(encoding="utf-8"))
     actor = {s: who for who, p in people.items() for s in p["speaks"]}
     chosen = json.loads((HERE / "out" / "cast" / "chosen.json").read_text())
     moods, says = [(b, a) for a, b in table("moods.txt", None)], table("says.txt", "|")
-    out = HERE / "out" / "lines"
+    out = HERE / "out" / args.into
     out.mkdir(parents=True, exist_ok=True)
 
     todo = {}
@@ -169,16 +228,26 @@ def lines(args):
                 todo[name] = (person, mood, text)
     print(len(todo), "lines to say", flush=True)
 
+    if args.way == "act":
+        act(args, people, {n: t for n, t in todo.items() if people[t[0]]["moods"][t[1]].get("acted")})
     ear, base = Ear(), load("Base", args)
-    prompts = {}
+    prompts, own = {}, {}
     for key, file in chosen.items():
         who, mood = key.split("-")
         wav, rate = sf.read(HERE / "out" / "cast" / file, dtype="float32")
         prompts[who, mood] = base.create_voice_clone_prompt(ref_audio=(wav, rate), ref_text=people[who]["moods"][mood]["says"])
+        own.setdefault(who, prompts[who, mood][0].ref_spk_embedding)
+        if mood == next(iter(people[who]["moods"])):
+            own[who] = prompts[who, mood][0].ref_spk_embedding
 
     log = open(HERE / "out" / "log.tsv", "a", encoding="utf-8")
     for n, (name, (who, mood, text)) in enumerate(sorted(todo.items(), key=lambda t: t[1][:2])):
-        prompt, best = prompts[who, mood], None
+        prompt, best, acted = prompts[who, mood], None, people[who]["moods"][mood].get("acted")
+        if acted and args.way == "act":
+            prompt = guide(args, base, ear, name, text, own[who]) or prompt
+        if acted and args.way != "mood":  # the acting from the clip, the voice from the man himself
+            prompt = [dataclasses.replace(prompt[0], ref_spk_embedding=own[who])]
+        him = own[who] if acted else prompt[0].ref_spk_embedding
         torch.cuda.empty_cache()  # or it piles up until it no longer fits an 8 GB card
         for round_ in range(args.rounds):
             torch.manual_seed(args.seed + round_)
@@ -191,22 +260,22 @@ def lines(args):
                     continue
                 words, heard = ear.score(wav, rate, text)
                 pace = len(plain(text)) / (len(wav) / rate)  # letters a second; people manage 5 to 19
-                voice = alike(base.create_voice_clone_prompt(ref_audio=(wav, rate), x_vector_only_mode=True)[0].ref_spk_embedding, prompt[0].ref_spk_embedding)
+                voice, felt = alike(voice_of(base, wav, rate), him), feeling(wav, rate) if acted else 0.0
                 odd = max(0.0, pace - 19) * 0.05 + (max(0.0, 5 - pace) * 0.1 if len(text) > 12 else 0.0) + max(0.0, cut - 0.03) * 2
-                mark = min(words, 0.97) + 0.5 * voice - odd
+                mark = min(words, 0.97) + 0.5 * voice + 0.01 * min(felt, 12) - odd
                 if args.keep:
                     (HERE / "out" / "takes" / name).mkdir(parents=True, exist_ok=True)
                     sf.write(HERE / "out" / "takes" / name / f"{round_}{k}.wav", wav, rate)
-                    print(f"  {round_}{k}  mark {mark:.3f}  words {words:.2f}  voice {voice:.3f}  end {cut:.3f}  {heard}", flush=True)
+                    print(f"  {round_}{k}  mark {mark:.3f}  words {words:.2f}  voice {voice:.3f}  feeling {felt:.1f}  end {cut:.3f}  {heard}", flush=True)
                 if best is None or mark > best[0]:
-                    best = (mark, wav, words, voice, pace, heard)
+                    best = (mark, wav, words, voice, pace, heard, felt)
             if best and best[2] > 0.93 and not args.keep:
                 break
         if best is None:
             print("NOTHING USABLE:", name, flush=True)
             continue
         sf.write(out / f"{name}.wav", best[1], rate)
-        row = f"{name}\t{who}-{mood}\t{best[2]:.2f}\t{best[3]:.3f}\t{best[4]:.1f}\t{len(best[1]) / rate:.2f}\t{text}\t{best[5]}"
+        row = f"{name}\t{who}-{mood}\t{best[2]:.2f}\t{best[3]:.3f}\t{best[4]:.1f}\t{len(best[1]) / rate:.2f}\t{text}\t{best[5]}\t{best[6]:.1f}"
         print(f"{n + 1}/{len(todo)}  {row}", flush=True)
         print(row, file=log, flush=True)
 
@@ -215,6 +284,10 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("what", choices=["cast", "lines", "sounds"])
     a.add_argument("--only", default="")
+    a.add_argument("--way", default="mood", choices=["mood", "blend", "act"],
+                   help="how an acted mood is said: from the mood's clip; the same in his first voice; or line by line, acted out first")
+    a.add_argument("--guides", type=int, default=4)
+    a.add_argument("--into", default="lines")
     a.add_argument("--keep", action="store_true")
     a.add_argument("--takes", type=int, default=0)
     a.add_argument("--rounds", type=int, default=3)
