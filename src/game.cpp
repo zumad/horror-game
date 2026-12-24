@@ -151,7 +151,7 @@ float Game::mouth() const {
 void Game::play(float dt, const Input& in) {
     if (in.back) {
         if (book_ && chapter_->canOpenBook()) openBook(false);
-        else if (!chapter_->handling()) {
+        else if (!chapter_->handling() || !chapter_->canLetGo()) {
             screen_ = Screen::Paused;
             menuItem_ = 0;
             return;

@@ -28,7 +28,7 @@ const vec3 kPropped(-0.62f, P::kTable + 0.045f, -3.06f);  // where he puts the f
 }  // namespace
 
 School::School(SchoolPlace& ruin, SchoolPlace& lesson)
-    : ruin_(ruin), lesson_(lesson), cleanGround_(ruin.ground), cleanSilt_(ruin.silt), things_(ruin.things.size()), glows_(ruin.glows) {}
+    : ruin_(ruin), lesson_(lesson), cleanGround_(ruin.ground), cleanSilt_(ruin.silt), things_(ruin.things), glows_(ruin.glows) {}
 
 void School::enter(Game& g) {
     ruin_.ground = cleanGround_;
@@ -37,7 +37,7 @@ void School::enter(Game& g) {
         g.renderer()->groundChanged(ruin_, false, {0, 0, ruin_.ground.w, ruin_.ground.h});
         g.renderer()->groundChanged(ruin_, true, {0, 0, ruin_.silt.w, ruin_.silt.h});
     }
-    ruin_.things.resize(things_);
+    ruin_.things = things_;
     ruin_.open = lesson_.open = false;
     ruin_.south = P::kSouth;
     ruin_.glows = glows_;
@@ -54,6 +54,9 @@ void School::enter(Game& g) {
     post_ = g.postoffice().reported();
     sinceStage_ = ringIn_ = notYetIn_ = 0, hintIn_ = 40;
     lastStage_ = Stage::Searching;
+    // Out in the yard, whichever room this was when he was last in it.
+    g.stand({ruin_.start.x, ruin_.start.z});
+    g.face(ruin_.start.y, -0.03f);
     g.hush(2.2f);
 }
 

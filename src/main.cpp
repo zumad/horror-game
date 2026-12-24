@@ -5,9 +5,10 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <stdexcept>
 #include <string>
-#include <thread>
+#include <utility>
 
 #include <gl.h>
 #define GLFW_INCLUDE_NONE
@@ -97,6 +98,14 @@ Arguments parse(int argc, char** argv) {
         else if (s == "--shots") a.auto_.shots = next();
         else if (s == "--only") a.auto_.only = next();
         else if (s == "--sound") a.auto_.sound = next();
+        else if (s == "--hold-back-at") a.auto_.holdBackAt = std::atoi(next().c_str());
+        else if (s == "--onward") a.auto_.onward = true;
+        else if (s == "--impatient") a.auto_.impatient = true;
+        else if (s == "--twice") a.auto_.twice = true;
+        else if (s == "--interrupt") a.auto_.interrupt = static_cast<float>(std::atof(next().c_str()));
+        else if (s == "--monkey") a.auto_.monkey = static_cast<unsigned>(std::atoi(next().c_str()));
+        else if (s == "--monkey-for") a.auto_.monkeyFor = static_cast<float>(std::atof(next().c_str()));
+        else if (s == "--then") a.auto_.then = std::atoi(next().c_str());
         else if (s == "--windowed") a.windowed = true;
         else if (s == "--light") a.light = next();
         else if (s == "--rays") a.rays = std::atoi(next().c_str());
@@ -172,20 +181,24 @@ int run(const Arguments& args) {
     HalePlace home;
     KitchenPlace kitchen;
     Audio audio;
-    std::thread sounds([&] { audio.start(!args.autoplay); });
     const bool pictures = !args.autoplay || !args.auto_.shots.empty();
-    std::thread midnight([&] { counter.build(); });
-    std::thread uphill([&] { street.build(); });
-    std::thread top([&] { ruin.build(), lesson.build(), home.build(); });
-    std::thread hill([&] { hollow.build(), meeting.build(), kitchen.build(); });
-    world.build();
-    room.build();
-    yard.build();
-    midnight.join();
-    uphill.join();
-    top.join();
-    hill.join();
-    sounds.join();
+    {
+        // Whatever goes wrong in one of them comes back here, where there is somebody to say so.
+        const auto beside = [](auto&& work) { return std::async(std::launch::async, std::forward<decltype(work)>(work)); };
+        auto sounds = beside([&] { audio.start(!args.autoplay); });
+        auto midnight = beside([&] { counter.build(); });
+        auto uphill = beside([&] { street.build(); });
+        auto top = beside([&] { ruin.build(), lesson.build(), home.build(); });
+        auto hill = beside([&] { hollow.build(), meeting.build(), kitchen.build(); });
+        world.build();
+        room.build();
+        yard.build();
+        midnight.get();
+        uphill.get();
+        top.get();
+        hill.get();
+        sounds.get();
+    }
     Renderer renderer;
     if (pictures) {
         renderer.init(args.autoplay ? 512 : 1024);
@@ -239,8 +252,9 @@ int run(const Arguments& args) {
     glfwSetKeyCallback(window, onKey);
     glfwSetMouseButtonCallback(window, onButton);
     if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
-    double lastX = 0, lastY = 0, last = glfwGetTime(), slow = 0;
-    int frames = 0, detail = settings.detail;
+    double lastX = 0, lastY = 0, last = glfwGetTime(), slow = last;
+    int frames = 0, detail = settings.detail, slowSeconds = 0;
+    bool playing = true;
     bool free = true, first = true;
     width = height = 0;
     while (!glfwWindowShouldClose(window) && !game.quit()) {
@@ -301,15 +315,19 @@ int run(const Arguments& args) {
         }
         game.draw(renderer, ui, width, height, 0);
         glfwSwapBuffers(window);
-        if (++frames % 60 == 0) {
-            const double each = (now - slow) * 1000 / 60;
-            slow = now;
+        ++frames;
+        playing = playing && game.screen() == Game::Screen::Playing;
+        if (now - slow >= 1) {  // by the clock: sixty frames are a third of a second on some screens
+            const double each = (now - slow) * 1000 / frames;
             if (args.stats) {
                 std::printf("%.1f ms a frame, %d triangles\n", each, renderer.trianglesDrawn());
                 std::fflush(stdout);
             }
-            if (tuning && frames > 60 && each > 27 && settings.detail > 0) --settings.detail;
-            else if (frames > 60 * 12) tuning = false;
+            // Only a scene says what the machine can keep up with, the title costs next to nothing. Two slow
+            // seconds running, so that one hitch does not count. It goes on until the player chooses for himself.
+            slowSeconds = playing && each > 27 ? slowSeconds + 1 : 0;
+            if (tuning && slowSeconds >= 2 && settings.detail > 0) --settings.detail, slowSeconds = 0;
+            slow = now, frames = 0, playing = true;
         }
     }
     glfwTerminate();

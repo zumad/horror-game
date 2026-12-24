@@ -23,6 +23,7 @@ public:
     bool held() const override { return onCall_; }
     bool canOpenBook() const override { return !onCall_ && !holding_ && !left_; }
     bool handling() const override { return holding_; }
+    bool canLetGo() const override { return !slack_; }
     void hands(Game& g, const Input& in) override;
     std::string hint() const override;
     std::string missing(const Game& g) const override;

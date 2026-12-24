@@ -23,6 +23,7 @@ public:
     bool held() const override { return talking_; }
     bool canOpenBook() const override { return !talking_ && !chalking_ && !breaking_ && lake_ != Lake::Coming && lake_ != Lake::Going && !left_; }
     bool handling() const override { return chalking_; }
+    bool canLetGo() const override { return false; }  // the chalk is not his to put down
     void hands(Game&, const Input&) override {}
     glm::vec3 mouthOf(Voice) const override { return glm::vec3(here().seat * glm::vec4(here().eyes - glm::vec3(0, 0.08f, 0), 1)); }
     void card(Ui& ui, const std::string& name, float shown) override;
@@ -45,8 +46,8 @@ private:
 
     SchoolPlace &ruin_, &lesson_;
     Heightmap cleanGround_, cleanSilt_;
-    size_t things_;
-    std::vector<Glow> glows_;     // the ruin's own, before the last scene lit it its own way
+    std::vector<Thing> things_;   // the ruin's own, before the lake took the desks
+    std::vector<Glow> glows_;     // and before the last scene lit it its own way
 
     Lake lake_ = Lake::Away;
     float since_ = 0;             // the lake last changed its mind
