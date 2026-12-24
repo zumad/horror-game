@@ -367,6 +367,6 @@ Sedan sedan() {
     for (float a : {0.35f, PI - 0.35f, -PI / 2}) rod(m, {at(wheel, {0, 0, 0.02f}), at(wheel, {0.2f * std::cos(a), 0.2f * std::sin(a), 0})}, 0.008f, M_ENAMEL, kChrome * 0.6f);
     rod(m, {at(wheel, {0, 0, 0}), {0.38f, 0.72f, 0.80f}}, 0.022f, M_ENAMEL, kBlack);
     // On the floor of the passenger's side: one small sandal, right foot.
-    m.add(sandal(false), place({-0.30f, 0.437f, 0.34f}, 0.9f, vec3(1.05f)));
+    m.add(sandal(false), place({-0.30f, 0.4465f, 0.255f}, 0.9f, vec3(1.05f)));
     return c;
 }

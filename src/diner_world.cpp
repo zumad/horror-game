@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <future>
+#include <stdexcept>
 #include <utility>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -605,7 +606,11 @@ void DinerPlace::buildPeople() {
     stand[Earl] = place({kStools[4], 0, kStoolZ}, PI);
     stand[Harry] = place({-4.95f, 0, 1.60f}, PI / 2);
     for (const char* name : {"dot", "earl", "harry", "husband"}) people.push_back(Figure::load(name));
-    people[Husband].name = "earl";  // and the same skin
+    // The same man made again with a mug in his hands: Earl's skin, lying on him the way it lies on Earl.
+    Figure &earl = people[Earl], &husband = people[Husband];
+    if (husband.v.size() != earl.v.size()) throw std::runtime_error("the husband is not made like Earl");
+    husband.name = earl.name;
+    for (size_t k = 0; k < earl.v.size(); ++k) std::copy_n(earl.v[k].uv, 2, husband.v[k].uv);
     for (size_t k = 0; k < 3; ++k) {
         const auto eye = [&](const char* name) { return people[k].bones[static_cast<size_t>(people[k].bone(name))].at; };
         eyes[k] = (eye("eye_l") + eye("eye_r")) * 0.5f;

@@ -621,7 +621,7 @@ void GatehousePlace::buildCar() {
     beside = at(car, {1.45f, 0, 0.10f});
     beside.y = 0;
     decals.push_back({"MASS 57", car * place({-0.095f, 0.565f, -2.605f}, PI) * place({-0.19f, 0.02f, 0.0f}), 0.030f, vec3(0.5f)});
-    things.push_back({"sandal", at(car, {-0.30f, 0.47f, 0.34f}), 0.60f, 2.1f, at(car, {-0.50f, 1.17f, 0.20f}), true, false});
+    things.push_back({"sandal", at(car, {-0.30f, 0.47f, 0.255f}), 0.60f, 2.1f, at(car, {-0.50f, 1.17f, 0.20f}), true, false});
     for (float z : {-1.7f, -0.6f, 0.6f, 1.75f}) {
         const vec3 p = at(car, {0, 0, z});
         pillars.push_back({p.x, p.z, 0.94f});
