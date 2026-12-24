@@ -751,33 +751,12 @@ Buffer handset(bool down) {
     lay(out, soften(slowed(recording("latch", 2), down ? 0.6f : 0.8f), 4200), down ? 0.09f : 0.11f, 0.35f, 0, 0.08f);
     return asLoud(std::move(out), 0.080f);
 }
-// A child, a long way down. Built from breath and a throat, because nobody recorded one.
+// A child, a long way down.
 Buffer laugh() {
-    Noise n(36);
-    Filter f1, f2, f3, air, dull;
-    float ph = 0;
-    struct Puff { float at, len, pitch, gain; };
-    const Puff puffs[] = {{0.05f, 0.13f, 455, 0.75f}, {0.25f, 0.12f, 500, 1.0f}, {0.43f, 0.11f, 478, 0.95f}, {0.60f, 0.11f, 450, 0.85f},
-                          {0.77f, 0.10f, 425, 0.65f}, {0.95f, 0.12f, 400, 0.45f}, {1.62f, 0.14f, 470, 0.55f}, {1.83f, 0.20f, 430, 0.5f}};
-    Buffer dry = make(5.2f, [&](float t) {
-        float e = 0, hz = 440;
-        for (const Puff& p : puffs)
-            if (t > p.at && t < p.at + p.len + 0.12f) {
-                const float x = (t - p.at) / p.len;
-                e = p.gain * std::min(1.0f, x * 5) * std::exp(-std::max(0.0f, x - 0.5f) * 3.6f);
-                hz = p.pitch * (1.07f - 0.13f * x) * (1 + 0.012f * std::sin(t * 41));
-            }
-        ph += hz / kRateF;
-        const float saw = 2 * (ph - std::floor(ph)) - 1;
-        const float src = 0.75f * saw + 0.35f * n.next();
-        f1.run(src, 930, 5);
-        f2.run(src, 1650, 7);
-        f3.run(src, 3500, 8);
-        const float gasp = 0.5f * bump(t, 1.34f, 0.10f);
-        air.run(n.next(), 2100, 1.6f);
-        dull.run(e * (f1.band + 0.75f * f2.band + 0.35f * f3.band) + 0.25f * air.band * (gasp + 0.4f * e), 3600, 0.7f);
-        return dull.low;
-    });
+    Buffer dry;
+    lay(dry, recording("laugh", 0), 0, 1.0f);
+    lay(dry, recording("laugh", 1), 2.85f, 0.6f);  // and once more, at something else
+    dry.resize(dry.size() + static_cast<size_t>(2.4f * kRateF), 0.0f);
     // Round and round the stones on its way up.
     Buffer out = dry;
     const int delay[4] = {1409, 1777, 2269, 2917};
@@ -788,11 +767,11 @@ Buffer laugh() {
             float& cell = line[s % line.size()];
             const float heard = cell;
             lp += 0.30f * (heard - lp);
-            cell = dry[s] + 0.83f * lp;
-            out[s] += 0.30f * heard;
+            cell = dry[s] + 0.76f * lp;
+            out[s] += 0.16f * heard;
         }
     }
-    return level(out, 0.75f);
+    return asLoud(std::move(out), 0.235f);
 }
 Buffer chalk(uint32_t seed) {  // one stroke or two, and the tap before it
     Noise n(seed);
@@ -949,15 +928,7 @@ Buffer hearth() {
     }), 2), 0.42f);
 }
 Buffer gasp() {  // in, all of it, and then a very careful nothing
-    Noise n(153);
-    Filter throat, air, chest;
-    return level(make(1.9f, [&](float t) {
-        const float in = ss01(t / 0.10f) * std::exp(-std::max(0.0f, t - 0.55f) * 6.5f), out = 0.22f * bump(t, 1.45f, 0.17f), x = n.next();
-        throat.run(x, 640 + 420 * std::min(t * 1.8f, 1.0f), 4.2f);
-        air.run(x, 1700, 1.2f);
-        chest.run(x, 240, 3);
-        return in * (throat.band + 0.35f * air.band + 0.3f * chest.band) + out * (0.6f * throat.band + 0.5f * chest.band);
-    }), 0.36f);
+    return asLoud(recording("gasp", 0), 0.105f);
 }
 Buffer swell() {
     Noise n(37);
