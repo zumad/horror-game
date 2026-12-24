@@ -489,6 +489,7 @@ void Game::menu(const Input& in) {
 // direction: 1 pressed, -1 left, 2 right. Only the options care for left and right.
 void Game::choose(int item, int direction) {
     if (screen_ != Screen::Options && direction != 1) return;
+    if ((screen_ == Screen::Paused && item >= 2) || screen_ == Screen::Ended) audio_.stopAll();  // no siren over the title
     audio_.play(Sound::Click, 0.35f, 1.3f);
     if (screen_ == Screen::Title) {
         if (item == 0) begin(scenes_.office);

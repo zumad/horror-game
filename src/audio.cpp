@@ -1357,6 +1357,10 @@ void Audio::playAt(Sound s, glm::vec3 at, float gain, float pitch) {
     std::lock_guard<std::mutex> hold(impl_->lock);
     impl_->add(s, gain, pitch, true, at);
 }
+void Audio::stopAll() {
+    std::lock_guard<std::mutex> hold(impl_->lock);
+    for (auto& v : impl_->voices) v.stopping = true;
+}
 void Audio::stop(Sound s) {
     std::lock_guard<std::mutex> hold(impl_->lock);
     for (auto& v : impl_->voices)
