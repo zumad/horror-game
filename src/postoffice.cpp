@@ -108,7 +108,7 @@ bool PostOffice::use(Game& g, const std::string& id) {
     if (id == "schoolkey") {
         keyTaken_ = true;
         g.audio().play(Sound::Keys, 0.5f, 0.8f);
-        g.say(g.story().examine(id));
+        g.remark(g.story().examine(id));
         dropThing("schoolkey");
         return true;
     }
@@ -182,7 +182,7 @@ std::string PostOffice::missing(const Game& g) const {
     if (!entered_) return "no-post";
     if (s.stage() == Stage::Called) return keyTaken_ ? "no-school" : "key-first";
     if (s.stage() != Stage::Searching) return "";
-    if (open_) return s.examined("register") ? "no-tally" : kNothing;
+    if (open_) return s.examined("register") ? "no-tally" : "no-book";
     return s.examined("cashdrawer") ? toOpenIt(s) : "no-register";
 }
 

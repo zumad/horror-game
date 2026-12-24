@@ -1390,6 +1390,7 @@ void playHale(Player& p) {
     p.wait(0.5f);
     if (h.open() || !g.speaking()) p.stuck("the wrong order was not refused");
     p.wait(1.5f);
+    peg(2);  // and it is up again when he comes back to it
     p.press(&Input::back);
     p.wait(1);
     if (h.handling()) p.stuck("cannot let go of the box");
@@ -1398,7 +1399,7 @@ void playHale(Player& p) {
     p.tick();
     p.press(&Input::use);
     p.wait(1.4f);
-    peg(6), peg(5), peg(7);
+    peg(6), peg(4), peg(4), peg(5), peg(7);  // a slip, and taken back
     until("the box did not open", 4, [&] { return h.open() && !h.handling(); });
     p.shot("open");
     p.wait(1.2f);

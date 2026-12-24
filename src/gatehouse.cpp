@@ -74,10 +74,10 @@ bool Gatehouse::use(Game& g, const std::string& id) {
             g.audio().playAt(Sound::KeyTurn, kStairAt, 0.9f);
             since_ = 0;
         } else if (state_ == State::Ringing) {
-            g.say(g.story().examine("ringing"));
+            g.remark(g.story().examine("ringing"));
         } else {
             g.audio().playAt(Sound::KeyStuck, kStairAt, 0.8f, key_ ? 1.0f : 0.8f);
-            g.say(g.story().examine(!key_ ? "stairdoor" : key_ == 4 ? "wrongfour" : "wrongkey"));
+            g.remark(g.story().examine(!key_ ? "stairdoor" : key_ == 4 ? "wrongfour" : "wrongkey"));
             g.hush(0.5f);
         }
         return true;
@@ -179,6 +179,7 @@ void Gatehouse::update(Game& g, float dt) {
             if (g.speaking()) break;
             g.audio().play(Sound::HangUp, 0.7f);
             if (!g.story().examined("log")) g.show("log");  // it has been lying open beside the telephone all this time
+            hintIn_ = 80;
             go(State::Open);
             break;
         case State::Open:
@@ -216,9 +217,9 @@ void Gatehouse::update(Game& g, float dt) {
         groanIn_ = chance(40, 75);
         g.audio().playAt(Sound::Groan, {0, -20, -30}, 3.2f, chance(0.75f, 0.9f));
     }
-    if (state_ == State::Looking && !g.speaking() && !g.looking() && !g.bookOpen() && (hintIn_ -= dt) <= 0) {
+    if ((state_ == State::Looking || state_ == State::Open) && !g.speaking() && !g.looking() && !g.bookOpen() && (hintIn_ -= dt) <= 0) {
         hintIn_ = 80;
-        if (entered_) g.aside(g.story().examined("card") ? "no-luck" : "no-card");
+        if (state_ == State::Looking && entered_) g.aside(g.story().examined("card") ? "no-luck" : "no-card");
         else g.say(script().notYet);
     }
     if (g.position().x > 9.0f && notYetIn_ <= 0 && !g.speaking()) g.say(script().notYet), notYetIn_ = 25;

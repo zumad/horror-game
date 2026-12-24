@@ -112,7 +112,8 @@ public:
     float speed() const { return speed_; }
     const std::string& aimedAt() const { return aimed_; }
 
-    void say(const std::vector<Line>& lines, bool replace = true);
+    void say(const std::vector<Line>& lines, bool replace = true);  // the story: nothing he looks at cuts it short
+    void remark(const std::vector<Line>& lines);                    // about something he is looking at
     void hush(float seconds) { lineAge_ = -seconds; }  // a pause before the next line
     bool speaking() const { return !lines_.empty(); }
     bool looking() const { return leaning_; }
@@ -133,7 +134,7 @@ public:
     void face(float yaw, float pitch) { yaw_ = yaw, pitch_ = pitch; }
     void stand(glm::vec2 at);  // somewhere else, while he can't see
     void show(const std::string& id);  // as if he had just used it
-    void aside(const std::string& id) { say(story_.script().asides.at(id), false); }
+    void aside(const std::string& id);
     void notYet();  // he will not go, and says what he still has to do here
     void jot(const std::string& note);
     void learn(const std::string& id);  // as if he had looked at it: only what it adds to the notebook
@@ -161,6 +162,7 @@ private:
     void play(float dt, const Input& in);
     void walk(float dt, const Input& in);
     void aim();
+    std::string offer() const;  // what the key would do with what he is looking at, if anything
     void use();
     void nextLine();
     void voice();  // the recording, in step with the subtitle
@@ -210,6 +212,7 @@ private:
     float cardShown_ = 0;
 
     std::deque<Line> lines_;
+    size_t mustHear_ = 0;  // how many of them, from the first, are the story
     float lineAge_ = 0, voiced_ = 0;
     bool begun_ = false;  // the line at the front has started to be said
     std::string caption_;
@@ -226,7 +229,8 @@ private:
     float written_ = 0, writtenFor_ = 0;  // letters of the last note, while it is being written
     int gap_ = 0, menuItem_ = 0, wasOn_ = 0;  // the menu before this one was left at
     bool reasonHint_ = false;
-    bool nudge();  // says what is still missing. False when there is nothing to name
+    const std::vector<Line>* advice() const;  // what is still missing here, if there is a name for it
+    bool nudge();                             // says so. False when there is nothing to say
     float stuck_ = 0, patience_ = 0;  // seconds since anything new was found, and how many before he says something
     bool nudging_ = false;  // what is being said is only a hint
 

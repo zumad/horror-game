@@ -103,12 +103,13 @@ bool Hale::use(Game& g, const std::string& id) {
     return false;
 }
 
-std::string Hale::hint() const { return open_ ? "" : "A D  choose a peg     E  press it     Tab  notebook     Esc  leave it"; }
+std::string Hale::hint() const { return open_ ? "" : "A D  choose a peg     E  press it, or let it up     Tab  notebook     Esc  leave it"; }
 
 void Hale::hands(Game& g, const Input& in) {
     if (open_) return;
     if (in.back) {
         pegging_ = false;
+        if (!pressed_.empty()) popIn_ = 0.15f;
         g.letGo();
         return;
     }
@@ -123,7 +124,11 @@ void Hale::hands(Game& g, const Input& in) {
 
 void Hale::press(Game& g) {
     const int number = at_ + 1;
-    if (std::find(pressed_.begin(), pressed_.end(), number) != pressed_.end()) return;
+    if (const auto down = std::find(pressed_.begin(), pressed_.end(), number); down != pressed_.end()) {  // it comes up again
+        pressed_.erase(down);
+        g.audio().play(Sound::Tick, 0.7f, 0.7f);
+        return;
+    }
     pressed_.push_back(number);
     g.audio().play(Sound::Dial, 0.6f, 0.8f + 0.03f * static_cast<float>(number));
     if (pressed_.size() < 3) return;

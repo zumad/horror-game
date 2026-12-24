@@ -70,7 +70,7 @@ private:
 
     // The chest
     Rope rope_;
-    bool bar_ = true, pulp_ = false, book_ = false, up_ = false, knocked_ = false, taut_ = false;
+    bool bar_ = true, pulp_ = false, book_ = false, shut_ = false, up_ = false, knocked_ = false, taut_ = false;
     float barOut_ = 0, lid_ = 0;
     int page_ = 0;
     bool reading_ = false;

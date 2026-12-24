@@ -124,7 +124,7 @@ bool School::use(Game& g, const std::string& id) {
     if (id == "schooldoor") {
         if (wantsDoor_ || lake_ != Lake::Away) return true;
         g.audio().play(Sound::KeyTurn, 0.6f);
-        g.say(g.story().examine(id));
+        g.remark(g.story().examine(id));
         wantsDoor_ = true;
         return true;
     }
@@ -266,7 +266,8 @@ void School::update(Game& g, float dt) {
             return;
         }
     } else if (lake_ == Lake::Away && at.y < -9.0f && notYetIn_ <= 0) {
-        g.say(script().notYet);
+        if (met_) g.notYet();
+        else g.say(script().notYet);
         notYetIn_ = 12;
     }
     // The last of what he found out goes, whatever he did.

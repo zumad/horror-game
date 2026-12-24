@@ -45,7 +45,7 @@ private:
     DinerPlace& place_;
     State state_ = State::Arriving;
     float since_ = 0, notYetIn_ = 0, front_ = 0, sit_ = 0, eye_ = 1.9f, groanIn_ = 0;
-    bool frontOpen_ = false, quiet_ = false;
+    bool frontOpen_ = false, offered_ = false, quiet_ = false;
     std::string cued_;
 
     struct Mind {

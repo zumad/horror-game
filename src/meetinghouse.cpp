@@ -47,7 +47,7 @@ void Meetinghouse::enter(Game& g) {
     sincePull_ = 100, swing_ = quiet_ = slackFor_ = used_ = 0;
     rope_ = {};
     bar_ = true;
-    pulp_ = book_ = up_ = knocked_ = taut_ = reading_ = false;
+    pulp_ = book_ = shut_ = up_ = knocked_ = taut_ = reading_ = false;
     barOut_ = lid_ = 0;
     page_ = 0;
     looks_.clear();
@@ -135,7 +135,7 @@ bool Meetinghouse::use(Game& g, const std::string& id) {
     if (id == "sit") {
         if (taken_ || here().high()) return true;
         g.audio().playAt(Sound::Creak, {-1.12f, 0.5f, P::kLastRow}, 0.7f);
-        g.say(g.story().examine(id));
+        g.remark(g.story().examine(id));
         g.leanOn({id, {0.1f, 1.25f, -6.0f}, 0.4f, 2, {-1.12f, 1.17f, P::kLastRow + 0.02f}, true, true});
         sat_ = true;
         return true;
@@ -406,7 +406,7 @@ void Meetinghouse::update(Game& g, float dt) {
     // He shuts the book, and then he says it.
     if (reading_ && !g.looking()) {
         reading_ = false;
-        if (stage == Stage::Solved) g.aside("deaf");
+        if (stage == Stage::Solved && !std::exchange(shut_, true)) g.aside("deaf");
     }
     telephone(g, dt);
 

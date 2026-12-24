@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <fstream>
 
@@ -98,11 +99,7 @@ void Game::begin(Chapter& c) {
     torch_ = true;
     torchDir_ = aimDir(yaw_, pitch_);
     aimed_.clear();
-    said_.clear();
-    lines_.clear();
-    begun_ = false;
-    voiced_ = 0;
-    audio_.hush();
+    say({});
     card_.clear();
     choices_.clear();
     book_ = false;
@@ -234,7 +231,7 @@ void Game::play(float dt, const Input& in) {
         if (!leaning_ && !chapter_->held() && placeAge_ > 0) {
             aim();
             const bool pressed = in.use || in.click;
-            if (pressed && !aimed_.empty()) use();
+            if (pressed && !offer().empty()) use();
             else if (pressed && !lines_.empty() && lineAge_ > 0.35f) nextLine();
         } else if (in.use || in.click) {
             if (!lines_.empty() && lineAge_ > 0.35f) nextLine();
@@ -318,6 +315,9 @@ void Game::aim() {
     }
 }
 
+// While he is still talking about a thing, the key is for hearing the rest of it.
+std::string Game::offer() const { return aimed_.empty() || (!lines_.empty() && said_ == aimed_) ? "" : chapter_->prompt(*this, aimed_); }
+
 void Game::use() {
     const std::string id = aimed_;
     if (nudging_) say({});  // he found it himself, in the middle of saying so
@@ -330,8 +330,7 @@ void Game::show(const std::string& id) {
     const auto lines = story_.examine(id);
     const ExamineDef* def = story_.find(id);
     if (!def || (lines.empty() && def->card.empty())) return;
-    const bool arriving = placeAge_ < 20 && !lines_.empty();  // the case comes first
-    if (!lines.empty()) say(lines, !arriving);
+    if (!lines.empty()) remark(lines);
     if (story_.notes().size() > had) noteAge_ = 0, audio_.play(Sound::Pencil, 0.55f);
     std::vector<Thing> all = chapter_->place().things;
     chapter_->targets(*this, all);
@@ -340,7 +339,7 @@ void Game::show(const std::string& id) {
         leaning_ = true;
         leanedOn_ = *t;
         audio_.play(Sound::Cloth, 0.5f, 0.9f);
-        lineAge_ = -0.7f;
+        if (!mustHear_) lineAge_ = -0.7f;
     }
     card_ = def->card;
     said_ = id;
@@ -352,22 +351,31 @@ void Game::learn(const std::string& id) {
     if (story_.notes().size() > had) noteAge_ = 0, audio_.play(Sound::Pencil, 0.55f);
 }
 
-bool Game::nudge() {
+const std::vector<Line>* Game::advice() const {
     const SceneScript& s = story_.script();
     const std::string id = chapter_->missing(*this);
-    if (id == Chapter::kNothing) return false;
-    if (!id.empty()) return say(s.asides.at(id)), true;
-    if (story_.stage() == Stage::Reasoning) return say(s.addUp), true;
-    if (const auto a = s.asides.find("no-answer"); story_.stage() == Stage::Ringing && a != s.asides.end()) return say(a->second), true;
-    if (story_.stage() != Stage::Searching) return false;
+    if (id == Chapter::kNothing) return nullptr;
+    if (!id.empty()) return &s.asides.at(id);
+    if (story_.stage() == Stage::Reasoning) return &s.addUp;
+    if (const auto a = s.asides.find("no-answer"); story_.stage() == Stage::Ringing && a != s.asides.end()) return &a->second;
+    if (story_.stage() != Stage::Searching) return nullptr;
     for (const std::string& need : s.finding.needs)
-        if (const auto a = s.asides.find("no-" + need); a != s.asides.end() && !story_.examined(need)) return say(a->second), true;
-    return false;
+        if (const auto a = s.asides.find("no-" + need); a != s.asides.end() && !story_.examined(need)) return &a->second;
+    return nullptr;
+}
+
+bool Game::nudge() {
+    const std::vector<Line>* lines = advice();
+    if (!lines) return false;
+    say(*lines);
+    mustHear_ = 0;
+    return true;
 }
 
 void Game::notYet() {
     stuck_ = 0;
     if (!nudge()) say(story_.script().notYet);
+    mustHear_ = 0;
     if (story_.stage() == Stage::Reasoning && chapter_->canOpenBook()) openBook(true);
 }
 
@@ -399,16 +407,35 @@ void Game::dread(float to, float dt) { dread_ = ease(dread_, to, 0.7f, dt); }
 void Game::say(const std::vector<Line>& lines, bool replace) {
     if (replace) lines_.clear(), begun_ = false, voiced_ = 0, audio_.hush();
     nudging_ = false;
+    said_.clear();
     const bool first = lines_.empty();
     lines_.insert(lines_.end(), lines.begin(), lines.end());
+    mustHear_ = lines_.size();
     if (first && !lines_.empty()) lineAge_ = -lines_.front().pause;
 }
+
+// It takes the place of what he had to say about the last thing he looked at, and waits for everything else.
+void Game::remark(const std::vector<Line>& lines) {
+    const size_t first = mustHear_;
+    if (first) lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(first), lines_.end());
+    say(lines, !first);
+    mustHear_ = first;
+    said_ = aimed_;
+}
+
+void Game::aside(const std::string& id) {
+    const size_t before = mustHear_;
+    say(story_.script().asides.at(id), false);
+    if (id.rfind("no-", 0) == 0) mustHear_ = before;  // he is only saying what he has missed
+}
+
 void Game::caption(const std::string& text, float seconds) {
     caption_ = text;
     captionLeft_ = captionFor_ = seconds;
 }
 void Game::nextLine() {
     lines_.pop_front();
+    if (mustHear_) --mustHear_;
     begun_ = false;
     voiced_ = 0;
     audio_.hush();
@@ -737,7 +764,7 @@ void Game::drawPrompt(Ui& ui) {
     if (free) {
         const float s = aimed_.empty() ? 2.0f : 3.0f;
         ui.panel(Panel::Flat, cx - s, 540 - s, 2 * s, 2 * s, {0.85f, 0.83f, 0.77f, aimed_.empty() ? 0.22f : 0.75f});
-        const std::string what = aimed_.empty() || (!lines_.empty() && said_ == aimed_) ? "" : chapter_->prompt(*this, aimed_);
+        const std::string what = offer();
         if (!what.empty()) {
             const float w = ui.measure(Face::Type, 22, what) + 52, x = cx - w / 2;
             const vec4 frame(0.85f, 0.83f, 0.77f, 0.75f);
