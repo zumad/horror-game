@@ -35,7 +35,8 @@ All of them are in the public domain (CC0 1.0), so nobody has to be named. These
 | steel | Metal009, Concrete034 |
 | check, laminate | Marble012, Concrete034 |
 | vinyl | Rubber004, PaintedPlaster004, plaster_grey_04 |
-| canvas, knit, cloth | Fabric019, plaster_grey_04 |
+| knit | Fabric019, plaster_grey_04 |
+| canvas, cloth | Fabric031, plaster_grey_04 |
 
 Names with small letters are from [Poly Haven](https://polyhaven.com/textures), the others from [ambientCG](https://ambientcg.com).
 Look a name up there, take the 1K or 2K JPG with an OpenGL normal map, and unpack every set into a folder of its own under `SCANS`.
