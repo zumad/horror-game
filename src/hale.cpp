@@ -209,7 +209,7 @@ void Hale::update(Game& g, float dt) {
         const float was = dark_;
         dark_ += dt;
         const auto at = [&](float t) { return was < t && dark_ >= t; };
-        if (at(0.2f)) g.audio().playAt(Sound::Gasp, home_.wick, 0.25f, 2.0f);
+        if (at(0.2f)) g.audio().playAt(Sound::Cloth, home_.wick, 0.5f, 1.5f);
         if (at(1.6f)) g.audio().playAt(Sound::Swell, home_.fire, 0.5f, 1.4f);
         lamp_ = 1 - ss(0.15f, 0.40f, dark_);
         fire_ = 1 - ss(1.5f, 2.4f, dark_);
