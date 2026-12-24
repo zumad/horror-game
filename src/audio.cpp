@@ -309,14 +309,26 @@ Buffer dial() {
 }
 // ---- footsteps
 
+// The heel may be crisp, but what comes after it is heard through a shoe and six feet of coat.
+Buffer underfoot(Buffer b, float crisp, float dull) {
+    Filter one, two;
+    for (size_t i = 0; i < b.size(); ++i) {
+        const float hz = dull + (crisp - dull) * std::exp(-static_cast<float>(i) / kRateF / 0.015f);
+        one.run(b[i], hz, 0.6f);
+        two.run(one.low, hz, 0.6f);
+        b[i] = two.low;
+    }
+    return b;
+}
+
 // A leather heel on concrete, then the sole coming down after it.
 Buffer stepStone(int k) {
     Noise n(110 + k);
     Buffer out;
     lay(out, soften(slowed(recording("hard", k), n.range(0.80f, 0.92f)), 5000), 0, 1.0f);
-    lay(out, soften(slowed(recording("hard", k + 1), n.range(1.10f, 1.25f)), 1900), n.range(0.085f, 0.110f), 0.30f);
+    lay(out, soften(slowed(recording("hard", k + 1), n.range(0.78f, 0.88f)), 1100), n.range(0.085f, 0.110f), 0.24f);
     lay(out, soften(slowed(recording("sand", k), n.range(0.85f, 1.0f)), 3600), 0.02f, 0.10f);
-    return asLoud(std::move(out), 0.088f);
+    return asLoud(underfoot(std::move(out), 3000, 1100), 0.060f);
 }
 // The same shoe on boards: lower, and the floor answers.
 Buffer stepWood(int k) {
@@ -324,7 +336,7 @@ Buffer stepWood(int k) {
     const float tone = n.range(0.92f, 1.08f);
     Buffer dry, out;
     lay(dry, soften(slowed(recording("hard", k), 0.74f * tone), 3200), 0, 1.0f);
-    lay(dry, soften(slowed(recording("hard", k + 1), 0.92f * tone), 1300), n.range(0.090f, 0.115f), 0.38f);
+    lay(dry, soften(slowed(recording("hard", k + 1), 0.70f * tone), 900), n.range(0.090f, 0.115f), 0.30f);
     dry.resize(dry.size() + static_cast<size_t>(0.15f * kRateF), 0.0f);
     Filter a, b;
     Buffer floor(dry.size());
@@ -335,7 +347,7 @@ Buffer stepWood(int k) {
     }
     lay(out, dry, 0, 1.0f);
     lay(out, floor, 0, 0.55f);
-    return asLoud(std::move(out), 0.088f);
+    return asLoud(underfoot(std::move(out), 3000, 1100), 0.060f);
 }
 // A finger of silt over stone.
 Buffer stepSilt(int k) {
@@ -344,10 +356,10 @@ Buffer stepSilt(int k) {
     Buffer out;
     lay(out, soften(slowed(recording("sole", k), tone), 5000), 0, 1.0f);
     lay(out, soften(slowed(recording("hard", k), 0.80f * tone), 3000), 0.004f, 0.45f);
-    lay(out, soften(slowed(recording("sole", k + 1), 1.1f * tone), 4000), n.range(0.085f, 0.110f), 0.45f);
+    lay(out, soften(slowed(recording("sole", k + 1), 0.82f * tone), 1600), n.range(0.085f, 0.110f), 0.35f);
     lay(out, soften(slowed(recording("earth", k, 5), 0.9f * tone), 5500), 0.02f, 0.30f);
     lay(out, soften(slowed(recording("sand", k), tone), 2800), 0.03f, 0.10f, 0.02f);
-    return asLoud(std::move(out), 0.082f);
+    return asLoud(underfoot(std::move(out), 3000, 1200), 0.058f);
 }
 // Mud and wet grass: the boot goes in, and then it has to come out again.
 Buffer stepMud(int k) {
@@ -358,14 +370,14 @@ Buffer stepMud(int k) {
     lay(out, soften(slowed(recording("sole", k), 0.95f * tone), 6000), 0, 0.8f);
     lay(out, slowed(without(recording("snow", k), 200), n.range(0.80f, 0.92f)), 0.01f, 0.08f);
     lay(out, slowed(recording("water", k + k / 3), n.range(0.78f, 0.95f)), n.range(0.09f, 0.13f), 0.09f, 0, 0.10f);
-    return asLoud(std::move(out), 0.082f);
+    return asLoud(underfoot(std::move(out), 3000, 1200), 0.058f);
 }
 Buffer splash(int k) {
     Noise n(70 + k);
     Buffer out;
     lay(out, soften(slowed(recording("water", k + k / 3), n.range(0.86f, 1.02f)), 5000), 0, 1.0f, 0.03f, 0.30f);
     lay(out, soften(slowed(recording("earth", k, 5), 0.75f), 1200), 0.0f, 0.30f);
-    return asLoud(std::move(out), 0.090f);
+    return asLoud(underfoot(std::move(out), 2600, 1900), 0.062f);
 }
 
 // ---- and the rest of it
