@@ -393,14 +393,14 @@ void Endings::credits(Ui& ui, float in) const {
     ui.centered(Face::Type, 60, cx, 220, "What the Water Was Told", alpha(kPale, in));
     float y = 360;
     const std::pair<const char*, const char*> rows[] = {{"Voices", "made from written descriptions with Qwen3-TTS, Apache 2.0. Nobody's was copied"},
-                                                        {"Footsteps", "Erdie and AGFX, freesound.org, CC BY 3.0. worthahep88 and Ryding, CC0"},
+                                                        {"Sounds", "built from recordings by Erdie, AGFX, bennstir and HazMatt, CC BY 3.0, and by Kenney, worthahep88, Ryding, mhtaylor67, Yuval and iankath, CC0"},
                                                         {"People", "made in Blender, from the MakeHuman base meshes and skins, CC0"},
                                                         {"Letters", "Special Elite, La Belle Aurore, Crimson Text"},
                                                         {"Everything else", "worked out by the computer it is running on"}};
     for (const auto& [what, who] : rows) {
         ui.centered(Face::Type, 22, cx, y, what, alpha(kDim, in));
-        ui.centered(Face::Serif, 30, cx, y + 37, who, alpha(kPale, 0.9f * in));
-        y += 92;
+        for (const std::string& row : ui.wrap(Face::Serif, 30, who, 1000)) y += 37, ui.centered(Face::Serif, 30, cx, y, row, alpha(kPale, 0.9f * in));
+        y += 55;
     }
 }
 
