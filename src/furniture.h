@@ -26,5 +26,7 @@ struct Sedan {
     static constexpr glm::vec3 kHinge{-0.88f, 0, 0.62f};  // it turns about this, by a positive angle
 };
 Sedan sedan();
+// A child's sandal, toe toward +z, standing on y = 0: a crepe sole, a bar up the middle and a buckle on the outer side.
+Mesh sandal(bool left);
 // Where two small feet have stood, one in a sandal and one bare: wet, toes toward -z, the left one behind. Flat on y = 0.
 Mesh footprints(uint32_t seed, glm::vec3 tint, float wet = 1);

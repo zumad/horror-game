@@ -406,31 +406,7 @@ void World::buildContents() {
 
     // Sandal: left foot, buckled, very small.
     const vec3 san = restPoint(0.38f, -0.62f, 0);
-    {
-        auto outline = [](vec3 p) {  // the sole, as a distance in the plane
-            const float x = p.x - 0.010f * std::sin(p.z * 16.0f);
-            const float w = 0.031f + 0.007f * ss(-0.02f, 0.05f, p.z) - 0.005f * ss(-0.02f, -0.07f, p.z);
-            return glm::length(vec2(x, std::max(std::abs(p.z) - (0.085f - w), 0.0f))) - w;
-        };
-        Mesh s = surface([&](vec3 p) {
-            const float d = outline(p);
-            const float sole = std::max(d, std::abs(p.y - 0.008f) - 0.006f) - 0.002f;
-            const float heel = std::max({d + 0.002f, std::abs(p.y - 0.002f) - 0.008f, p.z + 0.045f});
-            // Upper: a shell over the toes and around the heel, cut away between.
-            const float arch = 0.034f - 0.35f * std::max(0.0f, p.z - 0.03f);
-            const float dome = glm::length(vec3(p.x / 0.036f, (p.y - 0.01f) / arch, 1)) - 1.4142f;
-            float toe = std::max({std::abs(dome) * 0.026f - 0.0018f, d - 0.001f, 0.012f - p.z, 0.008f - p.y});
-            toe = std::max(toe, 0.010f - glm::length(vec2(p.x, p.z - 0.045f)));  // the cut-out
-            const float back = std::max({std::abs(d + 0.002f) - 0.0018f, p.z + 0.035f, p.y - 0.045f, 0.008f - p.y});
-            const float strap = std::max(std::abs(glm::length(vec2(p.x / 0.035f, (p.y - 0.012f) / 0.044f)) - 1.0f) * 0.035f - 0.0016f,
-                                         std::max(std::abs(p.z + 0.022f) - 0.007f, 0.012f - p.y));
-            return std::min({sole, heel, toe, back, strap});
-        }, {-0.05f, -0.012f, -0.1f}, {0.05f, 0.07f, 0.1f}, 0.0021f);
-        s.paint(M_LEATHER, vec3(1.0f), 0.15f);
-        Mesh buckle = tube({{0.036f, 0.018f, -0.03f}, {0.039f, 0.032f, -0.03f}, {0.039f, 0.032f, -0.014f}, {0.036f, 0.018f, -0.014f}, {0.036f, 0.018f, -0.03f}}, {0.0013f}, 6);
-        s.add(buckle.paint(M_LEAD, vec3(1.7f)));
-        solid.add(s, place(san + vec3(0, silt.height({san.x, san.z}) + 0.004f, 0), 2.3f, vec3(1), 0.03f, 0.05f));
-    }
+    solid.add(sandal(true), place(san + vec3(0, silt.height({san.x, san.z}) + 0.004f, 0), 2.3f, vec3(1.05f), 0.03f, 0.05f));
 
     // Blue sweater, folded on the curb.
     const float sa = 0.62f;

@@ -53,6 +53,66 @@ Mesh ball(float r, int sides) {
     for (int k = 0; k <= 8; ++k) p.push_back({r * std::sin(k * PI / 8), r * std::cos(k * PI / 8)});
     return lathe(p, sides);
 }
+Mesh sandal(bool left) {
+    // Made as the right one, x toward the big toe, and turned over for the left.
+    const auto step = [](float a, float b, float v) { return glm::smoothstep(a, b, v); };
+    const auto middle = [=](float z) { return 0.007f * step(-0.01f, 0.085f, z) - 0.002f * step(0.03f, -0.03f, z); };
+    const auto wide = [=](float z) { return 0.0255f - 0.003f * std::exp(-std::pow((z + 0.012f) / 0.02f, 2.0f)) + 0.0085f * step(-0.01f, 0.04f, z); };
+    const auto outline = [=](vec3 p) {
+        const float w = wide(p.z);
+        return glm::length(vec2(p.x - middle(p.z), std::max(std::abs(p.z) - (0.086f - w), 0.0f))) - w;
+    };
+    const auto last = [=](vec3 p) {  // the foot that is not in it
+        const float high = 0.021f + 0.026f * step(0.085f, 0.0f, p.z), w = std::max(wide(p.z) * std::sqrt(std::max(1 - std::pow(std::max(p.z - 0.045f, 0.0f) / 0.0405f, 2.0f), 0.002f)), 0.002f);
+        const float r = std::pow(std::pow(std::abs(p.x - middle(p.z)) / w, 2.5f) + std::pow(std::max(p.y - 0.010f, 0.0f) / high, 2.5f), 0.4f);
+        return (r - 1) * std::min(w, high);
+    };
+    constexpr float kSole = 0.0105f;
+    Mesh m = surface([=](vec3 p) {
+        const float d = outline(p), x = p.x - middle(p.z), skin = std::abs(last(p)) - 0.0012f, over = kSole - 0.002f - p.y;
+        const float sole = std::max(d - 0.0015f, std::abs(p.y - 0.0045f) - 0.0045f), heel = std::max({d - 0.0005f, std::abs(p.y - 0.001f) - 0.007f, p.z + 0.036f});
+        const float inner = std::max(d + 0.0015f, std::abs(p.y - 0.0092f) - 0.0013f);
+        float toe = std::max({skin, 0.030f - 0.55f * std::abs(x) - p.z, over, d + 0.0002f});
+        for (int k = 0; k < 4; ++k) {  // leaves cut in it
+            const float t = static_cast<float>(k) - 1.5f, turn = 0.24f * t;
+            vec2 q(x - 0.0088f * t, p.z - (0.052f - 0.0016f * t * t));
+            q = {q.x * std::cos(turn) - q.y * std::sin(turn), q.x * std::sin(turn) + q.y * std::cos(turn)};
+            toe = std::max(toe, 0.0024f * std::clamp(1.0f - q.y * 40, 0.4f, 1.4f) - glm::length(vec2(q.x, std::max(std::abs(q.y) - 0.006f, 0.0f))));
+        }
+        const float bar = std::max({skin, std::abs(x) - 0.0052f, std::abs(p.z - 0.008f) - 0.025f, 0.025f - p.y});
+        const float strap = std::max({std::abs(last(p) - 0.0010f) - 0.0013f, std::abs(p.z + 0.018f + 0.10f * (p.y - 0.03f)) - 0.0052f, over});
+        const float top = 0.024f + 0.018f * step(-0.018f, -0.055f, p.z) + 0.002f * std::cos(x * 90);
+        const float back = std::max({std::abs(d + 0.0012f - 0.05f * (p.y - 0.01f) * step(-0.05f, -0.08f, p.z)) - 0.0012f, p.z + 0.006f - 0.35f * (0.024f - p.y), p.y - top, over});
+        return std::min({sole, heel, inner, toe, bar, strap, back});
+    }, {-0.045f, -0.009f, -0.092f}, {0.050f, 0.064f, 0.092f}, 0.00125f);
+    const vec3 hide(0.74f, 0.37f, 0.20f);
+    m.paint(M_LEATHER, hide, 0.1f);
+    for (Vertex& v : m.v) {
+        const float d = outline(v.p), worn = 0.5f + 0.5f * noise3(v.p * 60.0f), fine = 0.5f + 0.5f * noise3(v.p * 210.0f + 5.0f);
+        vec3 c = hide * (0.75f + 0.5f * worn);
+        if (v.p.y < 0.0088f && (d > -0.0006f || v.n.y < -0.5f)) {  // crepe, gray with walking
+            c = glm::mix(vec3(2.3f, 1.75f, 1.05f), vec3(0.75f, 0.62f, 0.48f), glm::clamp(0.25f + 0.9f * fine + 40 * (0.004f - v.p.y), 0.0f, 1.0f));
+        } else if (v.p.y < 0.0112f) {  // inside: paler, and dark where a heel and five toes were
+            const float heel = std::exp(-glm::dot(vec2(v.p.x, v.p.z + 0.060f), vec2(v.p.x, v.p.z + 0.060f)) * 4200), ball = std::exp(-glm::dot(vec2(v.p.x - 0.004f, v.p.z - 0.032f), vec2(v.p.x - 0.004f, v.p.z - 0.032f)) * 2600);
+            c = vec3(1.45f, 0.95f, 0.58f) * (0.8f + 0.3f * worn) * (1 - 0.55f * std::max(heel, ball));
+        } else {  // scuffed at the toe, and pale along its cut edges
+            c = glm::mix(c, vec3(1.7f, 1.2f, 0.8f), 0.75f * step(0.060f, 0.082f, v.p.z) * step(0.45f, 0.75f, 0.6f * fine + 0.4f * worn));
+        }
+        v.tint = vec4(c, v.tint.a);
+    }
+    // The buckle, and the end of the strap through it.
+    const vec3 at(-0.0262f, 0.030f, -0.018f);
+    std::vector<vec3> frame;
+    for (const vec2 q : {vec2(-0.0068f, -0.0055f), {0.0068f, -0.0055f}, {0.0068f, 0.0055f}, {-0.0068f, 0.0055f}, {-0.0068f, -0.0055f}}) frame.push_back(at + vec3(-0.0012f + 0.25f * q.y, q.y, q.x));
+    m.add(tube(frame, {0.0009f}, 6).paint(M_CHROME, vec3(0.75f, 0.72f, 0.62f)));
+    m.add(tube({at + vec3(-0.0026f, -0.0050f, 0), at + vec3(-0.0010f, 0.0062f, 0)}, {0.0007f}, 5).paint(M_CHROME, vec3(0.75f, 0.72f, 0.62f)));
+    if (left) {
+        for (Vertex& v : m.v) v.p.x = -v.p.x, v.n.x = -v.n.x;
+        for (size_t k = 0; k + 2 < m.i.size(); k += 3) std::swap(m.i[k + 1], m.i[k + 2]);
+    }
+    return m;
+}
+
 Mesh sheetOfPaper(float w, float d, vec3 tint) { return box({w, 0.0012f, d}).paint(M_PAPER, tint); }
 
 Mesh cushion(vec3 size, float round, float puff) {
@@ -307,15 +367,6 @@ Sedan sedan() {
     for (float a : {0.35f, PI - 0.35f, -PI / 2}) rod(m, {at(wheel, {0, 0, 0.02f}), at(wheel, {0.2f * std::cos(a), 0.2f * std::sin(a), 0})}, 0.008f, M_ENAMEL, kChrome * 0.6f);
     rod(m, {at(wheel, {0, 0, 0}), {0.38f, 0.72f, 0.80f}}, 0.022f, M_ENAMEL, kBlack);
     // On the floor of the passenger's side: one small sandal, right foot.
-    const mat4 shoe = place({-0.30f, 0.445f, 0.34f}, 0.9f, vec3(1.12f));
-    m.add(sheet(14, 5, [](float u, float v) {
-        const float z = (u - 0.5f) * 0.165f, w = 0.031f * std::sqrt(std::max(0.02f, 1 - std::pow(std::abs(2 * u - 1), 3.0f))) * (0.85f + 0.3f * u);
-        return vec3((v - 0.5f) * 2 * w + 0.004f * std::sin(u * 3), 0.012f + 0.006f * std::cos(u * 5), z);
-    }).paint(M_LEATHER, vec3(1.5f, 0.75f, 0.42f)), shoe);
-    for (float z : {-0.045f, 0.030f, 0.050f}) {
-        std::vector<vec3> strap;
-        for (int k = 0; k <= 8; ++k) strap.push_back({-0.030f + 0.060f * k / 8.0f, 0.012f + 0.030f * std::sin(k * PI / 8), z});
-        m.add(tube(strap, {0.0045f}, 5).paint(M_LEATHER, vec3(1.5f, 0.75f, 0.42f)), shoe);
-    }
+    m.add(sandal(false), place({-0.30f, 0.437f, 0.34f}, 0.9f, vec3(1.05f)));
     return c;
 }
