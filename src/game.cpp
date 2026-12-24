@@ -239,11 +239,11 @@ void Game::play(float dt, const Input& in) {
             else if (lines_.empty() && !card_.empty() && (cardShown_ >= 1 || !leaning_)) {  // not before he has seen it
                 card_.clear();
                 audio_.play(Sound::Page, 0.4f, 0.8f);
-            }
+            } else if (lines_.empty() && card_.empty() && lean_ >= 1) toRead_ = false;
         }
     }
     if (!lines_.empty() && lineAge_ > lineTime()) nextLine();
-    if (leaning_ && lines_.empty() && card_.empty() && !chapter_->handling()) leaning_ = false;
+    if (leaning_ && lines_.empty() && card_.empty() && !toRead_ && !chapter_->handling()) leaning_ = false;
 
     walk(dt, in);
     if (story_.stage() == Stage::Reasoning && !reasonHint_) reasonHint_ = true;
@@ -336,8 +336,8 @@ void Game::show(const std::string& id) {
     chapter_->targets(*this, all);
     const auto t = std::find_if(all.begin(), all.end(), [&](const Thing& a) { return a.id == id; });
     if (t != all.end() && t->lean) {
-        leaning_ = true;
-        leanedOn_ = *t;
+        leanOn(*t);
+        toRead_ = def->once && !chapter_->handling();
         audio_.play(Sound::Cloth, 0.5f, 0.9f);
         if (!mustHear_) lineAge_ = -0.7f;
     }
@@ -793,6 +793,9 @@ void Game::drawPrompt(Ui& ui) {
     } else if (!card_.empty() && lines_.empty() && cardShown_ >= 1) {
         hint = chapter_->morePages() ? "E   Turn the page" : "E   Put it back";
         if (ui.byHand()) hint += settings_.plain ? "     R   By hand" : "     R   In plain letters";
+        a = 0.9f;
+    } else if (studying() && lines_.empty() && lean_ >= 1) {
+        hint = "E   Step back";
         a = 0.9f;
     } else if (const float from = chapter_->hasTorch() ? 17.0f : 7.0f; free && placeAge_ > from && placeAge_ < from + 13 && story_.notes().empty() && lines_.empty()) {
         hint = chapter_->hasTorch() ? "W A S D  walk     Shift  hurry     F  flashlight     Tab  notebook" : "W A S D  walk     Mouse  look around     E  use";

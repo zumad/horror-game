@@ -116,7 +116,7 @@ struct Player {
     void hush() {
         for (int k = 0; k < 1500 && (game.speaking() || game.looking()); ++k) {
             Input in;
-            in.use = !game.speaking() && !game.card().empty() && k % 15 == 0;
+            in.use = !game.speaking() && (!game.card().empty() || game.studying()) && k % 15 == 0;
             tick(in);
         }
         if (game.speaking() || game.looking()) stuck("Walt will not stop talking");

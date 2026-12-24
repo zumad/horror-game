@@ -117,6 +117,7 @@ public:
     void hush(float seconds) { lineAge_ = -seconds; }  // a pause before the next line
     bool speaking() const { return !lines_.empty(); }
     bool looking() const { return leaning_; }
+    bool studying() const { return leaning_ && toRead_; }  // until he has had enough of it
     const std::string& subtitle() const;
     const Line* line() const { return lines_.empty() || lineAge_ < 0 ? nullptr : &lines_.front(); }  // being said now
     float lineAge() const { return lineAge_; }
@@ -130,7 +131,7 @@ public:
     void swell(float size) { choiceSize_ = size; }  // of the choices on the screen
     void withdraw() { choices_.clear(); }           // he has waited long enough
     void letGo() { leaning_ = false; }
-    void leanOn(const Thing& t) { leaning_ = true, leanedOn_ = t; }  // without a word
+    void leanOn(const Thing& t) { leaning_ = true, toRead_ = false, leanedOn_ = t; }  // without a word
     void face(float yaw, float pitch) { yaw_ = yaw, pitch_ = pitch; }
     void stand(glm::vec2 at);  // somewhere else, while he can't see
     void show(const std::string& id);  // as if he had just used it
@@ -206,7 +207,7 @@ private:
 
     std::string aimed_, said_;
     Thing leanedOn_{};
-    bool leaning_ = false;
+    bool leaning_ = false, toRead_ = false;
     float lean_ = 0;
     std::string card_, lastCard_;
     float cardShown_ = 0;
