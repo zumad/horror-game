@@ -1864,6 +1864,7 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
             std::printf("Walked out after %.0f s\n", p.clock);
             if (options.monkey) monkey(p, options.monkey, options.monkeyFor);
             leave(p);
+            p.listened = p.said.size();  // whatever was said while nobody was listening for it is not what comes next
             const int then = options.then ? options.then : std::min(options.scene, 9);
             choose(p, then);
             play(p, then);
