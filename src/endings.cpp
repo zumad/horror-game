@@ -92,7 +92,7 @@ void Endings::update(Game& g, float dt) {
                 shown_ = true;
                 g.show("photo");
             }
-            if (shown_ && !spoke_ && !g.card().empty() && since_ > 3.0f && g.lean() > 0.95f) spoke_ = true, g.aside("old-case"), g.hush(2.0f);
+            if (shown_ && !spoke_ && since_ > 3.0f && (g.card().empty() || g.lean() > 0.95f)) spoke_ = true, g.aside("old-case"), g.hush(2.0f);
             if (spoke_ && !g.speaking() && g.card().empty() && !g.looking()) go(Act::Rings), ringIn_ = 2.2f;
             break;
         case Act::Rings:

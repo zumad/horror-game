@@ -879,6 +879,8 @@ void playSchool(Player& p) {
     p.wait(1);
     p.shot("four-years");
     until("the call did not end", 25, [&] { return g.story().stage() == Stage::Called; });
+    p.wait(0.5f);
+    if (static_cast<SchoolPlace&>(g.chapter().place()).open) p.stuck("the door opened again after the call, and he could walk out on the lesson");
     p.press(&Input::book);
     p.wait(1.5f);
     p.shot("ink");
@@ -1321,6 +1323,12 @@ void playHale(Player& p) {
     if (!h.handling()) p.stuck("he would not take up the box");
     p.wait(1.4f);
     p.shot("pegs");
+    // The numbers are in the notebook, and the hint says Tab.
+    p.press(&Input::book);
+    if (!g.bookOpen()) p.stuck("the notebook would not open over the box");
+    p.wait(0.4f);
+    p.press(&Input::book);
+    if (g.bookOpen() || !h.handling()) p.stuck("he lost the box putting the notebook away");
     peg(5), peg(6);
     p.wait(0.3f);
     p.shot("two-pegs");
@@ -1411,6 +1419,9 @@ void playTelling(Player& p) {
         p.tick(in);
     }
     if (t.where() != Where::Street) p.stuck("the road does not go on");
+    // Whoever stood in this road an hour ago is at the kerb now, with the rest.
+    for (const vec3& c : g.chapter().place().pillars)
+        if (std::abs(c.x) < 2.5f && std::abs(c.y) < 30.0f && c.z > 0.2f) p.stuck("somebody nobody can see is standing in the road");
     p.look({0.2f, 2.5f, -24});
     p.wait(1.0f);
     p.shot("they-look");
@@ -1569,6 +1580,10 @@ void playEnding(Player& p) {
         while (!g.line()) p.tick();
     };
     if (e.act() == Act::Wallet) {
+        // An impatient hand: E as the photograph comes up. It has to be seen first.
+        for (int k = 0; k < 600 && g.card().empty(); ++k) p.tick();
+        p.press(&Input::use);
+        if (g.card().empty()) p.stuck("the photograph was put away before it was up");
         until("Off some old case");
         p.wait(1.5f), p.shot("old-case");
         p.hush();

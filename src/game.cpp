@@ -18,7 +18,7 @@ float reading(const std::string& s) { return 1.5f + 0.058f * static_cast<float>(
 bool inside(vec4 box, vec2 p) { return p.x >= box.x && p.y >= box.y && p.x <= box.x + box.z && p.y <= box.y + box.w; }
 }  // namespace
 
-void Settings::load(const std::string& path) {
+void Settings::load(const std::filesystem::path& path) {
     std::ifstream f(path);
     std::string key;
     float v;
@@ -32,7 +32,7 @@ void Settings::load(const std::string& path) {
         if (key == "fullscreen") fullscreen = v != 0;
     }
 }
-void Settings::save(const std::string& path) const {
+void Settings::save(const std::filesystem::path& path) const {
     std::ofstream f(path);
     f << "look " << look << "\nvolume " << volume << "\nvoices " << voices << "\nweather " << weather << "\nbrightness " << brightness << "\ndetail " << detail << "\nfullscreen " << fullscreen << "\n";
 }
@@ -183,7 +183,7 @@ void Game::play(float dt, const Input& in) {
         } else if (in.use || in.click) {
             if (!lines_.empty() && lineAge_ > 0.35f) nextLine();
             else if (lines_.empty() && !card_.empty() && chapter_->morePages()) chapter_->turnPage(*this);
-            else if (lines_.empty() && !card_.empty()) {
+            else if (lines_.empty() && !card_.empty() && (cardShown_ >= 1 || !leaning_)) {  // not before he has seen it
                 card_.clear();
                 audio_.play(Sound::Page, 0.4f, 0.8f);
             }

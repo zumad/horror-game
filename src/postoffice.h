@@ -28,6 +28,7 @@ public:
     void card(Ui& ui, const std::string& name, float shown) override;
 
     bool reported() const { return reported_; }  // that somebody never left
+    void emptied();  // nobody of its own is standing in the road any more
 
     // For the self-playing test.
     bool open() const { return open_; }

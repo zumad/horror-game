@@ -506,7 +506,7 @@ void HalePlace::buildThings() {
         for (Vertex& v : m.v) {
             const float r = glm::length(vec2(v.p.x / 0.86f, v.p.z / 0.52f)), a = std::atan2(v.p.z, v.p.x);
             const int ring = static_cast<int>(glm::clamp((r - 0.02f) / 0.98f, 0.0f, 0.999f) * 19);
-            v.tint = vec4(rags[(ring * 5 + static_cast<int>(3 + 1.6f * a + ring * 0.7f) % 2) % 6] * (0.8f + 0.3f * noise3(v.p * 9.0f)), 0);
+            v.tint = vec4(rags[(ring * 5 + (static_cast<int>(3 + 1.6f * a + ring * 0.7f) & 1)) % 6] * (0.8f + 0.3f * noise3(v.p * 9.0f)), 0);
         }
         solid.add(m, place({0.02f, 0, -0.86f}, 0.03f));
     }
