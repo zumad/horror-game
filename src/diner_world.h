@@ -54,7 +54,6 @@ private:
     void buildBack();
     void buildBooths();
     void buildRight();
-    void lakeView(glm::mat4 at);
     void buildOutside();
     void buildTelephone();
     void buildPeople();

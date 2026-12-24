@@ -114,5 +114,6 @@ struct Place {
 protected:
     void stain(Stain::Kind kind, glm::vec3 middle, float yaw, glm::vec2 size, glm::vec3 color);  // on a wall that faces yaw
     void ceilingStain(Stain::Kind kind, glm::vec3 middle, float turn, glm::vec2 size, glm::vec3 color);
+    void lakeView(glm::mat4 at);  // the picture on the calendars
     glm::vec2 around(glm::vec2 p, float r) const;  // out of every pillar and block
 };

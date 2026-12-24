@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <utility>
 
 #include <glm/gtc/constants.hpp>
 
 #include "util.h"
 
+using glm::mat4;
 using glm::vec2;
 using glm::vec3;
 
@@ -55,6 +58,50 @@ void Place::stain(Stain::Kind kind, vec3 middle, float yaw, vec2 size, vec3 colo
 
 void Place::ceilingStain(Stain::Kind kind, vec3 middle, float turn, vec2 size, vec3 color) {
     stains.push_back({kind, place(middle, turn, vec3(1), glm::half_pi<float>()), size, color, static_cast<float>(stains.size() + 1)});
+}
+
+// As they printed them: a few flat inks, one over the other. 27 centimeters wide, and `at` is the middle of its foot.
+void Place::lakeView(mat4 at) {
+    using Edge = std::function<float(float)>;
+    const auto print = [&](vec3 ink, std::vector<vec2> shape) {
+        decals.push_back({"", at, 1, ink, Face::Type, std::move(shape)});
+        at = at * place({0, 0, 0.0002f});
+    };
+    const auto band = [&](vec3 ink, const Edge& low, const Edge& high) {  // from one side of the picture to the other
+        std::vector<vec2> t;
+        for (int k = 0; k < 45; ++k) {
+            const float a = 0.006f * static_cast<float>(k) - 0.135f, b = a + 0.006f;
+            for (vec2 p : {vec2(a, low(a)), vec2(b, low(b)), vec2(b, high(b)), vec2(a, low(a)), vec2(b, high(b)), vec2(a, high(a))}) t.push_back(p);
+        }
+        print(ink, std::move(t));
+    };
+    const auto level = [](float y) { return [y](float) { return y; }; };
+    const float shore = 0.098f;
+    band({0.60f, 0.52f, 0.34f}, level(shore), [](float x) { return 0.143f + 0.003f * std::sin(x * 40); });
+    band({0.24f, 0.32f, 0.33f}, level(shore), [](float x) { return 0.127f + 0.013f * std::sin(x * 23 + 0.6f) + 0.004f * std::sin(x * 61); });
+    band({0.10f, 0.17f, 0.13f}, level(shore), [](float x) { return 0.102f + 0.80f * std::pow(std::max(0.0f, std::abs(x + 0.012f) - 0.035f), 1.25f) + 0.0022f * std::abs(std::sin(x * 260)); });
+    band({0.18f, 0.31f, 0.34f}, level(0.020f), level(shore));
+    band({0.11f, 0.19f, 0.18f}, [](float x) { return 0.092f - 0.22f * std::max(0.0f, std::abs(x + 0.012f) - 0.035f) + 0.0015f * std::sin(x * 330); }, level(shore));
+    std::vector<vec2> light;
+    Rng rng(57);
+    for (int k = 0; k < 26; ++k) {  // the sun on it
+        const float y = glm::mix(0.040f, 0.095f, static_cast<float>(k) / 26), x = -0.012f + 0.024f * (rng.f() - 0.5f) * (2.4f - 18 * (y - 0.040f)), w = 0.004f + 0.010f * rng.f();
+        for (vec2 p : {vec2(x - w, y), vec2(x, y - 0.0008f), vec2(x + w, y), vec2(x - w, y), vec2(x + w, y), vec2(x, y + 0.0008f)}) light.push_back(p);
+    }
+    print({0.62f, 0.55f, 0.38f}, light);
+    // Somebody's boat, and nobody in it.
+    print({0.32f, 0.05f, 0.025f}, {{0.040f, 0.0600f}, {0.068f, 0.0600f}, {0.073f, 0.0665f}, {0.040f, 0.0600f}, {0.073f, 0.0665f}, {0.035f, 0.0665f}});
+    band({0.05f, 0.075f, 0.040f}, level(0), [](float x) { return 0.030f + 0.010f * std::sin(x * 26 + 2.0f) + 0.0015f * std::abs(std::sin(x * 400)); });
+    std::vector<vec2> pines;
+    for (vec3 t : {vec3(-0.104f, 0.018f, 0.150f), vec3(-0.074f, 0.022f, 0.098f), vec3(0.106f, 0.020f, 0.125f)}) {
+        const float h = t.z;
+        for (vec2 p : {vec2(-0.012f, 0), vec2(0.012f, 0), vec2(0.0f, 0.95f)}) pines.push_back(vec2(t) + p * h);
+        for (int k = 0; k < 6; ++k) {
+            const float y = 0.13f + 0.115f * static_cast<float>(k), w = 0.20f - 0.030f * static_cast<float>(k);
+            for (vec2 p : {vec2(-w, y), vec2(w, y + 0.012f), vec2(0, y + 0.29f)}) pines.push_back(vec2(t) + p * h);
+        }
+    }
+    print({0.022f, 0.040f, 0.026f}, pines);
 }
 
 vec2 Place::around(vec2 p, float r) const {
