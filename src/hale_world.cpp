@@ -41,6 +41,24 @@ Mesh mug() {
     rod(m, ear, 0.0048f, M_ENAMEL, vec3(0.62f, 0.60f, 0.52f), 0.35f, 7);
     return m;
 }
+// A pillow in its case: two faces sewn round the edge, pulled in between the corners, with the creases the stuffing leaves along
+// the seam and the hollow somebody's head has left in the middle.
+Mesh pillow(vec2 size, float fat) {
+    Mesh m;
+    for (float side : {1.0f, -1.0f})
+        m.add(sheet(56, 80, [=](float u, float v) {
+            const float s = (v * 2 - 1) * -side, t = u * 2 - 1, body = (1 - s * s) * (1 - t * t);
+            const vec2 q(size.x / 2 * s * (1 - 0.055f * (1 - t * t)), size.y / 2 * t * (1 - 0.075f * (1 - s * s)));
+            const float round = std::atan2(t, s), seam = std::exp(-7.0f * std::pow(body, 0.6f)) * ss(0.0f, 0.10f, body);
+            const float crease = 0.55f * std::sin(round * 17 + 5 * noise3(vec3(s * 2, t * 2, side))) + 0.45f * std::sin(round * 31 + 9 * noise3(vec3(s * 3, t * 3, 4 + side)));
+            float high = fat / 2 * std::pow(body, 0.40f) + 0.0060f * crease * seam;
+            high += (0.016f * (noise3(vec3(q * 9.0f, 3 + side)) - 0.5f) + 0.007f * (noise3(vec3(q.x * 34 + q.y * 12, q.y * 15 - q.x * 9, 7 + side)) - 0.5f)) * ss(0.05f, 0.5f, body);
+            if (side > 0) high -= 0.022f * std::exp(-34 * glm::dot(q, q));
+            high -= 0.0022f * std::exp(-std::pow((s - 0.80f) * size.x / 2 / 0.0022f, 2.0f)) * ss(0.0f, 0.1f, body);  // the hem of the case
+            return vec3(q.x, side * high, q.y);
+        }));
+    return m;
+}
 Mesh crock(float r, float tall, vec3 glaze) { return lathe({{0.0f, tall}, {r * 0.70f, tall}, {r * 0.78f, tall * 0.93f}, {r * 0.80f, tall * 0.88f}, {r, tall * 0.70f}, {r * 0.98f, tall * 0.18f}, {r * 0.84f, 0.0f}, {0.0f, 0.0f}}, 32).paint(M_ENAMEL, glaze, 0.3f); }
 }  // namespace
 
@@ -379,7 +397,9 @@ void HalePlace::buildBed() {
     }
     for (float x : {x0, x1}) slab(solid, {x, 0.24f, kBed0}, {0, 0, kBed1 - kBed0}, {0, 0.13f, 0}, 0.026f, M_WOOD, kPine * 0.6f, 0.2f);
     const float mid = (kBed0 + kBed1) / 2, long_ = kBed1 - kBed0 - 0.06f;
-    solid.add(cushion({x1 - x0 - 0.05f, 0.15f, long_}, 0.055f, 0.012f).paint(M_CLOTH, kLinen * 0.9f), place({kBedX, 0.405f, mid}));
+    Mesh ticking = cushion({x1 - x0 - 0.05f, 0.15f, long_}, 0.055f, 0.012f);
+    for (Vertex& v : ticking.v) v.p.y += (0.010f * (noise3(vec3(v.p.x * 7, v.p.z * 11, 1)) - 0.5f) + 0.006f * (noise3(vec3(v.p.x * 26 + v.p.z * 14, v.p.z * 12, 6)) - 0.5f)) * ss(0.02f, 0.07f, v.p.y);
+    solid.add(ticking.smooth().paint(M_CLOTH, kLinen * 0.60f), place({kBedX, 0.405f, mid}));
     // Whatever his grandfathers wore out, cut in squares.
     const vec3 cloth[] = {{0.42f, 0.12f, 0.09f}, {0.16f, 0.20f, 0.28f}, {0.62f, 0.55f, 0.42f}, {0.30f, 0.24f, 0.17f}, {0.20f, 0.26f, 0.20f}, {0.52f, 0.36f, 0.18f}, {0.12f, 0.12f, 0.14f}};
     const float w = 1.02f, from = kBed0 + 0.50f, deep = kBed1 - 0.02f - from;
@@ -390,7 +410,12 @@ void HalePlace::buildBed() {
         return vec3(over > 0 ? x1 - 0.030f + 0.012f * std::sin(v * 17) * over * 6 + 0.02f * ss(0, 0.05f, over) : x, kBedTop - 0.008f + seam * (over > 0 ? 0.3f : 1.0f) - over, z);
     };
     for (int a = 0; a < nx; ++a)
-        for (int b = 0; b < nz; ++b) solid.add(sheet(5, 5, [&](float v, float u) { return lay((static_cast<float>(a) + u) / nx, (static_cast<float>(b) + v) / nz); }).smooth().paint(b == 0 ? M_CLOTH : M_WOOL, b == 0 ? kLinen : cloth[rng.next() % 7] * rng.range(0.8f, 1.15f)));
+        for (int b = 1; b < nz; ++b) solid.add(sheet(5, 5, [&](float u, float v) { return lay((static_cast<float>(a) + u) / nx, (static_cast<float>(b) + v) / nz); }).smooth().paint(M_WOOL, cloth[rng.next() % 7] * rng.range(0.8f, 1.15f)));
+    // The sheet, turned down over it.
+    solid.add(sheet(90, 16, [&](float u, float v) {
+        const float pull = 0.5f * std::sin(u * 41 + 6 * noise3(vec3(u * 5, v * 2, 8))) + 0.5f * std::sin(u * 23 + 7 * noise3(vec3(u * 3, v * 2, 9)));
+        return lay(u, v * (1.06f + 0.10f * noise3(vec3(u * 6, 0, 5))) / nz) + vec3(0, 0.007f + 0.004f * pull * ss(0.0f, 0.5f, v), 0);
+    }).smooth().paint(M_CLOTH, kLinen * 0.66f));
     pillowAt = place({kBedX, kBedTop + 0.050f, kBed0 + 0.225f}, 0.05f, vec3(1), -0.06f);
     boxAt = place({kBedX + 0.01f, kBedTop - 0.012f, kBed0 + 0.235f}, 0.0f);
     blocks.push_back({x0 - 0.1f, kBed0 - 0.2f, x1 + 0.05f, kBed1 + 0.04f});
@@ -592,8 +617,7 @@ void HalePlace::buildOutside() {
 // ---------------------------------------------------------------- what moves
 
 void HalePlace::buildLoose() {
-    props[Pillow] = cushion({0.52f, 0.10f, 0.33f}, 0.045f, 0.022f).paint(M_CLOTH, kLinen);
-    for (Vertex& v : props[Pillow].v) v.p.y -= 0.020f * std::exp(-30 * (v.p.x * v.p.x + v.p.z * v.p.z)) * ss(0.0f, 0.03f, v.p.y);
+    props[Pillow] = pillow({0.55f, 0.36f}, 0.150f).paint(M_CLOTH, kLinen * 0.64f);
     // Made for him, by somebody who made boxes. x: along the pegs; its middle on the bed at the origin.
     const vec3 cherry(0.66f, 0.34f, 0.20f);
     Mesh& b = props[Box];
