@@ -135,8 +135,16 @@ void Game::voice() {
 }
 
 float Game::lineTime() const {
-    const float read = reading(lines_.front().text);
-    return voiced_ > 0 ? std::max(voiced_ + 0.40f, 1.5f) : read;
+    const Line& l = lines_.front();
+    if (voiced_ <= 0) return reading(l.text);
+    // Nobody takes turns to a metronome. A breath between thoughts, less before an answer.
+    float breath = 0.55f;
+    if (lines_.size() > 1) {
+        const bool same = lines_[1].who == l.who;
+        breath = same ? (l.who == Voice::Narration ? 0.58f : 0.36f) : l.text.back() == '?' ? 0.42f : 0.30f;
+        breath += 0.012f * static_cast<float>(l.text.size() * 7 % 13) - 0.07f;
+    }
+    return std::max(voiced_ + breath, 1.4f);
 }
 
 float Game::mouth() const {
@@ -219,16 +227,18 @@ void Game::walk(float dt, const Input& in) {
     }
     const float moving = glm::length(want);
     speed_ = ease(speed_, moving, 7, dt);
+    if (speed_ < 0.05f) stride_ = 0.5f;  // from a standstill the first foot has half as far to go
     if (moving > 0) {
         const vec2 from = at_;
         at_ = place.walk(at_, at_ + want / moving * speed_ * dt, kRadius);
         at_.x = glm::clamp(at_.x, -14.5f, 14.5f);
         const float went = glm::distance(from, at_);
-        stride_ += went;
-        bob_ += went;
-        const float length = in.run ? 0.95f : 0.74f;
-        if (stride_ > length) {
-            stride_ -= length;
+        // The faster he goes the longer his legs get: 112 steps a minute indoors, 127 on the road, 158 at a run.
+        const float strides = went / std::sqrt(0.39f * glm::clamp(speed_, 0.8f, 2.7f));
+        stride_ += strides;
+        bob_ += strides;
+        if (stride_ > 1) {
+            stride_ -= 1;
             leftFoot_ = !leftFoot_;
             const vec2 r(std::cos(yaw_), -std::sin(yaw_));
             chapter_->step(*this, at_ + r * (leftFoot_ ? -0.10f : 0.10f), leftFoot_);
@@ -394,7 +404,7 @@ void Game::notebook(const Input& in) {
 
 void Game::compose(float dt) {
     // Walking, breathing, and the weight of a flashlight in a tired hand.
-    const float gait = kPi * bob_ / 0.74f, amount = ss(0, 1.6f, speed_);
+    const float gait = kPi * bob_, amount = ss(0, 1.6f, speed_);
     const vec3 eye(at_.x + 0.018f * amount * std::cos(gait) * std::cos(yaw_), height_ + kEye + 0.032f * amount * std::abs(std::sin(gait)) - 0.016f * amount + 0.006f * std::sin(clock_ * 1.3f),
                    at_.y - 0.018f * amount * std::cos(gait) * std::sin(yaw_));
     lean_ = glm::clamp(lean_ + (leaning_ ? dt : -dt) / 0.9f, 0.0f, 1.0f);

@@ -87,18 +87,81 @@ float bump(float t, float at, float width) {
     return std::exp(-x * x);
 }
 
+// ---- the recordings (assets/sounds, and CREDITS.txt there for whose they are), and what can be done to them
+
+// Nothing sharp in it: heard through a coat, or mud.
+Buffer soften(Buffer b, float hz) {
+    Filter one, two;
+    for (float& x : b) {
+        one.run(x, hz, 0.6f);
+        two.run(one.low, hz, 0.6f);
+        x = two.low;
+    }
+    return b;
+}
+Buffer recording(const char* name, int k, int of = 3) {
+    const std::string file = asset("assets/sounds/" + std::string(name) + "-" + std::to_string(k % of + 1) + ".wav");
+    const size_t head = 44;  // plain 16 bit mono at kRate, the way they were cut
+    if (file.size() < head + 960 || file.compare(36, 4, "data") != 0) return Buffer(480, 0.0f);
+    Buffer out((file.size() - head) / 2);
+    for (size_t i = 0; i < out.size(); ++i) {
+        const auto lo = static_cast<unsigned char>(file[head + 2 * i]), hi = static_cast<unsigned char>(file[head + 2 * i + 1]);
+        out[i] = static_cast<float>(static_cast<int16_t>(lo | hi << 8)) / 32768.0f;
+    }
+    return out;
+}
+Buffer slowed(const Buffer& b, float pitch) {
+    Buffer out(static_cast<size_t>(static_cast<float>(b.size() - 1) / pitch));
+    for (size_t i = 0; i < out.size(); ++i) {
+        const float p = static_cast<float>(i) * pitch;
+        const size_t k = std::min(static_cast<size_t>(p), b.size() - 2);
+        out[i] = b[k] + (b[k + 1] - b[k]) * (p - static_cast<float>(k));
+    }
+    return out;
+}
+Buffer without(Buffer b, float hz) {  // the rumble of the place it was recorded in
+    Filter f;
+    for (float& x : b) f.run(x, hz, 0.7f), x = f.high;
+    return b;
+}
+void lay(Buffer& on, const Buffer& b, float at, float gain, float in = 0.0f, float out = 9.0f) {
+    const size_t from = static_cast<size_t>(at * kRateF);
+    if (on.size() < from + b.size()) on.resize(from + b.size(), 0.0f);
+    for (size_t i = 0; i < b.size(); ++i) {
+        const float t = static_cast<float>(i) / kRateF;
+        on[from + i] += gain * b[i] * (in > 0 ? ss01(t / in) : 1.0f) * std::exp(-t / out);
+    }
+}
+// Equally loud to the ear, whatever its peak: the strongest 50 ms of what is above the bass.
+Buffer asLoud(Buffer b, float loud) {
+    const Buffer heard = without(b, 160);
+    const size_t w = static_cast<size_t>(0.05f * kRateF);
+    double sum = 0, most = 1e-9;
+    for (size_t i = 0; i < heard.size(); ++i) {
+        sum += heard[i] * heard[i] - (i >= w ? heard[i - w] * heard[i - w] : 0.0f);
+        most = std::max(most, sum / static_cast<double>(w));
+    }
+    float peak = 0;
+    for (float x : b) peak = std::max(peak, std::abs(x));
+    return level(std::move(b), std::min(0.95f, peak * loud / static_cast<float>(std::sqrt(most))));
+}
+
 // ---- the endless sounds
 
+// Air over a hillside: it never holds still, and the more of it there is the brighter it gets.
 Buffer wind(uint32_t seed) {
     Noise n(seed);
-    Filter body, whistle, soft;
+    Filter slow, fast, body, grass, hollow, far;
     return level(loop(make(26, [&, p = n.range(0, 6)](float t) {
-        const float gust = 0.55f + 0.25f * std::sin(t * 0.37f + p) + 0.20f * std::sin(t * 0.91f + 2 * p);
+        slow.run(n.next(), 0.22f, 0.7f);  // the gusts are noise too, only a very slow one
+        fast.run(n.next(), 1.6f, 0.7f);
+        const float gust = std::clamp(0.45f + 0.16f * std::sin(t * 0.37f + p) + 85.0f * slow.low + 11.0f * fast.low, 0.10f, 1.0f);
         const float x = n.next();
-        body.run(x, 140 + 260 * gust, 0.8f);
-        whistle.run(x, 520 + 210 * std::sin(t * 0.23f + p) + 160 * gust, 9);
-        soft.run(body.low + 0.06f * gust * gust * whistle.band, 1400, 0.7f);
-        return soft.low * (0.35f + 0.65f * gust);
+        body.run(x, 150 + 330 * gust, 0.55f);
+        grass.run(n.next(), 1300 + 700 * gust, 0.6f);
+        hollow.run(x, 380 + 260 * gust, 6);
+        far.run(body.band + 0.55f * body.low + 0.30f * gust * hollow.band, 420 + 700 * gust, 0.6f);
+        return (far.low + 0.03f * gust * gust * grass.band) * (0.12f + 0.88f * gust);
     }), 3), 0.5f);
 }
 // What there is to hear at the bottom of a lake: its weight, and now and then some air on its way up.
@@ -170,6 +233,7 @@ Buffer lapping() {
 }
 // Rain on a street, and nearer: drops on the glass and on the tin of the sill.
 Buffer rain() {
+    const Buffer gutter = loop(recording("stream", 0), 1);  // somewhere off to the side it runs down a pipe
     Noise n(9);
     Filter far, near, glass, tin;
     float drop = 0, big = 0;
@@ -183,34 +247,25 @@ Buffer rain() {
         glass.run(drop * n.next(), 2300, 1.4f);
         tin.run(big * n.next(), 760, 5);
         const float gust = 0.85f + 0.15f * std::sin(t * 0.63f + 2 * std::sin(t * 0.19f));
-        return gust * (0.55f * far.band + 0.35f * near.low) + 1.1f * glass.band + 1.3f * tin.band;
+        return gust * (0.45f * far.band + 0.35f * near.low) + 1.3f * glass.band + 1.6f * tin.band + 0.9f * gutter[static_cast<size_t>(t * kRateF) % gutter.size()];
     }), 2), 0.45f);
 }
 // Neon: twice the mains, and everything above it, through a sheet of glass.
 Buffer neon() {
     Noise n(10);
-    Filter f;
+    Filter f, sizzle;
     float ph = 0;
     return level(loop(make(8, [&](float t) {
         ph += 120.0f / kRateF;
-        const float x = ph - std::floor(ph), spike = std::exp(-x * 9) - 0.11f;
-        f.run(spike * (0.8f + 0.2f * std::sin(t * 5.3f)) + 0.05f * n.next(), 1500, 0.8f);
-        return f.low + 0.25f * std::sin(2 * kPi * 120 * t);
+        const float x = ph - std::floor(ph), arc = std::exp(-x * 16) - 0.0625f + 0.7f * (std::exp(-std::abs(x - 0.5f) * 30) - 0.066f);
+        f.run(arc * (0.75f + 0.25f * n.next()) * (0.85f + 0.15f * std::sin(t * 5.3f)), 2600, 0.7f);
+        sizzle.run(n.next() * std::exp(-x * 7), 3400, 0.8f);
+        return f.low + 0.30f * sizzle.band + 0.10f * std::sin(2 * kPi * 120 * t);
     }), 1), 0.35f);
 }
 
 // ---- the sounds that happen once
 
-// Nothing sharp in it: heard through a coat, or mud.
-Buffer soften(Buffer b, float hz) {
-    Filter one, two;
-    for (float& x : b) {
-        one.run(x, hz, 0.6f);
-        two.run(one.low, hz, 0.6f);
-        x = two.low;
-    }
-    return b;
-}
 float weight(float t, float at, float rise, float fall) {  // pressing down, then letting go
     if (t < at) return 0;
     const float in = std::min(1.0f, (t - at) / rise);
@@ -219,17 +274,16 @@ float weight(float t, float at, float rise, float fall) {  // pressing down, the
 // Something heavy and wet, pulled a yard through mud, with a stop in the middle.
 Buffer drag(uint32_t seed) {
     Noise n(seed);
-    Filter low, body, suck, grit;
-    const float tone = n.range(0.92f, 1.08f), slip = n.range(0.75f, 0.95f);
-    return level(soften(make(2.6f, [&, tone, slip](float t) {
-        const float pull = weight(t, 0.05f, 0.35f, 0.24f) + 0.8f * weight(t, slip + 0.35f, 0.30f, 0.30f), let = weight(t, slip + 1.05f, 0.03f, 0.10f);
-        const float rough = 0.72f + 0.28f * std::sin(t * 43 + 2.5f * std::sin(t * 11));
-        low.run(n.next(), 95 * tone, 0.8f);
-        body.run(n.next(), (260 + 120 * pull) * tone, 1.1f);
-        suck.run(n.next(), (520 + 260 * std::sin(t * 7.1f)) * tone, 3.5f);
-        grit.run(n.next(), 1500, 0.8f);
-        return 2.6f * low.low * pull + 1.2f * body.band * pull * rough + 0.45f * suck.band * pull * rough + 0.10f * grit.band * pull * rough + 0.8f * suck.band * let;
-    }), 1900), 0.6f);
+    Buffer out;
+    const float slip = n.range(0.95f, 1.15f);
+    int k = static_cast<int>(seed);
+    for (float t = 0.05f; t < 2.5f; t += n.range(0.09f, 0.16f), ++k) {  // it goes a hand's breadth at a time
+        const float pull = weight(t, 0.0f, 0.30f, 0.30f) + 0.85f * weight(t, slip + 0.10f, 0.28f, 0.36f);
+        if (pull < 0.04f) continue;
+        lay(out, slowed(recording("earth", k, 5), n.range(0.40f, 0.55f)), t, pull * n.range(0.5f, 1.0f), 0.06f, 0.35f);
+        lay(out, slowed(recording("water", k), n.range(0.35f, 0.50f)), t, 0.3f * pull * n.range(0.5f, 1.0f), 0.15f, 0.40f);
+    }
+    return asLoud(without(soften(std::move(out), 5500), 110), 0.142f);
 }
 // A brass wheel, dropping into its notch.
 Buffer dial() {
@@ -242,59 +296,13 @@ Buffer dial() {
         return tick.band * (0.5f * e + late) + 0.9f * body.band * late + 0.10f * late * std::sin(t * 2 * 3.14159265f * 2350);
     }), 0.4f);
 }
-// ---- footsteps. These are recordings (assets/sounds/CREDITS.txt): a heel, some grit, a boot in snow, somebody wading.
+// ---- footsteps
 
-Buffer recording(const char* name, int k) {
-    const std::string file = asset("assets/sounds/" + std::string(name) + "-" + std::to_string(k % 3 + 1) + ".wav");
-    const size_t head = 44;  // plain 16 bit mono at kRate, the way they were cut
-    if (file.size() < head + 960 || file.compare(36, 4, "data") != 0) return Buffer(480, 0.0f);
-    Buffer out((file.size() - head) / 2);
-    for (size_t i = 0; i < out.size(); ++i) {
-        const auto lo = static_cast<unsigned char>(file[head + 2 * i]), hi = static_cast<unsigned char>(file[head + 2 * i + 1]);
-        out[i] = static_cast<float>(static_cast<int16_t>(lo | hi << 8)) / 32768.0f;
-    }
-    return out;
-}
-Buffer slowed(const Buffer& b, float pitch) {
-    Buffer out(static_cast<size_t>(static_cast<float>(b.size() - 1) / pitch));
-    for (size_t i = 0; i < out.size(); ++i) {
-        const float p = static_cast<float>(i) * pitch;
-        const size_t k = std::min(static_cast<size_t>(p), b.size() - 2);
-        out[i] = b[k] + (b[k + 1] - b[k]) * (p - static_cast<float>(k));
-    }
-    return out;
-}
-Buffer without(Buffer b, float hz) {  // the rumble of the place it was recorded in
-    Filter f;
-    for (float& x : b) f.run(x, hz, 0.7f), x = f.high;
-    return b;
-}
-void lay(Buffer& on, const Buffer& b, float at, float gain, float in = 0.0f, float out = 9.0f) {
-    const size_t from = static_cast<size_t>(at * kRateF);
-    if (on.size() < from + b.size()) on.resize(from + b.size(), 0.0f);
-    for (size_t i = 0; i < b.size(); ++i) {
-        const float t = static_cast<float>(i) / kRateF;
-        on[from + i] += gain * b[i] * (in > 0 ? ss01(t / in) : 1.0f) * std::exp(-t / out);
-    }
-}
-// Equally loud to the ear, whatever its peak: the strongest 50 ms of what is above the bass.
-Buffer asLoud(Buffer b, float loud) {
-    const Buffer heard = without(b, 160);
-    const size_t w = static_cast<size_t>(0.05f * kRateF);
-    double sum = 0, most = 1e-9;
-    for (size_t i = 0; i < heard.size(); ++i) {
-        sum += heard[i] * heard[i] - (i >= w ? heard[i - w] * heard[i - w] : 0.0f);
-        most = std::max(most, sum / static_cast<double>(w));
-    }
-    float peak = 0;
-    for (float x : b) peak = std::max(peak, std::abs(x));
-    return level(std::move(b), std::min(0.95f, peak * loud / static_cast<float>(std::sqrt(most))));
-}
 // A leather heel on concrete, then the sole coming down after it.
 Buffer stepStone(int k) {
     Noise n(110 + k);
     Buffer out;
-    lay(out, soften(slowed(recording("hard", k), n.range(0.88f, 1.0f)), 3000), 0, 1.0f);
+    lay(out, soften(slowed(recording("hard", k), n.range(0.80f, 0.92f)), 5000), 0, 1.0f);
     lay(out, soften(slowed(recording("hard", k + 1), n.range(1.10f, 1.25f)), 1900), n.range(0.085f, 0.110f), 0.30f);
     lay(out, soften(slowed(recording("sand", k), n.range(0.85f, 1.0f)), 3600), 0.02f, 0.10f);
     return asLoud(std::move(out), 0.088f);
@@ -304,7 +312,7 @@ Buffer stepWood(int k) {
     Noise n(100 + k);
     const float tone = n.range(0.92f, 1.08f);
     Buffer dry, out;
-    lay(dry, soften(slowed(recording("hard", k), 0.74f * tone), 2100), 0, 1.0f);
+    lay(dry, soften(slowed(recording("hard", k), 0.74f * tone), 3200), 0, 1.0f);
     lay(dry, soften(slowed(recording("hard", k + 1), 0.92f * tone), 1300), n.range(0.090f, 0.115f), 0.38f);
     dry.resize(dry.size() + static_cast<size_t>(0.15f * kRateF), 0.0f);
     Filter a, b;
@@ -321,72 +329,85 @@ Buffer stepWood(int k) {
 // A finger of silt over stone.
 Buffer stepSilt(int k) {
     Noise n(60 + k);
+    const float tone = n.range(0.86f, 0.98f);
     Buffer out;
-    lay(out, soften(slowed(recording("sand", k), n.range(0.72f, 0.86f)), 2100), 0, 0.8f);
-    lay(out, soften(slowed(recording("hard", k), 0.60f), 420), 0.004f, 0.55f);
-    lay(out, soften(slowed(recording("sand", k + 1), n.range(0.80f, 0.95f)), 1600), n.range(0.095f, 0.120f), 0.42f);
-    return asLoud(std::move(out), 0.090f);
+    lay(out, soften(slowed(recording("sole", k), tone), 5000), 0, 1.0f);
+    lay(out, soften(slowed(recording("hard", k), 0.80f * tone), 3000), 0.004f, 0.45f);
+    lay(out, soften(slowed(recording("sole", k + 1), 1.1f * tone), 4000), n.range(0.085f, 0.110f), 0.45f);
+    lay(out, soften(slowed(recording("earth", k, 5), 0.9f * tone), 5500), 0.02f, 0.30f);
+    lay(out, soften(slowed(recording("sand", k), tone), 2800), 0.03f, 0.10f, 0.02f);
+    return asLoud(std::move(out), 0.082f);
 }
-// Mud: the boot goes in, and then it has to come out again.
+// Mud and wet grass: the boot goes in, and then it has to come out again.
 Buffer stepMud(int k) {
     Noise n(50 + k);
+    const float tone = n.range(0.86f, 0.98f);
     Buffer out;
-    lay(out, soften(slowed(without(recording("snow", k), 70), n.range(0.80f, 0.92f)), 1700), 0, 0.95f);
-    lay(out, soften(slowed(recording("sand", k), n.range(0.55f, 0.65f)), 1200), 0.01f, 0.40f);
-    lay(out, soften(slowed(recording("water", k + k / 3), n.range(0.62f, 0.78f)), 1500), n.range(0.10f, 0.14f), 0.42f, 0.10f, 0.13f);
-    return asLoud(std::move(out), 0.090f);
+    lay(out, soften(without(slowed(recording("earth", k, 5), tone), 90), 9000), 0, 1.0f, 0, 0.20f);
+    lay(out, soften(slowed(recording("sole", k), 0.95f * tone), 6000), 0, 0.8f);
+    lay(out, slowed(without(recording("snow", k), 200), n.range(0.80f, 0.92f)), 0.01f, 0.08f);
+    lay(out, slowed(recording("water", k + k / 3), n.range(0.78f, 0.95f)), n.range(0.09f, 0.13f), 0.09f, 0, 0.10f);
+    return asLoud(std::move(out), 0.082f);
 }
 Buffer splash(int k) {
     Noise n(70 + k);
     Buffer out;
-    lay(out, soften(slowed(recording("water", k + k / 3), n.range(0.82f, 1.0f)), 4200), 0, 1.0f, 0.03f, 0.24f);
-    lay(out, soften(slowed(recording("sand", k), 0.55f), 800), 0.0f, 0.5f);
-    return asLoud(std::move(out), 0.100f);
+    lay(out, soften(slowed(recording("water", k + k / 3), n.range(0.86f, 1.02f)), 5000), 0, 1.0f, 0.03f, 0.30f);
+    lay(out, soften(slowed(recording("earth", k, 5), 0.75f), 1200), 0.0f, 0.30f);
+    return asLoud(std::move(out), 0.090f);
 }
 
 // ---- and the rest of it
 
-Buffer drip(uint32_t seed) {
+Buffer drip(uint32_t seed) {  // the drop lands, and then the bubble it took down with it rings
     Noise n(seed);
-    const float base = n.range(700, 1300);
-    float ph = 0;
-    return level(make(0.4f, [&, base](float t) {
-        ph += 2 * kPi * (base + 900 * (1 - std::exp(-t * 30))) / kRateF;
-        return std::sin(ph) * std::exp(-t * 34) * std::min(1.0f, t * 900) + 0.5f * std::sin(ph * 0.5f) * std::exp(-t * 60);
-    }), 0.4f);
+    Filter hit;
+    const float base = n.range(620, 1150), late = n.range(0.035f, 0.060f);
+    float a = 0, b = 0;
+    return asLoud(make(0.4f, [&, base, late](float t) {
+        hit.run(n.next() * std::exp(-t * 420), 3200, 0.9f);
+        float x = 1.1f * hit.band;
+        a += 2 * kPi * base * (1 + 5 * t) / kRateF;
+        x += 0.35f * std::sin(a) * std::exp(-t * 95) * std::min(1.0f, t * 900);
+        if (const float u = t - late; u > 0) {
+            b += 2 * kPi * base * 1.35f * (1 + 9 * u) / kRateF;
+            x += std::sin(b) * std::exp(-u * 62) * std::min(1.0f, u * 700);
+        }
+        return x;
+    }), 0.105f);
 }
 // The dam, taking the weight.
 Buffer groan(uint32_t seed) {
     Noise n(seed);
     Filter a, b, c;
     float ph = 0;
-    const float base = n.range(52, 66);
-    return level(make(6, [&, base](float t) {
-        const float e = std::min(1.0f, t / 1.6f) * std::min(1.0f, (6 - t) / 2.6f);
-        ph += (base + 7 * std::sin(t * 0.8f) + 2.5f * std::sin(t * 7.1f)) / kRateF;
-        const float rub = 2 * (ph - std::floor(ph)) - 1 + 0.35f * n.next();
-        a.run(rub, 118, 9);
-        b.run(rub, 243, 14);
-        c.run(rub, 407, 16);
+    const float base = n.range(38, 48);
+    Buffer out = level(make(6, [&, base](float t) {
+        const float e = std::min(1.0f, t / 1.6f) * std::min(1.0f, (6 - t) / 2.6f) * (0.7f + 0.3f * std::sin(t * 2.3f + 2 * std::sin(t * 1.1f)));
+        ph += base * (1 + 0.10f * std::sin(t * 0.8f) + 0.04f * std::sin(t * 7.1f) + 0.25f * n.next()) / kRateF;
+        const float rub = 2 * (ph - std::floor(ph)) - 1 + 0.9f * n.next();
+        a.run(rub, 96, 4);
+        b.run(rub, 211, 5);
+        c.run(rub, 390, 5);
         return e * (a.band + 0.6f * b.band + 0.25f * c.band);
     }), 0.5f);
+    const int k = static_cast<int>(seed);
+    lay(out, soften(slowed(recording("door", k), 0.17f), 800), 0.7f, 1.3f, 0.8f, 2.2f);  // steel and concrete, moving a hair
+    lay(out, soften(slowed(recording("door", k + 1), 0.21f), 700), 2.4f, 0.8f, 0.6f, 1.6f);
+    out.resize(static_cast<size_t>(6.5f * kRateF));
+    return asLoud(std::move(out), 0.137f);
 }
+// The switch of the flashlight.
 Buffer click() {
-    Noise n(31);
-    Filter f;
-    return level(make(0.09f, [&](float t) {
-        f.run(n.next() * (std::exp(-t * 900) + 0.7f * bump(t, 0.028f, 0.0012f)), 2600, 2.5f);
-        return f.band + 0.3f * std::sin(2 * kPi * 380 * t) * std::exp(-t * 140);
-    }), 0.35f);
+    Buffer out;
+    lay(out, soften(slowed(recording("latch", 2), 0.85f), 6500), 0, 1.0f, 0, 0.05f);
+    return asLoud(std::move(out), 0.050f);
 }
-Buffer page() {
-    Noise n(32);
-    Filter f;
-    return level(make(0.5f, [&](float t) {
-        const float e = bump(t, 0.12f, 0.07f) + 0.6f * bump(t, 0.31f, 0.05f);
-        f.run(n.next(), 1500 + 3200 * t, 0.9f);
-        return f.band * e * (0.6f + 0.4f * std::sin(t * 260 + 4 * std::sin(t * 90)));
-    }), 0.28f);
+Buffer page(int k) {
+    Buffer out;
+    lay(out, soften(slowed(recording("page", k), k == 2 ? 0.62f : 0.88f), 7500), 0, 1.0f);
+    lay(out, soften(slowed(recording("cloth", k), 1.2f), 2600), 0.03f, 0.18f);
+    return asLoud(std::move(out), 0.060f);
 }
 Buffer pencil() {
     Noise n(33);
@@ -448,29 +469,25 @@ Buffer bell() {
 // Tires on a wet street, three floors down.
 Buffer car() {
     Noise n(42);
-    Filter hiss, low;
-    float ph = 0;
-    return level(make(7.5f, [&](float t) {
-        const float e = std::pow(bump(t, 3.4f, 1.7f), 1.3f) * std::min(1.0f, t) * std::min(1.0f, 7.5f - t), pass = glm::smoothstep(2.9f, 4.1f, t);
-        hiss.run(n.next(), 1300 - 420 * pass, 0.6f);
-        ph += (47 - 6 * pass) / kRateF;
-        low.run(2 * (ph - std::floor(ph)) - 1, 150, 0.9f);
-        return e * (hiss.band + 0.30f * low.low);
-    }), 0.4f);
+    Filter hiss, spray;
+    const Buffer motor = soften(slowed(recording("motor", 0), 1.15f), 420);
+    return asLoud(make(7.5f, [&](float t) {
+        const float e = std::pow(bump(t, 3.4f, 1.5f), 1.3f) * std::min(1.0f, t) * std::min(1.0f, 7.5f - t), pass = glm::smoothstep(2.9f, 4.1f, t);
+        hiss.run(n.next(), 900 - 330 * pass + 500 * e, 0.6f);
+        spray.run(n.next(), 3300 - 1100 * pass, 0.7f);
+        return e * (hiss.band + 0.30f * e * spray.band) + 3.2f * std::pow(e, 0.7f) * motor[static_cast<size_t>(t * kRateF) % motor.size()];
+    }), 0.092f);
 }
 Buffer pipe(uint32_t seed) {  // the heat coming up
     Noise n(seed);
-    Buffer out(static_cast<size_t>(3.2f * kRateF), 0.0f);
-    float at = 0.05f;
+    Buffer out;
+    float at = 0.02f;
     for (int k = 0; k < 5; ++k, at += n.range(0.16f, 0.75f)) {
-        const float gain = n.range(0.25f, 1.0f), hz = 196 * n.range(0.97f, 1.03f);
-        for (size_t i = static_cast<size_t>(at * kRateF); i < out.size(); ++i) {
-            const float t = static_cast<float>(i) / kRateF - at;
-            if (t > 0.8f) break;
-            out[i] += gain * (std::sin(2 * kPi * hz * t) * std::exp(-t * 13) + 0.5f * std::sin(2 * kPi * hz * 2.71f * t) * std::exp(-t * 21) + 0.22f * std::sin(2 * kPi * hz * 5.2f * t) * std::exp(-t * 34)) * std::min(1.0f, t * 700);
-        }
+        const float gain = n.range(0.25f, 1.0f), tone = n.range(0.97f, 1.03f);
+        lay(out, soften(slowed(recording("iron", 2), 0.30f * tone), 1500), at, gain, 0, 0.16f);
+        lay(out, soften(slowed(recording("iron", 0), 0.62f * tone), 2600), at, 0.5f * gain, 0, 0.05f);
     }
-    return level(soften(out, 1600), 0.35f);
+    return asLoud(std::move(out), 0.110f);
 }
 Buffer glass() {
     return level(make(0.8f, [&](float t) {
@@ -482,15 +499,13 @@ Buffer glass() {
         return x * std::min(1.0f, t * 800);
     }), 0.22f);
 }
+// Runners that want soap, and the stop.
 Buffer drawer() {
-    Noise n(43);
-    Filter rub, box;
-    return level(soften(make(0.8f, [&](float t) {
-        const float slide = weight(t, 0.02f, 0.12f, 0.16f), stop = weight(t, 0.46f, 0.008f, 0.05f);
-        rub.run(n.next(), 420 + 260 * t, 1.2f);
-        box.run(n.next(), 140, 3);
-        return rub.band * slide * (0.7f + 0.3f * std::sin(t * 170)) + 2.4f * box.low * (stop + 0.3f * slide);
-    }), 1900), 0.4f);
+    Buffer out;
+    lay(out, soften(slowed(recording("door", 1), 1.12f), 4200), 0, 0.9f, 0.02f, 0.45f);
+    lay(out, soften(slowed(recording("cloth", 0), 0.7f), 1500), 0.02f, 0.5f, 0.05f);
+    lay(out, soften(slowed(recording("shut", 0), 0.95f), 3200), 0.50f, 0.8f);
+    return asLoud(std::move(out), 0.080f);
 }
 Buffer signOff() {  // a relay somewhere, and then the tubes letting go
     Noise n(44);
@@ -515,34 +530,32 @@ Buffer shopBell() {
         }
     return level(soften(out, 4800), 0.22f);
 }
-Buffer china(uint32_t seed) {  // a mug, put down where it always goes
-    Noise n(seed);
-    Filter low;
-    const float tone = n.range(0.95f, 1.06f);
-    return level(soften(make(0.6f, [&, tone](float t) {
+Buffer china(int k) {  // a mug, put down where it always goes
+    Buffer out;
+    lay(out, soften(slowed(recording("china", k), 0.92f), 7000), 0, 1.0f, 0, 0.16f);
+    lay(out, soften(slowed(recording("china", k + 1), 1.1f), 6000), 0.06f, 0.28f, 0, 0.10f);
+    lay(out, soften(slowed(recording("shut", 1), 1.5f), 500), 0, 0.07f);
+    const float tone = 1 + 0.05f * static_cast<float>(k);
+    lay(out, make(0.3f, [tone](float t) {
         float x = 0;
-        for (float at : {0.01f, 0.055f}) {
-            if (t < at) continue;
-            const float u = t - at, e = at > 0.03f ? 0.4f : 1.0f;
-            for (float hz : {1480.0f, 2630.0f, 3900.0f}) x += e * 1480 / hz * std::sin(2 * kPi * hz * tone * u) * std::exp(-u * hz * 0.022f) * std::min(1.0f, u * 1500);
-        }
-        low.run(n.next(), 190, 2);
-        return 0.55f * x + 1.6f * low.low * weight(t, 0.01f, 0.004f, 0.03f);
-    }), 3400), 0.30f);
+        for (float hz : {1480.0f, 2630.0f, 3900.0f, 5350.0f}) x += std::sin(2 * kPi * hz * tone * t) * std::exp(-t * hz * 0.018f);
+        return 0.05f * x * std::min(1.0f, t * 2500);
+    }), 0.003f, 1.0f);
+    return asLoud(std::move(out), 0.080f);
 }
 Buffer pour() {  // the note climbs as the mug fills
+    const Buffer water = slowed(recording("stream", 0), 0.86f);
     Noise n(58);
-    Filter a, b, c;
+    Filter a, b;
     float wobble = 0;
-    return level(soften(make(2.3f, [&](float t) {
+    return asLoud(make(2.3f, [&](float t) {
         const float u = std::min(1.0f, t / 2.0f), e = std::min(1.0f, t * 9) * glm::smoothstep(2.15f, 1.85f, t);
         wobble += 0.004f * (n.next() - 0.02f * wobble);
-        const float x = n.next() * (0.7f + 0.3f * std::sin(t * 63 + 5 * std::sin(t * 17)));
-        a.run(x, 380 + 620 * u * u + 90 * wobble, 6);
-        b.run(x, 1150 + 700 * u, 3);
-        c.run(n.next(), 2600, 0.8f);
-        return e * (0.8f * a.band + 0.35f * b.band + 0.10f * c.band);
-    }), 3600), 0.26f);
+        const float x = water[static_cast<size_t>((t + 1.0f) * kRateF)];
+        a.run(x, 420 + 700 * u * u + 90 * wobble, 4);
+        b.run(x, 1250 + 800 * u, 2);
+        return e * (0.45f * x + 1.3f * a.band + 0.5f * b.band);
+    }), 0.077f);
 }
 // The needle in the last groove, round and round, until something in the works gives up.
 Buffer runOut() {
@@ -644,94 +657,88 @@ Buffer grill() {
 // A flathead eight, idling eight seconds, and then the key.
 Buffer engine() {
     Noise n(48);
-    Filter pipe, body, rattle;
+    Filter pipe, body, rattle, fan;
+    const Buffer motor = recording("motor", 0);
     float ph = 0, hz = 34, hit = 0;
     int last = -1;
-    return level(soften(make(9.6f, [&](float t) {
+    return asLoud(soften(make(9.6f, [&](float t) {
         const float off = std::max(0.0f, t - 8.0f);
         hz = off > 0 ? 34 * std::exp(-off * 1.9f) : 34 + 1.1f * std::sin(t * 2.1f) + 0.7f * std::sin(t * 5.3f);
-        ph += hz / kRateF;
+        ph += hz * (1 + 0.5f * n.next()) / kRateF;
         const int beat = static_cast<int>(ph);
-        if (beat != last) last = beat, hit = (beat % 8 == 3 ? 0.55f : 1.0f) * n.range(0.8f, 1.1f);  // one of them is tired
-        const float x = ph - std::floor(ph), puff = hit * std::exp(-x * 7) * std::min(1.0f, x * 30);
-        pipe.run(puff - 0.12f, 82, 2.2f);
-        body.run(puff * (1 + 0.6f * n.next()), 210, 1.4f);
-        rattle.run(puff * n.next(), 780, 2.5f);
-        const float gone = off > 0 ? std::exp(-std::max(0.0f, off - 0.75f) * 9) : 1.0f;
-        return (0.45f * pipe.low + 1.5f * body.band + 0.55f * rattle.band) * std::min(1.0f, t / 0.9f) * gone;
-    }), 1500), 0.36f);
+        if (beat != last) last = beat, hit = (beat % 8 == 3 ? 0.50f : 1.0f) * n.range(0.65f, 1.15f);  // one of them is tired
+        const float x = ph - std::floor(ph), puff = hit * std::exp(-x * 6) * std::min(1.0f, x * 30), hiss = n.next();
+        pipe.run(puff * (0.5f + 0.9f * hiss), 92, 1.1f);
+        body.run(puff * hiss, 240, 0.8f);
+        rattle.run((0.25f + puff) * hiss, 1100, 0.8f);
+        fan.run(n.next(), 420, 0.7f);
+        const float gone = off > 0 ? std::exp(-std::max(0.0f, off - 0.75f) * 9) : 1.0f, turning = std::min(1.0f, hz / 34);
+        const float under = motor[static_cast<size_t>(t * kRateF) % motor.size()] * turning * (0.55f + 0.9f * puff);
+        return (2.2f * pipe.low + 1.3f * body.band + 0.16f * rattle.band + 0.10f * turning * fan.band + 2.4f * under) * std::min(1.0f, t / 0.9f) * gone;
+    }), 2400), 0.056f);
 }
 Buffer tick(uint32_t seed) {  // hot iron, thinking it over
     Noise n(seed);
-    const float hz = n.range(1500, 2300);
-    return level(soften(make(0.22f, [&, hz](float t) {
-        return (std::sin(2 * kPi * hz * t) * std::exp(-t * 90) + 0.6f * std::sin(2 * kPi * hz * 1.63f * t) * std::exp(-t * 130)) * std::min(1.0f, t * 1500);
-    }), 2600), 0.16f);
+    Buffer out;
+    lay(out, soften(slowed(recording("iron", 0), n.range(1.25f, 1.7f)), 4200), 0, 1.0f, 0, 0.012f);
+    lay(out, soften(slowed(recording("iron", 2), n.range(1.3f, 1.8f)), 3600), 0, 0.30f, 0, 0.030f);
+    return asLoud(std::move(out), 0.034f);
 }
+// Out of a Plymouth: the handle, the hinge, and a hundred pounds of door.
 Buffer carDoor() {
-    Noise n(52);
-    Filter latch, hinge, body, tin;
-    float ph = 0;
-    return level(soften(make(2.6f, [&](float t) {
-        const float open = weight(t, 0.0f, 0.006f, 0.030f), creak = weight(t, 0.10f, 0.20f, 0.12f), shut = weight(t, 1.55f, 0.007f, 0.070f), after = weight(t, 1.59f, 0.01f, 0.11f);
-        latch.run(n.next() * open, 900, 2.5f);
-        ph += (185 + 60 * std::sin(t * 6)) / kRateF;
-        hinge.run((2 * (ph - std::floor(ph)) - 1) * creak, 640, 4);
-        body.run(n.next(), 85, 1.4f);
-        tin.run(n.next() * after, 330, 3);
-        return 1.1f * latch.band + 0.10f * hinge.band + 5.0f * body.low * shut + 0.9f * tin.band + 0.5f * std::sin(2 * kPi * 62 * t) * shut;
-    }), 1700), 0.55f);
+    Buffer out;
+    lay(out, soften(slowed(recording("iron", 0), 0.90f), 5200), 0, 0.55f);
+    lay(out, soften(slowed(recording("door", 2), 0.55f), 2600), 0.12f, 0.50f, 0.10f, 0.6f);
+    lay(out, soften(slowed(recording("shut", 0), 0.66f), 2600), 1.50f, 1.0f);
+    lay(out, soften(slowed(recording("shut", 1), 0.60f), 420), 1.505f, 1.5f);
+    lay(out, soften(slowed(recording("iron", 1), 0.62f), 3400), 1.51f, 0.40f, 0, 0.12f);
+    return asLoud(std::move(out), 0.115f);
 }
-// Wood on old hinges, or iron: how fast it sticks and lets go is the whole difference.
-Buffer hinges(uint32_t seed, float seconds, float hz, float tone, float heavy) {
-    Noise n(seed);
-    Filter a, b, c, low;
-    float ph = 0;
-    return level(soften(make(seconds + 0.6f, [&, seconds, hz, tone, heavy](float t) {
-        const float u = t / seconds, e = u < 1 ? std::pow(std::max(0.0f, std::sin(kPi * u)), 0.7f) * (0.5f + 0.5f * std::sin(u * 17 + 3 * std::sin(u * 7))) : 0.0f;
-        ph += hz * (0.55f + 0.8f * std::sin(kPi * std::min(u, 1.0f)) + 0.05f * n.next()) / kRateF;
-        const float x = ph - std::floor(ph), stick = (x < 0.06f ? 1.0f : 0.0f) * e;
-        a.run(stick, 410 * tone, 9);
-        b.run(stick, 730 * tone, 12);
-        c.run(stick, 1210 * tone, 10);
-        const float latch = weight(t, 0.0f, 0.006f, 0.030f), stop = weight(t, seconds, 0.02f, 0.10f);
-        low.run(n.next(), 120, 1.8f);
-        return 0.8f * a.band + 0.6f * b.band + 0.3f * c.band + low.low * (1.5f * latch + heavy * stop) + heavy * 0.12f * low.low * e;
-    }), 2200), 0.34f);
+// A wooden door: the latch, old hinges, and the frame taking it back.
+Buffer door() {
+    Buffer out;
+    lay(out, soften(slowed(recording("latch", 1), 0.75f), 4500), 0, 0.45f, 0, 0.12f);
+    lay(out, soften(slowed(recording("door", 1), 0.62f), 7000), 0.08f, 1.0f, 0.03f);
+    lay(out, soften(slowed(recording("shut", 0), 0.82f), 5000), 1.95f, 0.65f);
+    lay(out, soften(slowed(recording("shut", 1), 0.80f), 1800), 1.955f, 0.7f);
+    return asLoud(std::move(out), 0.100f);
 }
-Buffer keys() {  // one key, coming off a brass hook
-    Noise n(56);
-    Buffer out(static_cast<size_t>(0.7f * kRateF), 0.0f);
-    for (float at : {0.02f, 0.075f, 0.16f, 0.21f, 0.33f}) {
-        const float gain = n.range(0.3f, 1.0f), hz = n.range(2100, 3300);
-        for (size_t i = static_cast<size_t>(at * kRateF); i < out.size(); ++i) {
-            const float t = static_cast<float>(i) / kRateF - at;
-            out[i] += gain * (std::sin(2 * kPi * hz * t) + 0.5f * std::sin(2 * kPi * hz * 1.51f * t)) * std::exp(-t * 32) * std::min(1.0f, t * 1500);
-        }
-    }
-    return level(soften(out, 4200), 0.16f);
+// The iron one on the dam. It has rusted where it stood.
+Buffer ironDoor() {
+    Buffer out;
+    lay(out, soften(slowed(recording("iron", 1), 0.55f), 4500), 0, 0.7f);
+    lay(out, soften(slowed(recording("door", 0), 0.36f), 2600), 0.15f, 1.0f, 0.15f);
+    lay(out, soften(slowed(recording("iron", 2), 0.24f), 1700), 0.35f, 0.16f, 0.5f, 1.3f);
+    lay(out, soften(slowed(recording("shut", 1), 0.42f), 700), 2.45f, 1.3f);
+    lay(out, soften(slowed(recording("iron", 1), 0.45f), 3200), 2.45f, 0.65f);
+    return asLoud(std::move(out), 0.100f);
+}
+Buffer keys(int k) {  // one key, coming off a brass hook
+    Buffer out;
+    lay(out, soften(slowed(recording("keys", 0), k ? 0.92f : 1.05f), 8000), 0, 1.0f, 0, 0.30f);
+    lay(out, soften(slowed(recording("keys", 1 + k), 1.0f), 9000), 0.10f, 0.30f, 0.02f, 0.18f);
+    return asLoud(std::move(out), 0.050f);
 }
 Buffer lock(bool turns) {  // in, and then either round or not
-    Noise n(57);
-    Filter in, plate, bolt;
-    return level(soften(make(1.1f, [&, turns](float t) {
-        float push = weight(t, 0.02f, 0.02f, 0.035f) + 0.6f * weight(t, 0.12f, 0.01f, 0.02f), twist = 0;
-        if (turns) twist = weight(t, 0.52f, 0.006f, 0.05f);
-        else for (float at : {0.42f, 0.55f, 0.66f}) twist += 0.45f * weight(t, at, 0.005f, 0.022f);
-        in.run(n.next(), 1500, 1.6f);
-        plate.run(n.next(), 520, 4);
-        bolt.run(n.next(), 150, 2.2f);
-        return 0.35f * in.band * push + 0.8f * plate.band * (0.4f * push + twist) + (turns ? 2.6f : 0.5f) * bolt.low * twist;
-    }), 2600), 0.36f);
+    Buffer out;
+    lay(out, soften(slowed(recording("keys", 2), 0.9f), 5500), 0, 0.30f, 0.01f, 0.10f);
+    lay(out, soften(slowed(recording("latch", 0), 0.75f), 5000), 0.13f, 0.55f);
+    if (turns) {
+        lay(out, soften(slowed(recording("latch", 1), 0.62f), 4200), 0.45f, 1.0f);
+        lay(out, soften(slowed(recording("shut", 1), 1.15f), 900), 0.56f, 0.9f, 0, 0.12f);
+    } else {
+        for (float at : {0.42f, 0.55f, 0.66f}) lay(out, soften(slowed(recording("iron", 0), 0.80f + 0.5f * (at - 0.4f)), 4200), at, 0.6f, 0, 0.05f);
+    }
+    return asLoud(std::move(out), turns ? 0.075f : 0.085f);
 }
-Buffer clunk(uint32_t seed, float tone) {
-    Noise n(seed);
-    Filter f;
-    return level(make(0.3f, [&, tone](float t) {
-        const float e = std::exp(-t * 60) + 0.6f * (t > 0.07f ? std::exp(-(t - 0.07f) * 80) : 0.0f);
-        f.run(n.next() * e, 900 * tone, 2.2f);
-        return f.band + 0.6f * std::sin(2 * kPi * 170 * tone * t) * e;
-    }), 0.4f);
+// Bakelite, on a steel cradle with a spring in it.
+Buffer handset(bool down) {
+    Buffer out;
+    if (down) lay(out, soften(slowed(recording("shut", 2), 1.7f), 2600), 0, 0.9f, 0, 0.10f);
+    lay(out, soften(slowed(recording("latch", 0), down ? 0.62f : 0.78f), 5200), down ? 0.012f : 0.0f, 0.7f);
+    lay(out, soften(slowed(recording("china", 2), 0.50f), 1800), down ? 0.0f : 0.05f, 0.5f, 0, 0.06f);
+    lay(out, soften(slowed(recording("latch", 2), down ? 0.6f : 0.8f), 4200), down ? 0.09f : 0.11f, 0.35f, 0, 0.08f);
+    return asLoud(std::move(out), 0.080f);
 }
 // A child, a long way down. Built from breath and a throat, because nobody recorded one.
 Buffer laugh() {
@@ -791,18 +798,11 @@ Buffer chalk(uint32_t seed) {  // one stroke or two, and the tap before it
     }), 0.34f);
 }
 Buffer lid() {  // a wooden lid going up on an iron hinge, and leaning back
-    Noise n(151);
-    Filter wood, box, squeak;
-    float ph = 0;
-    return level(soften(make(1.0f, [&](float t) {
-        const float u = t / 0.62f, lift = u < 1 ? std::sin(kPi * u) : 0.0f, stop = std::exp(-std::max(0.0f, t - 0.62f) * 34) * (t > 0.62f ? 1.0f : 0.0f), start = std::exp(-t * 60);
-        ph += (95 + 70 * u) / kRateF;
-        const float stick = (ph - std::floor(ph)) < 0.10f ? lift * (0.4f + 0.6f * std::sin(u * 11)) : 0.0f, x = n.next();
-        wood.run(x * (start + stop), 340, 4);
-        box.run(x * (0.4f * start + stop), 165, 3);
-        squeak.run(stick, 890 + 260 * u, 11);
-        return wood.band + 1.1f * box.band + 0.35f * squeak.band;
-    }), 2600), 0.42f);
+    Buffer out;
+    lay(out, soften(slowed(recording("shut", 2), 1.2f), 2600), 0, 0.35f, 0, 0.08f);
+    lay(out, soften(slowed(recording("door", 2), 0.80f), 3600), 0.02f, 0.9f, 0.03f);
+    lay(out, soften(slowed(recording("shut", 1), 1.05f), 2600), 0.72f, 0.65f);
+    return asLoud(std::move(out), 0.100f);
 }
 // A bell a long way down. Only the bottom of it gets here.
 Buffer deepBell() {
@@ -832,7 +832,11 @@ Buffer church() {
         const float hit = n.next() * std::exp(-t * 85);
         tongue.run(hit, 1850, 1.6f);
         shell.run(hit, 520, 2.5f);
-        return (x * std::min(1.0f, t * 700) + 1.3f * tongue.band + 0.9f * shell.band) * std::min(1.0f, (12 - t) / 3.0f);
+        for (int p = 0; p < 7; ++p) {  // the clang, before the note settles
+            const float up = 6.8f + 1.37f * static_cast<float>(p) + 0.11f * static_cast<float>(p * p);
+            x += 0.16f * std::sin(2 * kPi * 372.0f * up * t + static_cast<float>(p)) * std::exp(-t * (5.0f + 2.2f * static_cast<float>(p)));
+        }
+        return (x * std::min(1.0f, t * 1500) + 1.3f * tongue.band + 0.9f * shell.band) * std::min(1.0f, (12 - t) / 3.0f);
     }), 0.72f);
 }
 // A motor siren on the dam, a long way up in the fog: it takes its time to get there, and longer to come down.
@@ -842,11 +846,11 @@ Buffer siren() {
     float a = 0, b = 0;
     const float length = 17;
     Buffer dry = make(length, [&](float t) {
-        const float up = 1 - std::exp(-t * 0.75f), down = std::exp(-std::max(0.0f, t - 9.0f) * 0.42f), hz = 430 * up * down;
+        const float up = 1 - std::exp(-t * 0.75f), down = std::exp(-std::max(0.0f, t - 9.0f) * 0.42f), hz = 520 * up * down;
         a = std::fmod(a + hz / kRateF, 1.0f), b = std::fmod(b + hz * 1.2f / kRateF, 1.0f);  // two rows of holes in the drum
-        const float tone = std::tanh(1.8f * std::sin(2 * kPi * a)) + 0.75f * std::tanh(1.8f * std::sin(2 * kPi * b)) + 0.05f * n.next();
-        horn.run(tone, 620, 1.1f);
-        const float reach = 700 + 260 * std::sin(t * 0.9f);  // the wind takes some of it
+        const float tone = std::tanh(3 * std::sin(2 * kPi * a)) + 0.75f * std::tanh(3 * std::sin(2 * kPi * b)) + 0.05f * n.next();
+        horn.run(tone, 900, 0.6f);
+        const float reach = 2800 + 700 * std::sin(t * 0.9f);  // the wind takes some of it
         fog.run(horn.band + 0.25f * tone, reach, 0.7f);
         return fog.low * std::min(1.0f, hz / 190) * (0.86f + 0.14f * std::sin(t * 1.7f + 1));
     });
@@ -855,7 +859,7 @@ Buffer siren() {
         const size_t by = static_cast<size_t>(late * kRateF);
         for (size_t i = by; i < out.size(); ++i) out[i] += much * dry[i - by];
     }
-    return level(std::move(out), 0.55f);
+    return asLoud(std::move(out), 0.27f);
 }
 // Wood or hemp with weight on it, letting go a little at a time.
 Buffer strain(uint32_t seed, float length, float from, float to, float body, float fuzz) {
@@ -873,6 +877,21 @@ Buffer strain(uint32_t seed, float length, float from, float to, float body, flo
         return std::max(0.0f, e) * (a.band + 0.7f * b.band + 0.35f * c.band);
     }), 0.34f);
 }
+Buffer creak(int k) {  // a pew, or a beam
+    Buffer out;
+    const float slow[3] = {0.42f, 0.55f, 0.40f};
+    lay(out, soften(slowed(recording("door", k), slow[k]), 1900), 0, 1.0f, 0.12f, 1.2f);
+    lay(out, strain(159 + static_cast<uint32_t>(k), 0.9f, 26, 44, 310, 0.15f), 0.1f, 0.12f);
+    return asLoud(std::move(out), 0.078f);
+}
+Buffer rope(uint32_t seed) {
+    const bool up = seed % 2 != 0;
+    Buffer out;
+    lay(out, soften(slowed(recording("cloth", up ? 0 : 1), up ? 0.50f : 0.38f), 3600), 0, 1.0f, 0.05f);
+    lay(out, soften(slowed(recording("door", up ? 2 : 1), 0.62f), 3000), 0.08f, 0.55f, 0.12f, 0.5f);
+    lay(out, strain(seed, 0.9f, up ? 60.0f : 44.0f, up ? 34.0f : 66.0f, 620, 0.8f), 0.05f, 0.18f);
+    return asLoud(std::move(out), 0.080f);
+}
 Buffer knock(uint32_t seed) {  // an empty box against a beam, and once more as it settles
     Noise n(seed);
     Filter box, beam, edge;
@@ -888,23 +907,15 @@ Buffer knock(uint32_t seed) {  // an empty box against a beam, and once more as 
 // Somebody small, running past with nothing on their feet, on boards and then on grass.
 Buffer feet(uint32_t seed) {
     Noise n(seed);
-    Filter heel, board, slap;
-    std::vector<float> at, how;
-    for (float t = 0.10f; t < 2.3f; t += n.range(0.185f, 0.225f)) at.push_back(t), how.push_back(n.range(0.7f, 1.0f));
-    return level(soften(make(2.7f, [&](float t) {
-        float hit = 0, flat = 0;
-        for (size_t k = 0; k < at.size(); ++k) {
-            const float u = t - at[k];
-            if (u < 0 || u > 0.16f) continue;
-            hit += how[k] * std::exp(-u * 75) * std::min(1.0f, u * 900);
-            flat += how[k] * std::exp(-u * 42) * std::min(1.0f, u * 260);
-        }
-        const float x = n.next(), wood = ss01((1.5f - t) / 0.5f), pass = std::sin(kPi * std::min(1.0f, t / 2.6f));
-        heel.run(x * hit, 118, 3.5f);
-        board.run(x * hit, 255, 4.5f);
-        slap.run(x * flat, 760, 1.3f);
-        return (0.35f + 0.65f * pass) * (1.1f * heel.band + 0.8f * wood * board.band + 0.32f * slap.band);
-    }), 2600), 0.5f);
+    Buffer out;
+    int k = static_cast<int>(seed);
+    for (float t = 0.10f; t < 2.3f; t += n.range(0.205f, 0.250f), ++k) {
+        const float how = n.range(0.7f, 1.0f) * (0.35f + 0.65f * std::sin(kPi * t / 2.6f)), wood = ss01((1.5f - t) / 0.5f), light = n.range(1.05f, 1.25f);
+        lay(out, soften(slowed(recording("sole", k), light), 3000), t, 0.8f * how);
+        lay(out, soften(slowed(recording("hard", k), 0.95f * light), 1600), t, 0.55f * wood * how);
+        lay(out, soften(slowed(recording("earth", k, 5), 1.15f * light), 3000), t, (1 - wood) * how, 0, 0.12f);
+    }
+    return asLoud(std::move(out), 0.107f);
 }
 // Dry wood in a hearth: the draught, small cracks close together, and now and then a log that settles.
 Buffer hearth() {
@@ -948,13 +959,22 @@ Buffer swell() {
         return e * (x + 0.9f * f.band);
     }), 0.6f);
 }
-Buffer cloth() {
-    Noise n(38);
-    Filter f;
-    return level(make(0.6f, [&](float t) {
-        f.run(n.next(), 900 + 700 * std::sin(t * 9), 0.8f);
-        return f.band * (bump(t, 0.12f, 0.07f) + 0.7f * bump(t, 0.36f, 0.09f));
-    }), 0.22f);
+// Wool, moving: a lot of very small creases, and the weight of a sleeve under them.
+Buffer cloth(int k) {
+    Noise n(180 + k);
+    Filter crease, nap;
+    float crackle = 0;
+    const float again = n.range(0.30f, 0.42f);
+    Buffer out = make(0.75f, [&, again](float t) {
+        const float e = bump(t, 0.13f, 0.09f) + 0.7f * bump(t, again, 0.11f);
+        if (n.next() > 0.97f) crackle = n.range(0.3f, 1.0f);
+        crackle *= 0.992f;
+        crease.run(crackle * n.next(), 1300 + 600 * e, 0.8f);
+        nap.run(n.next(), 800, 0.5f);
+        return e * (crease.band + 0.30f * nap.band);
+    });
+    lay(out, without(soften(slowed(recording("cloth", k), 0.80f), 3600), 260), 0.05f, 0.35f, 0.04f);
+    return asLoud(soften(std::move(out), 5200), 0.060f);
 }
 Buffer metal() {
     Noise n(39);
@@ -1010,7 +1030,8 @@ struct Audio::Impl {
         float pitch = 1, gain = 1;
         bool placed = false, stopping = false;
         glm::vec3 at{0};
-        float l = -1, r = -1, muffle = 0;
+        float lean = 0;  // which foot
+        float l = -1, r = -1;
     };
     struct Speech {
         Buffer buf;
@@ -1027,7 +1048,7 @@ struct Audio::Impl {
     std::mutex lock;
     std::vector<Speech> speeches;
     bool held = false;
-    float duck = 1, open = 0, spoken = 1, spokenNow = 1;
+    float duck = 1, quiet = 1, open = 0, spoken = 1, spokenNow = 1;
     float wet[2][2] = {{0, 0}, {0, 0}};
     std::atomic<float> mouth{0};
     std::vector<Buffer> once[static_cast<int>(Sound::Count)];
@@ -1044,7 +1065,7 @@ struct Audio::Impl {
     float volume = 0.8f, volumeNow = 0, weather = 1, weatherNow = 1;
     uint64_t clock = 0;
     ma_device device{};
-    bool running = false;
+    bool running = false, otherFoot = false;
 
     std::vector<Buffer>& bank(Sound s) { return once[static_cast<int>(s)]; }
     void add(Sound s, float gain, float pitch, bool placed, glm::vec3 at) {
@@ -1061,6 +1082,7 @@ struct Audio::Impl {
         v.pitch = pitch;
         v.placed = placed;
         v.at = at;
+        if (s <= Sound::StepStone) otherFoot = !otherFoot, v.lean = otherFoot ? 0.10f : -0.10f;
         voices.push_back(v);
     }
     // Adds one block of speech: dry to the listener, and what the room gets of it.
@@ -1116,7 +1138,9 @@ struct Audio::Impl {
         const bool speaking = std::any_of(speeches.begin(), speeches.end(), [](const Speech& s) { return !s.leaving; });
         if (!speaking) open *= 0.5f;
         mouth = std::min(1.0f, open * 4.6f);
-        duck += ((speaking ? 0.62f : 1.0f) - duck) * std::min(1.0f, static_cast<float>(frames) / (0.35f * kRateF));  // the weather steps back while somebody talks
+        const float settle = std::min(1.0f, static_cast<float>(frames) / (0.35f * kRateF));
+        duck += ((speaking ? 0.62f : 1.0f) - duck) * settle;  // the weather steps back while somebody talks
+        quiet += ((speaking ? 0.52f : 1.0f) - quiet) * settle;  // and whatever hums, laps, breathes or sings, further
     }
     void mix(float* out, int frames) {
         spokenNow += (spoken - spokenNow) * std::min(1.0f, static_cast<float>(frames) / (0.12f * kRateF));
@@ -1128,10 +1152,11 @@ struct Audio::Impl {
         else mouth = 0;
         const auto at = [this](const Buffer& b, uint64_t shift = 0) { return b[(clock + shift) % b.size()]; };
         for (Voice& v : voices) {  // where each voice sits, once a block
-            float l = v.gain, r = v.gain;
+            const float under = 0.45f + 0.55f * quiet;  // a page can turn while somebody talks, only not over them
+            float l = v.gain * under * (1 - v.lean), r = v.gain * under * (1 + v.lean);
             if (v.placed) {
                 const glm::vec3 d = v.at - ear;
-                const float dist = glm::length(d), g = v.gain * 1.6f / (1.6f + dist);
+                const float dist = glm::length(d), g = v.gain * under * 1.6f / (1.6f + dist);
                 const float pan = dist > 1e-3f ? glm::dot(d / dist, right) * std::min(1.0f, dist) * 0.8f : 0.0f;
                 l = g * std::sqrt(0.5f * (1 - pan)) * 1.414f;
                 r = g * std::sqrt(0.5f * (1 + pan)) * 1.414f;
@@ -1178,9 +1203,9 @@ struct Audio::Impl {
             const float wl = reverb.run(0, (l + room[2 * i]) * 0.5f), wr = reverb.run(1, (r + room[2 * i + 1]) * 0.5f);
             l += wl * air;
             r += wr * air;
-            const float diner = duck * (now.juke * at(jukeBuf) + now.grill * at(grillBuf));
+            const float diner = quiet * (now.juke * at(jukeBuf) + now.grill * at(grillBuf));
             throughWall += (diner - throughWall) * 0.045f;  // only the low notes get out
-            const float mono = diner + now.wall * (throughWall - diner) + kAir * (now.drone * at(droneBuf) + now.well * at(wellBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf)) + now.line * at(lineBuf) + now.hearth * at(hearthBuf);
+            const float mono = diner + now.wall * (throughWall - diner) + quiet * kAir * (now.drone * at(droneBuf) + now.well * at(wellBuf) + now.water * at(waterBuf) + now.buzz * at(buzzBuf)) + now.line * at(lineBuf) + quiet * now.hearth * at(hearthBuf);
             const float blow = duck * kWind * weatherNow * now.wind, pour = duck * kRain * weatherNow * now.rain;
             l += blow * at(windL) + pour * at(rainBuf) + mono;
             r += blow * at(windR) + pour * at(rainBuf, 7 * kRate) + mono;
@@ -1216,7 +1241,7 @@ void Audio::start(bool device) {
     m.grillBuf = grill();
     m.hearthBuf = hearth();
     m.lakeBuf = lakebed();
-    for (int k = 0; k < 4; ++k) {
+    for (int k = 0; k < 5; ++k) {
         m.bank(Sound::StepMud).push_back(stepMud(k));
         m.bank(Sound::StepSilt).push_back(stepSilt(k));
         m.bank(Sound::StepSplash).push_back(splash(k));
@@ -1227,14 +1252,14 @@ void Audio::start(bool device) {
     }
     m.bank(Sound::Groan) = {groan(90), groan(91)};
     m.bank(Sound::Click) = {click()};
-    m.bank(Sound::Page) = {page()};
+    m.bank(Sound::Page) = {page(0), page(1), page(2)};
     m.bank(Sound::Pencil) = {pencil()};
     m.bank(Sound::Ring) = {ringing()};
-    m.bank(Sound::PickUp) = {clunk(40, 1.2f)};
-    m.bank(Sound::HangUp) = {clunk(41, 0.9f)};
+    m.bank(Sound::PickUp) = {handset(false)};
+    m.bank(Sound::HangUp) = {handset(true)};
     m.bank(Sound::Laugh) = {laugh()};
     m.bank(Sound::Swell) = {swell()};
-    m.bank(Sound::Cloth) = {cloth()};
+    m.bank(Sound::Cloth) = {cloth(0), cloth(1), cloth(2)};
     m.bank(Sound::Metal) = {metal()};
     m.bank(Sound::Bell) = {bell()};
     m.bank(Sound::Car) = {car()};
@@ -1243,14 +1268,14 @@ void Audio::start(bool device) {
     m.bank(Sound::Drawer) = {drawer()};
     m.bank(Sound::SignOff) = {signOff()};
     m.bank(Sound::ShopBell) = {shopBell()};
-    m.bank(Sound::China) = {china(62), china(63)};
+    m.bank(Sound::China) = {china(0), china(1), china(2)};
     m.bank(Sound::Pour) = {pour()};
     m.bank(Sound::RunOut) = {runOut()};
     m.bank(Sound::Engine) = {engine()};
     m.bank(Sound::CarDoor) = {carDoor()};
-    m.bank(Sound::Door) = {hinges(53, 1.5f, 52, 1.0f, 0.6f)};
-    m.bank(Sound::IronDoor) = {hinges(54, 2.4f, 27, 0.62f, 1.6f)};
-    m.bank(Sound::Keys) = {keys()};
+    m.bank(Sound::Door) = {door()};
+    m.bank(Sound::IronDoor) = {ironDoor()};
+    m.bank(Sound::Keys) = {keys(0), keys(1)};
     m.bank(Sound::KeyTurn) = {lock(true)};
     m.bank(Sound::KeyStuck) = {lock(false)};
     m.bank(Sound::Drag) = {drag(140), drag(141)};
@@ -1261,10 +1286,10 @@ void Audio::start(bool device) {
     m.bank(Sound::Gasp) = {gasp()};
     m.bank(Sound::Church) = {church()};
     m.bank(Sound::Siren) = {siren()};
-    m.bank(Sound::Rope) = {strain(155, 0.9f, 60, 34, 620, 0.8f), strain(156, 1.1f, 44, 66, 560, 0.8f)};
+    m.bank(Sound::Rope) = {rope(155), rope(156)};
     m.bank(Sound::Knock) = {knock(157), knock(158)};
     m.bank(Sound::Feet) = {feet(172), feet(173), feet(174)};
-    m.bank(Sound::Creak) = {strain(159, 1.3f, 26, 48, 310, 0.15f), strain(160, 0.9f, 58, 31, 370, 0.15f), strain(166, 1.7f, 20, 38, 260, 0.15f)};
+    m.bank(Sound::Creak) = {creak(0), creak(1), creak(2)};
     if (!device) return;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32;

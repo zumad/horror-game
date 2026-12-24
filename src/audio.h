@@ -1,4 +1,4 @@
-// Every sound is synthesized at start-up and mixed here, but for the footsteps and the voices.
+// Every sound is built at start-up, from short recordings or from nothing, and mixed here. The voices are recordings too.
 #pragma once
 #include <memory>
 #include <string>
