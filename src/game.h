@@ -133,6 +133,7 @@ public:
     void letGo() { leaning_ = false; }
     void leanOn(const Thing& t) { leaning_ = true, toRead_ = false, leanedOn_ = t; }  // without a word
     void face(float yaw, float pitch) { yaw_ = yaw, pitch_ = pitch; }
+    void lookAt(glm::vec3 p);  // from where he stands
     void stand(glm::vec2 at);  // somewhere else, while he can't see
     void show(const std::string& id);  // as if he had just used it
     void aside(const std::string& id);

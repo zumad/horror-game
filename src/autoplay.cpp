@@ -774,9 +774,8 @@ void playPostOffice(Player& p) {
     p.shot("right-number");
     p.press(&Input::use);
     if (!h.open()) p.stuck("the drawer did not open");
-    p.wait(0.8f);
+    p.wait(2.3f);
     p.shot("drawer");
-    p.wait(1.5f);
     p.examine("register", true);
     p.examine("schoolkey");
     if (g.story().stage() != Stage::Reasoning) p.stuck("every fact is found but the notebook has no sentence");

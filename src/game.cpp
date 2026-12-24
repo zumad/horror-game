@@ -385,6 +385,11 @@ void Game::jot(const std::string& note) {
     audio_.play(Sound::Pencil, 0.55f);
 }
 
+void Game::lookAt(vec3 p) {
+    const vec3 to = glm::normalize(p - vec3(at_.x, height_ + kEye, at_.y));
+    face(std::atan2(-to.x, -to.z), std::asin(to.y));
+}
+
 vec2 Game::onScreen(vec3 p, float width) const {
     const vec3 side = glm::normalize(glm::cross(view_.forward, vec3(0, 1, 0))), up = glm::cross(side, view_.forward), to = p - view_.eye;
     const float by = Ui::height() / 2 / std::tan(view_.fov / 2) / std::max(glm::dot(to, view_.forward), 0.01f);

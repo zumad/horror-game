@@ -160,6 +160,9 @@ void PostOffice::tryDrawer(Game& g) {
     for (int k = 0; k < 5; ++k) set[k] = wheel(k);
     if (std::equal(set, set + 5, drawerNumber().begin())) {
         open_ = true;
+        dialing_ = false;
+        g.letGo();  // he makes room for it, and looks at what is in it
+        g.lookAt(inDrawer(vec3(0, 0, kSlide) + 0.5f * (kRegister + kKey)));
         g.say({});
         g.audio().play(Sound::Dial, 0.8f, 0.7f);
         g.audio().play(Sound::Drawer, 0.8f, 1.1f);
