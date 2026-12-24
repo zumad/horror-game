@@ -46,7 +46,7 @@ bool Office::use(Game& g, const std::string& id) {
         return true;
     }
     if (id == "door" && state_ == State::Ready) {
-        g.say(g.story().examine("rain"));
+        g.remark(g.story().examine("rain"));
         return true;
     }
     if (id == "bottle") g.audio().playAt(Sound::Glass, place_.thing(id)->at, 0.6f);

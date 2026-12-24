@@ -108,7 +108,7 @@ bool PostOffice::use(Game& g, const std::string& id) {
     if (id == "schoolkey") {
         keyTaken_ = true;
         g.audio().play(Sound::Keys, 0.5f, 0.8f);
-        g.say(g.story().examine(id));
+        g.remark(g.story().examine(id));
         dropThing("schoolkey");
         return true;
     }

@@ -124,7 +124,7 @@ bool School::use(Game& g, const std::string& id) {
     if (id == "schooldoor") {
         if (wantsDoor_ || lake_ != Lake::Away) return true;
         g.audio().play(Sound::KeyTurn, 0.6f);
-        g.say(g.story().examine(id));
+        g.remark(g.story().examine(id));
         wantsDoor_ = true;
         return true;
     }

@@ -74,10 +74,10 @@ bool Gatehouse::use(Game& g, const std::string& id) {
             g.audio().playAt(Sound::KeyTurn, kStairAt, 0.9f);
             since_ = 0;
         } else if (state_ == State::Ringing) {
-            g.say(g.story().examine("ringing"));
+            g.remark(g.story().examine("ringing"));
         } else {
             g.audio().playAt(Sound::KeyStuck, kStairAt, 0.8f, key_ ? 1.0f : 0.8f);
-            g.say(g.story().examine(!key_ ? "stairdoor" : key_ == 4 ? "wrongfour" : "wrongkey"));
+            g.remark(g.story().examine(!key_ ? "stairdoor" : key_ == 4 ? "wrongfour" : "wrongkey"));
             g.hush(0.5f);
         }
         return true;

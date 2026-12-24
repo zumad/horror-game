@@ -80,7 +80,7 @@ bool Diner::use(Game& g, const std::string& id) {
             begin(place_.cold + vec3(0, 0.006f, 0), true, true);
             go(State::Glance);
         } else if (g.story().stage() == Stage::Solved) {
-            g.say(g.story().examine("lost"));
+            g.remark(g.story().examine("lost"));
         } else {
             g.notYet();
         }
