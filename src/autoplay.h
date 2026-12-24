@@ -3,6 +3,8 @@
 #pragma once
 #include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "game.h"
 
@@ -14,6 +16,9 @@ struct AutoplayOptions {
     std::string answer = "told";  // what the well is told: told, kept or false
     std::string shots;         // folder for pictures, empty for none
     std::string only;          // names of pictures with commas between, empty for all of them
+    std::vector<std::pair<glm::vec3, glm::vec3>> from;  // only pictures from these places, of what is there, and nothing is played
+    float after = 9;           // that many seconds into the scene
+    std::string at;            // or, when it is given, at the moment it would have taken the picture of this name
     std::string sound;         // a .wav of everything heard, empty for none
 
     // A player who does not do as he is told. Each of these fails the run when the game cannot be finished afterwards.

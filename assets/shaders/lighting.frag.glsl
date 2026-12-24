@@ -110,7 +110,7 @@ void main() {
         vec3 fr = f0 + (max(vec3(1.0 - g0.a), f0) - f0) * pow(1.0 - max(dot(n, v), 0.0), 5.0);
         sum += lit * fr * airSeen(p + n * 0.08, r) * smoothstep(0.12, 0.50, g0.a) * (1.0 - 0.6 * g0.a * (1.0 - g1.a)) * ao;
     }
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 10; ++i) {
         vec3 to = uGlowAt[i] - p;
         float d2 = dot(to, to);
         float here = uGlowSide[i] > 0.5 ? smoothstep(0.45, 0.55, house) * (1.0 - lit) : uGlowSide[i] < -0.5 ? smoothstep(0.55, 0.45, house) : 1.0 - lit;

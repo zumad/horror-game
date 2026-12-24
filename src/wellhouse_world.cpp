@@ -5,6 +5,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "barriers.h"
 #include "furniture.h"
 #include "ruins.h"
 #include "told.h"
@@ -33,6 +34,8 @@ vec3 restPoint(float along, float out, float y) {
 vec3 bezier(vec3 a, vec3 b, vec3 c, float t) {
     return a * (1 - t) * (1 - t) + b * 2.0f * t * (1 - t) + c * t * t;
 }
+// How far from the middle the fields end, on the left (-1) and on the right.
+float edgeX(float side, float z) { return 10.7f + 0.45f * std::sin(z * 0.11f + side); }
 }  // namespace
 
 // ---------------------------------------------------------------- heightmaps
@@ -578,19 +581,28 @@ void World::buildOutside() {
         Mesh m = stoneBlock(vec3(s * rng.range(1, 1.7f), s * rng.range(0.6f, 1), s * rng.range(1, 1.5f)), 0.75f, s * 0.25f, rng.next(), s > 0.3f ? 7 : 4);
         const vec2 q(x, z);
         const float base = ground.contains(q) ? groundAt(q) : broadGround(q);
-        solid.add(m.paint(M_STONE, vec3(g), 0.75f), place({x, base + s * 0.12f, z}, rng.range(0, 6)));
-        if (s > 0.3f) pillars.push_back({x, z, s * 0.6f});
+        solid.add(m.paint(M_STONE, vec3(g), 0.75f), place({x, base + s * (s > 0.42f ? 0.32f : 0.12f), z}, rng.range(0, 6)));
+        if (s > 0.42f) pillars.push_back({x, z, s * 0.6f});
     }
-    for (float side : {-1.0f, 1.0f})
-        for (float z = -34; z < 42; z += 0.42f) {
-            const float x = side * (11.6f + 0.9f * std::sin(z * 0.11f + side));
-            const float tall = ss(-0.35f, 0.3f, noise3(vec3(z * 0.17f, side, 0)));
-            for (int c = 0; c < static_cast<int>(1 + tall * 3.6f); ++c) {
-                const float g = rng.range(0.55f, 0.9f);
-                solid.add(stoneBlock({rng.range(0.4f, 0.65f), 0.27f, rng.range(0.36f, 0.55f)}, 0.5f, 0.07f, rng.next(), 5).paint(M_STONE, vec3(g), 0.7f),
-                          place({x + rng.range(-0.06f, 0.06f), groundAt({x, z}) + 0.08f + 0.24f * c, z}, rng.range(-0.3f, 0.3f), vec3(1), 0, rng.range(-0.1f, 0.1f)));
+    // Two farms met here: a stone wall down one side of the way, wire down the other, and the gate of Main Street at the top.
+    {
+        Barriers bars(*this, 61);
+        const auto edge = [](float side, float from, float to) {
+            Barriers::Way way;
+            const int n = std::max(1, static_cast<int>(std::abs(to - from) / 3));
+            for (int k = 0; k <= n; ++k) {
+                const float z = glm::mix(from, to, static_cast<float>(k) / static_cast<float>(n));
+                way.push_back({side * edgeX(side, z), z});
             }
-        }
+            return way;
+        };
+        const float gate = pathX(kNorth);
+        bars.wall(edge(-1, 43.2f, 14), 1.0f, true), bars.wire(edge(-1, 13.6f, -8)), bars.wall(edge(-1, -8.4f, kNorth), 1.0f, true);
+        bars.wire(edge(1, 43.2f, 20)), bars.wall(edge(1, 19.6f, 1), 1.0f, true), bars.wire(edge(1, 0.6f, kNorth));
+        bars.wall({{gate - 2.0f, kNorth}, {-10.6f, kNorth}}, 1.05f, true);
+        bars.wall({{gate + 2.0f, kNorth}, {10.6f, kNorth}}, 1.05f, true);
+        bars.ironGate({gate - 1.56f, kNorth}, {gate + 1.56f, kNorth}, 1.80f, 1.75f);
+    }
     std::function<void(vec3, vec3, float, float, int, uint32_t)> branch = [&](vec3 p, vec3 dir, float r, float len, int depth, uint32_t seed) {
         Rng b(seed);
         std::vector<vec3> way{p};
@@ -646,7 +658,8 @@ void World::buildOutside() {
         solid.add(stoneBlock({1.1f, 0.2f, 0.03f}, 0.2f, 0.006f, 620, 8).paint(M_WOOD, vec3(1.25f), 0.3f), at);
         decals.push_back({"MAIN STREET", at * place({-0.46f, -0.05f, 0.021f}), 0.115f, vec3(0.03f)});
     }
-    blocks.push_back({-40, 42.0f, 40, 60});
+    blocks.push_back({-40, 44.1f, 40, 60});
+    blocks.push_back({2.4f, 42.35f, 5.6f, 60});  // the stair he came down
 
     things.push_back({"prints", {pathX(36.4f), gy(pathX(36.4f), 36.4f), 36.4f}, 1.0f, 3.2f, {}, false, false});
     things.push_back({"door", {-1.0f, 1.1f, 4.75f}, 0.6f, 2.4f, {}, false, false});
@@ -754,8 +767,8 @@ vec2 World::walk(vec2 from, vec2 to, float r) const {
             p = best;
         }
     }
-    p.x = glm::clamp(p.x, -10.2f, 10.2f);
-    p.y = std::max(p.y, kNorth - 3.0f);
+    p.y = std::max(p.y, kNorth - 3.0f);  // Main Street has him before that
+    p.x = glm::clamp(p.x, -edgeX(-1, p.y) + r, edgeX(1, p.y) - r);  // the fences, in case a boulder should shove him through one
     return p;
 }
 

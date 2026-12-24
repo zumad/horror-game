@@ -6,6 +6,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "clutter.h"
+#include "barriers.h"
 #include "furniture.h"
 #include "util.h"
 
@@ -601,6 +602,16 @@ void GatehousePlace::buildYard() {
         solid.add(stoneBlock(vec3(s, s * 0.7f, s * 0.9f), 0.45f, s * 0.10f, 700 + k, 4).paint(M_STONE, vec3(g), 0.6f), place({p.x, kYard + 0.6f * std::max(0.0f, h + 0.4f), p.y}, rng.range(0, 6)));
     }
 
+    // The company's fence along the foot of the hill, and its gate, which he shut behind him.
+    {
+        Barriers bars(*this, 67);
+        bars.wire({{-6.15f, 2.7f}, {-6.25f, 10.6f}, {-4.9f, 11.35f}, {9.3f, 11.35f}}, 1.75f, "KEEP OUT  M.D.W.S.");
+        bars.wire({{-3.1f, 2.62f}, {-6.15f, 2.7f}}, 1.75f);
+        bars.pipeGate({9.55f, 8.05f}, {9.55f, 2.75f});
+        bars.pipeGate({9.55f, 8.75f}, {9.55f, 11.2f});
+        pillars.push_back({9.55f, 8.4f, 0.30f});
+    }
+
     // Where a walker cannot go.
     const float w = kWall;
     for (vec4 b : {vec4(-12, kZ, kDoor0 + 0.05f, kZ + w), vec4(kDoor1 - 0.05f, kZ, 64, kZ + w), vec4(-kX - w, -kZ - w, -kX, kZ + w), vec4(kX, -kZ - w, kX + w, kZ + w),
@@ -654,10 +665,6 @@ vec2 GatehousePlace::walk(vec2 from, vec2 to, float r) const {
         if (!stairOpen) shut(kStair0, kStair1, -kZ - 0.15f);
     }
     p.y = std::max(p.y, -8.6f);
-    if (p.y > kZ + kWall) {
-        p.x = glm::clamp(p.x, -5.9f, 9.2f);
-        p.y = std::min(p.y, 10.9f);
-    }
     return p;
 }
 

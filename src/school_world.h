@@ -13,7 +13,7 @@
 struct SchoolPlace : Place {
     static constexpr float kX = 3.6f, kBack = -4.9f, kFront = 4.2f, kWall = 0.19f, kHigh = 3.3f;  // inside its walls
     static constexpr float kDoorHalf = 0.55f, kDoorTop = 2.15f;
-    static constexpr float kSouth = 16.5f, kNorth = -19.0f;  // as far as he can walk
+    static constexpr float kSouth = 17.6f, kNorth = -19.0f;  // as far as he can walk
     static constexpr float kTable = 0.745f, kSeatZ = -3.80f;  // the table top, and where Howard's own middle is
     static constexpr float kColumns = 1.70f, kFrontRow = -1.25f, kBackRow = 0.55f;
     static constexpr float kLidY = 0.735f, kLidZ = -0.13f;    // the hinge, from the middle of a desk

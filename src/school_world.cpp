@@ -9,6 +9,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "clutter.h"
+#include "barriers.h"
 #include "furniture.h"
 #include "ruins.h"
 #include "util.h"
@@ -665,24 +666,17 @@ void SchoolPlace::buildOutside() {
         }
         return;
     }
-    const auto wall = [&](vec2 a, vec2 b, float high) {
-        const float len = glm::distance(a, b), yaw = std::atan2(-(b.y - a.y), b.x - a.x);
-        for (float t = 0; t < len; t += 0.43f) {
-            const vec2 p = glm::mix(a, b, t / len);
-            const float tall = high * (0.75f + 0.45f * noise3(vec3(p * 0.6f, 3)));
-            for (int c = 0; c * 0.23f < tall; ++c) {
-                const float g = rng.range(0.55f, 0.95f);
-                solid.add(stoneBlock({rng.range(0.40f, 0.58f), 0.25f, rng.range(0.34f, 0.46f)}, 0.45f, 0.06f, rng.next(), 5).paint(M_STONE, vec3(g, g, g * 0.95f), 0.65f), place(on(p.x, p.y) + vec3(rng.range(-0.04f, 0.04f), 0.02f + 0.22f * c, 0), yaw + rng.range(-0.12f, 0.12f), vec3(1), 0, rng.range(-0.06f, 0.06f)));
-            }
-            for (int k = 0; k < 2; ++k) hangWeed(solid, on(p.x + rng.range(-0.2f, 0.2f), p.y + rng.range(-0.2f, 0.2f)) + vec3(p.x < 0 ? 0.2f : -0.2f, tall + 0.08f, 0), rng.range(0.15f, 0.5f), rng.range(0.03f, 0.06f), rng.next());
-            pillars.push_back({p.x, p.y, 0.30f});
-        }
-    };
-    // The street comes up to the door and bends round the school to the right.
-    wall({-5.0f, 17.5f}, {-5.0f, 5.6f}, 0.95f);
-    wall({5.2f, 18.0f}, {9.2f, 8.8f}, 0.85f);
-    wall({9.4f, 7.0f}, {9.4f, -19.5f}, 0.90f);
-    wall({4.6f, -9.0f}, {4.2f, -19.5f}, 0.70f);
+    // The street comes up to the door and bends round the school to the right. The yard had a fence of its own,
+    // and an elm has come down over the road he came by.
+    Barriers bars(*this, 47);
+    bars.fallen({-4.6f, 17.5f}, {5.0f, 17.0f}, 0.42f);
+    bars.thorn({{-0.6f, 17.05f}, {5.1f, 16.7f}}, 0.95f);  // its top, and what has grown up through it
+    bars.wall({{-5.0f, 18.2f}, {-5.0f, 5.9f}}, 1.05f, true);
+    bars.pickets({{-5.2f, 5.6f}, {-9.0f, 5.6f}, {-9.0f, -7.4f}}, vec3(1.05f, 1.02f, 0.94f), 0.12f);
+    bars.wire({{-9.0f, -7.8f}, {-8.9f, -14.9f}});
+    bars.wall({{5.2f, 18.2f}, {9.4f, 8.6f}, {9.4f, -20.5f}}, 1.05f, true);
+    bars.wall({{4.6f, -9.0f}, {4.2f, -20.5f}}, 0.95f);
+    bars.rails({{4.0f, -15.0f}, {-8.7f, -15.0f}});
     // A swing with one rope, a pump, a woodpile that never got burned.
     {
         const vec3 p = on(-3.3f, 9.4f), top = p + vec3(0, 2.55f, 0);
@@ -812,7 +806,7 @@ vec2 SchoolPlace::walk(vec2 from, vec2 to, float r) const {
         }
         p = best;
     }
-    if (!house(p)) p = {glm::clamp(p.x, -8.5f, 9.0f), glm::clamp(p.y, kNorth, south)};
+    if (!house(p)) p.y = glm::clamp(p.y, kNorth, south);
     return p;
 }
 

@@ -79,7 +79,7 @@ struct Place {
     glm::vec3 start{0};              // x, yaw, z
     glm::vec3 lamp{0};               // a far lamp, valley only
     std::vector<glm::vec4> lights;   // far windows: x, y, z, how red
-    std::vector<Glow> glows;         // soft light with no shadows, at most six
+    std::vector<Glow> glows;         // soft light with no shadows, at most ten
 
     // The one great light, with shadows that never move. w = 0: a direction,
     // 1: a position far off, 2: a position close by.

@@ -459,7 +459,7 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uHouseHalf", w.houseHalf);
     s.set("uWindow", w.window);
     s.set("uWindowZ", w.windowZ);
-    for (size_t k = 0; k < 6; ++k) {
+    for (size_t k = 0; k < 10; ++k) {
         const Glow g = k < w.glows.size() ? w.glows[k] : Glow{vec3(0), vec3(0)};
         s.set(("uGlowAt[" + std::to_string(k) + "]").c_str(), g.at);
         s.set(("uGlowColor[" + std::to_string(k) + "]").c_str(), g.keyed ? g.color * v.key : g.color);

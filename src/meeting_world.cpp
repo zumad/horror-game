@@ -7,6 +7,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "barriers.h"
 #include "furniture.h"
 #include "ruins.h"
 #include "util.h"
@@ -607,17 +608,24 @@ void MeetingPlace::buildYard() {
             pillars.push_back({p.x, p.y, 0.30f});
         }
     };
-    wall({-8.3f, 12.5f}, {-8.3f, -10.5f}, 0.80f);
-    wall({-8.3f, 12.5f}, {-1.4f, 14.0f}, 0.80f);
-    wall({-1.4f, 14.0f}, {-1.6f, 22.8f}, 0.80f);
-    wall({5.0f, 22.8f}, {5.4f, 12.8f}, 0.75f);
-    wall({5.4f, 12.8f}, {9.9f, 5.0f}, 0.75f);
-    wall({9.9f, 5.0f}, {9.9f, -12.0f}, 0.80f);
-    wall({9.9f, -12.0f}, {5.9f, -30.0f}, 0.75f);
-    wall({5.9f, -30.0f}, {5.9f, -36.5f}, 0.75f);
-    wall({-8.3f, -10.5f}, {4.0f, -13.5f}, 0.70f);
-    wall({4.0f, -13.5f}, {0.4f, -28.5f}, 0.70f);
-    wall({0.4f, -28.5f}, {0.2f, -36.5f}, 0.70f);
+    if (!high_) {
+        Barriers bars(*this, 53);
+        bars.farmGate({-1.45f, 22.7f}, {4.75f, 22.7f});
+        bars.wall({{-1.6f, 23.0f}, {-1.4f, 14.0f}, {-8.3f, 12.5f}, {-8.3f, -10.5f}, {4.0f, -13.5f}, {0.4f, -28.5f}, {0.2f, -37.5f}}, 1.0f, true);
+        bars.wall({{5.0f, 23.0f}, {5.4f, 12.8f}, {9.9f, 5.0f}, {9.9f, -12.0f}, {5.9f, -30.0f}, {5.9f, -37.5f}}, 1.0f, true);
+    } else {
+        wall({-8.3f, 12.5f}, {-8.3f, -10.5f}, 0.80f);
+        wall({-8.3f, 12.5f}, {-1.4f, 14.0f}, 0.80f);
+        wall({-1.4f, 14.0f}, {-1.6f, 22.8f}, 0.80f);
+        wall({5.0f, 22.8f}, {5.4f, 12.8f}, 0.75f);
+        wall({5.4f, 12.8f}, {9.9f, 5.0f}, 0.75f);
+        wall({9.9f, 5.0f}, {9.9f, -12.0f}, 0.80f);
+        wall({9.9f, -12.0f}, {5.9f, -30.0f}, 0.75f);
+        wall({5.9f, -30.0f}, {5.9f, -36.5f}, 0.75f);
+        wall({-8.3f, -10.5f}, {4.0f, -13.5f}, 0.70f);
+        wall({4.0f, -13.5f}, {0.4f, -28.5f}, 0.70f);
+        wall({0.4f, -28.5f}, {0.2f, -36.5f}, 0.70f);
+    }
     // The burying ground. Most of the stones went up to the ridge with whoever was under them.
     const vec2 left[] = {{-7.55f, -5.9f}, {-6.15f, 5.4f}, {-7.45f, 1.9f}, {-6.10f, -1.6f}};
     for (vec2 s : left) {

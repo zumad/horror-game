@@ -6,6 +6,8 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "barriers.h"
+#include "clutter.h"
 #include "furniture.h"
 #include "ruins.h"
 #include "told.h"
@@ -553,25 +555,12 @@ void StreetPlace::buildPostOffice() {
 void StreetPlace::buildLots() {
     Rng rng(29);
     const auto on = [&](float x, float z, float sink = 0) { return vec3(x, groundAt({x, z}) - sink, z); };
-    // Dry stone, with gaps where people went in.
-    const auto wall = [&](vec2 a, vec2 b, float high) {
-        const float len = glm::distance(a, b), yaw = std::atan2(-(b.y - a.y), b.x - a.x);
-        for (float t = 0; t < len; t += 0.43f) {
-            const vec2 p = glm::mix(a, b, t / len);
-            const float tall = high * (0.75f + 0.45f * noise3(vec3(p * 0.6f, 3)));
-            for (int c = 0; c * 0.23f < tall; ++c) {
-                const float g = rng.range(0.55f, 0.95f);
-                solid.add(stoneBlock({rng.range(0.40f, 0.58f), 0.25f, rng.range(0.34f, 0.46f)}, 0.45f, 0.06f, rng.next(), 5).paint(M_STONE, vec3(g, g, g * 0.95f), 0.65f), place(on(p.x, p.y) + vec3(rng.range(-0.04f, 0.04f), 0.02f + 0.22f * c, 0), yaw + rng.range(-0.12f, 0.12f), vec3(1), 0, rng.range(-0.06f, 0.06f)));
-            }
-            // Gray weed, like fur on it.
-            for (int k = 0; k < 3; ++k) hangWeed(solid, on(p.x + rng.range(-0.2f, 0.2f), p.y + rng.range(-0.2f, 0.2f)) + vec3((p.x < 0 ? 0.20f : -0.20f), tall + 0.08f, 0), rng.range(0.15f, 0.55f), rng.range(0.03f, 0.07f), rng.next());
-            pillars.push_back({p.x, p.y, 0.30f});
-        }
-    };
+    Barriers bars(*this, 31);
     const auto stoop = [&](float side, float front, float z, float y) {
         solid.add(stoneBlock({1.05f, 0.24f, 1.5f}, 0.14f, 0.02f, rng.next(), 8).paint(M_STONE, vec3(0.9f), 0.6f), place({side * (front - 0.45f), y - 0.13f, z}));
         solid.add(stoneBlock({0.42f, 0.20f, 1.3f}, 0.14f, 0.02f, rng.next(), 7).paint(M_STONE, vec3(0.8f), 0.7f), place({side * (front - 1.12f), y - 0.30f, z}));
-        blocks.push_back(side > 0 ? vec4(front - 0.95f, z - 0.75f, front + 0.4f, z + 0.75f) : vec4(-front - 0.4f, z - 0.75f, -front + 0.95f, z + 0.75f));
+        const auto deck = [&](float from, float to, float half, float top) { decks_.push_back({side > 0 ? vec4(front - to, z - half, front - from, z + half) : vec4(-front + from, z - half, -front + to, z + half), top}); };
+        deck(-0.2f, 0.97f, 0.75f, y - 0.01f), deck(0.97f, 1.33f, 0.65f, y - 0.20f);
     };
     const auto stands_ = [&](const Framed& f, float side, float front, float y, float first) {
         const float z0 = side < 0 ? first - f.w : first, z1 = z0 + f.w;
@@ -601,7 +590,7 @@ void StreetPlace::buildLots() {
         solid.add(chair(false), place({front - 0.45f, y, first + 1.6f}, -PI / 2 + 0.4f, vec3(1), 0, 0.0f));
     }
     // ---- and a wall between him and his brother
-    wall({5.9f, 5.3f}, {5.9f, 3.1f}, 1.35f);
+    bars.wall({{6.55f, 6.1f}, {5.95f, 5.8f}, {5.9f, 2.4f}, {6.5f, 2.1f}}, 1.20f, true);
     for (float x = 6.3f; x < 12; x += 0.43f)
         for (int c = 0; c < 6; ++c) {
             const float g = rng.range(0.55f, 0.95f);
@@ -682,7 +671,14 @@ void StreetPlace::buildLots() {
         solid.add(box({2.7f, 0.42f, 0.03f}, 0.006f).paint(M_WOOD, vec3(0.16f, 0.13f, 0.11f), 0.4f), board);
         decals.push_back({"SMITH & FARRIER", board * place({-1.17f, -0.08f, 0.017f}), 0.20f, vec3(0.70f, 0.64f, 0.50f)});
         look("forge", vec3(at * vec4(a + vec3(0, 0.75f, 0), 1)), 0.8f, 4.4f);
-        stands_(f, 1, front, y, first);
+        // He can go in: the front of it was never more than two doors, and they are gone.
+        const float z1 = first + w, back = front + d;
+        for (vec4 b : {vec4(front - 0.1f, first - 0.1f, front + 0.22f, first + 1.3f), vec4(front - 0.1f, first + 5.9f, front + 0.22f, z1 + 0.1f), vec4(front, first - 0.1f, back, first + 0.2f), vec4(front, z1 - 0.2f, back, z1 + 0.1f), vec4(back - 0.2f, first, back + 0.1f, z1),
+                       vec4(back - 1.45f, first + 1.8f, back, first + 3.75f), vec4(back - 1.95f, first + 4.15f, back, first + 5.1f), vec4(front - 0.62f, first + 5.95f, front, first + 7.1f)})
+            blocks.push_back(b);
+        pillars.push_back({front + 1.35f, first + 3.5f, 0.30f}), pillars.push_back({front + 2.6f, first + 1.75f, 0.36f});
+        for (vec4 b : {vec4(front, first, front + 0.2f, first + 1.3f), vec4(front, first + 5.9f, front + 0.2f, z1), vec4(front, first, back, first + 0.2f), vec4(front, z1 - 0.2f, back, z1), vec4(back - 0.2f, first, back, z1)})
+            walls_.push_back({{b.x, y - 0.6f, b.y}, {b.z, y + f.high, b.w}, vec3(0.2f)});
     }
 
     // ---- on the left: a step, a chimney, and a front door in its frame with no house behind it
@@ -702,7 +698,12 @@ void StreetPlace::buildLots() {
         solid.add(bedstead(), place(bed, 0.4f, vec3(1), 0.05f, -0.06f));
         for (int k = 0; k < 26; ++k) solid.add(box({rng.range(0.8f, 2.8f), 0.03f, 0.14f}).paint(M_WOOD, kGrayWood * rng.range(0.5f, 1.0f), 0.7f), place(on(-rng.range(7.2f, 11.5f), rng.range(5.4f, 12.2f)) + vec3(0, 0.03f, 0), rng.range(0, 6), vec3(1), rng.range(-0.1f, 0.1f), rng.range(-0.1f, 0.1f)));
         stoop(-1, front, z, y);
-        blocks.push_back({-12, 5.6f, -front + 0.2f, 12.4f});
+        // Through the door and into the yard. What was the house lies along the back of it.
+        for (float jamb : {z - 0.52f, z + 0.52f}) pillars.push_back({-front, jamb, 0.12f});
+        pillars.push_back({-9.6f, 8.0f, 0.55f});
+        for (float t : {-0.6f, 0.0f, 0.6f}) pillars.push_back({-9.2f + 0.4f * t, 6.3f + t, 0.40f});
+        bars.heap({-11.9f, 9.0f}, {1.1f, 3.9f}, 1.25f);
+        bars.pickets({{-6.6f, 12.7f}, {-12.0f, 12.7f}}, kCream * 0.7f, 0.12f);
         walls_.push_back({vec3(-front - 0.1f, y, z - 0.6f), vec3(-front + 0.1f, y + 2.3f, z + 0.6f), vec3(0.2f)});
         look("nohouse", {-front + 0.05f, y + 1.1f, z}, 0.7f, 2.6f);
     }
@@ -734,7 +735,7 @@ void StreetPlace::buildLots() {
         }
         for (float z : {z0 + 1.25f, z0 + 3.95f}) block(solid, {x1 - 0.55f, deep, z - 0.02f}, {x1 - 0.24f, deep + 1.5f, z + 0.02f}, M_WOOD, kDarkWood * 1.2f, 0.6f);
         solid.add(chimney(5.0f, 913, 5), place({x1 + 0.4f, top - 0.25f, z1 - 1.0f}, -PI / 2));
-        blocks.push_back({x0 - 0.75f, z0 - 0.4f, x1 + 1, z1 + 0.4f});
+        blocks.push_back({x0 - 0.35f, z0 - 0.4f, x1 + 1, z1 + 0.4f});
         look("jars", {x1 - 0.4f, deep + 0.85f, z0 + 2.6f}, 1.1f, 8.0f);
     }
     // ---- the parsonage, above the post office, nearly whole
@@ -760,18 +761,31 @@ void StreetPlace::buildLots() {
         for (float s : {-1.0f, 1.0f}) slab(h, {s * 0.19f - 0.10f, 0, 0.40f}, {0.2f, 0, 0}, {0, 0.45f, 0}, 0.02f, M_WOOD, kWhite * 0.7f);
         for (float s : {-1.0f, 1.0f}) slab(h, {s * 0.40f, 0.38f, -0.48f}, {0, 0, 0.96f}, {-s * 0.42f, 0.30f, 0}, 0.025f, M_WOOD, kDarkWood);
         solid.add(h, place(k, PI / 2 - 0.2f));
+        pillars.push_back({k.x, k.z, 0.42f});
         look("kennel", k + vec3(0.1f, 0.3f, 0), 0.5f, 2.6f);
     }
 
-    // ---- stone walls along the way
-    wall({-5.9f, 29.5f}, {-5.9f, 13.0f}, 0.95f);
-    wall({5.9f, 29.5f}, {5.9f, 23.5f}, 0.90f);
-    wall({5.9f, 16.6f}, {5.9f, 13.8f}, 0.85f);
-    wall({-5.9f, 5.0f}, {-5.9f, -9.6f}, 0.75f);
-    wall({5.9f, -6.2f}, {5.9f, -10.8f}, 0.9f);
-    wall({-5.9f, -18.2f}, {-5.9f, -20.4f}, 0.8f);
-    wall({-5.9f, -29.6f}, {-5.9f, -40.0f}, 0.85f);
-    wall({5.9f, -19.8f}, {5.9f, -40.0f}, 0.85f);
+    // ---- what shuts the street in, from the bottom up. Every lot had its own idea of a fence.
+    bars.ironGate({-1.56f, 31.2f}, {1.56f, 31.2f}, 1.80f);
+    bars.wall({{1.98f, 31.2f}, {5.9f, 31.2f}, {5.9f, 23.4f}}, 1.10f, true);
+    bars.ropes({{5.9f, 23.1f}, {6.25f, 22.6f}, {6.25f, 17.3f}, {5.9f, 16.9f}});
+    bars.wall({{5.9f, 16.6f}, {5.9f, 13.6f}, {6.6f, 13.35f}}, 1.05f, true);
+    bars.wall({{6.5f, -5.55f}, {5.9f, -5.8f}, {5.9f, -11.3f}, {6.6f, -11.65f}}, 1.10f, true);
+    bars.wall({{6.6f, -19.2f}, {5.9f, -19.6f}, {5.9f, -25.4f}}, 1.05f, true);
+    bars.farmGate({5.9f, -25.8f}, {5.9f, -28.8f});
+    bars.wall({{5.9f, -29.2f}, {5.9f, -40.0f}}, 1.05f, true);
+
+    bars.wall({{-1.98f, 31.2f}, {-5.9f, 31.2f}, {-5.9f, 26.6f}}, 1.10f, true);
+    bars.farmGate({-5.9f, 23.3f}, {-5.9f, 26.2f});
+    bars.wall({{-5.9f, 22.9f}, {-5.9f, 13.2f}, {-6.5f, 12.75f}}, 1.05f, true);
+    bars.wall({{-12.3f, 5.1f}, {-6.3f, 5.1f}, {-5.9f, 4.8f}, {-5.9f, 0.6f}}, 1.0f, true);
+    bars.pickets({{-5.9f, 0.2f}, {-5.9f, -5.7f}}, kCream * 0.8f, 0.14f);
+    bars.wall({{-5.9f, -6.0f}, {-5.9f, -10.15f}}, 1.0f, true);
+    bars.wall({{-5.9f, -17.95f}, {-5.9f, -20.1f}}, 1.0f, true);
+    bars.pickets({{-6.5f, -20.2f}, {-6.5f, -21.5f}}, kWhite * 0.8f, 0.10f);
+    bars.pickets({{-6.45f, -21.8f}, {-5.35f, -21.8f}, {-5.35f, -24.35f}}, kWhite * 0.8f, 0.12f);
+    bars.pickets({{-5.35f, -26.2f}, {-5.35f, -28.9f}, {-6.45f, -28.9f}}, kWhite * 0.8f, 0.16f);
+    bars.wall({{-6.5f, -29.25f}, {-5.9f, -29.6f}, {-5.9f, -40.0f}}, 1.05f, true);
 }
 
 void StreetPlace::buildClutter() {
@@ -817,7 +831,10 @@ void StreetPlace::buildClutter() {
         }
         solid.add(::wheel(0.60f, 14, M_IRON, vec3(0.8f)), at * place({-0.72f, 0.56f, -0.2f}, PI / 2));
         beam(solid, vec3(at * vec4(-0.75f, 0.56f, -0.2f, 1)), vec3(at * vec4(0.72f, 0.56f, -0.2f, 1)), 0.035f, M_IRON, vec3(0.8f));
-        blocks.push_back({4.1f, 25.4f, 6.0f, 28.4f});
+        for (int k = 0; k < 6; ++k) {
+            const vec4 p = at * vec4(0, 0, -0.75f + 0.3f * static_cast<float>(k), 1);
+            pillars.push_back({p.x, p.z, 0.62f});
+        }
     }
     for (vec3 b : {vec3(-5.1f, 3.6f, 1), vec3(5.0f, 15.2f, 1), vec3(4.7f, -8.2f, 0), vec3(-5.0f, -31.0f, 1), vec3(5.2f, -21.5f, 1)}) {
         const vec3 p = on(b.x, b.y, 0.08f);
@@ -1006,6 +1023,8 @@ void StreetPlace::build() {
 float StreetPlace::groundAt(vec2 p) const {
     if (inside({p.x, 0, p.y})) return std::max(silt.height(p), 0.0f);
     if (p.x >= kX1 && p.x < kX1 + kWall + 1.05f && std::abs(p.y - kDoorZ) < 0.95f) return -0.03f;
+    for (const Deck& d : decks_)
+        if (p.x > d.at.x && p.x < d.at.z && p.y > d.at.y && p.y < d.at.w) return d.y;
     return ground.contains(p) ? ground.height(p) : lie(p);
 }
 
@@ -1039,8 +1058,7 @@ vec2 StreetPlace::walk(vec2 from, vec2 to, float r) const {
             p = best;
         }
     }
-    if (p.x > kX1 + kWall || p.y > kZ1 || p.y < kZ0) p.x = glm::clamp(p.x, -kSide, kSide);
-    p.y = glm::clamp(p.y, kNorth, south);
+    p.y = glm::clamp(p.y, kNorth, south);  // up to where the next scene takes over, and down to the water when it has risen
     return p;
 }
 

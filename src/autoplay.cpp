@@ -35,6 +35,7 @@ struct Player {
     int count = 0;
     float stopAt = std::numeric_limits<float>::infinity();
     bool handled = false;  // his hands were on something a frame ago
+    bool looking = false;
 
     void tick(Input in = {}) {
         if (clock >= stopAt) throw Interrupted{};
@@ -72,7 +73,19 @@ struct Player {
     void wait(float seconds) {
         for (float t = 0; t < seconds; t += kDt) tick();
     }
+    void lookAround() {
+        looking = true;
+        for (const auto& [eye, at] : options.from) {
+            game.watch(eye, at);
+            wait(1.5f);
+            shot("from");
+        }
+    }
     void shot(const std::string& name) {
+        if (!options.from.empty() && !looking && name == options.at) {
+            lookAround();
+            throw Interrupted{};
+        }
         char number[16];
         std::snprintf(number, sizeof number, "%02d-", ++count);
         const bool wanted = options.only.empty() || ("," + options.only + ",").find("," + name + ",") != std::string::npos;
@@ -1114,10 +1127,10 @@ void playSchool(Player& p) {
     p.go({5.2f, -6.5f}, 0.5f);
     p.look({0, 8, -40});
     p.shot("up-the-hill");
-    p.go({0.5f, -9.5f}, 0.5f);
+    p.go({6.9f, -9.5f}, 0.5f);
     for (int k = 0; k < 900 && g.story().stage() != Stage::Left; ++k) {
         Input in;
-        p.turn({0, 6, -60}, in);
+        p.turn({6.8f, 6, -60}, in);
         in.move.y = 1;
         p.tick(in);
     }
@@ -1852,6 +1865,15 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
         }
     };
     try {
+        if (!options.from.empty()) {
+            start(options.scene);
+            try {
+                if (options.at.empty()) p.wait(options.after), p.lookAround();
+                else play(p, options.scene);
+            } catch (const Interrupted&) {
+            }
+            return 0;
+        }
         const bool wanders = options.interrupt > 0 || options.monkey;
         if (wanders) {  // some of a scene, then out of it and into another: nothing may be left behind
             try {

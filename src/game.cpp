@@ -540,6 +540,7 @@ void Game::compose(float dt) {
     view_.roll = 0.0045f * amount * std::sin(gait) + 0.03f * t * (mark.x > near.x ? 1.0f : -1.0f);
     view_.fov = 1.10f - 0.10f * t;
     view_.steady = vec3(1);
+    if (watching_) view_.eye = watchFrom_, view_.forward = glm::normalize(watchAt_ - watchFrom_), view_.roll = 0;
 
     const vec3 side = glm::normalize(glm::cross(view_.forward, vec3(0, 1, 0))), up = glm::cross(side, view_.forward);
     view_.torchPos = view_.eye + side * (0.17f + 0.008f * amount * std::sin(gait)) - up * (0.17f + 0.01f * amount * std::cos(2 * gait)) + view_.forward * 0.12f;
