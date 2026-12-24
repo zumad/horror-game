@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -518,11 +521,11 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
     } else if (name == "letter") {
         const float w = 820, h = 860, x = cx - w / 2, y = 40 + lift;
         ui.panel(Panel::Paper, x, y, w, h, {0.72f, 0.70f, 0.62f, t});
-        ui.text(Face::Sister, 44, x + w - 330, y + 76, "Worcester, Sept. 30", blue, Ink::Paper);
-        ui.text(Face::Sister, 50, x + 60, y + 140, "Dear Peg,", blue, Ink::Paper);
-        float ly = written(Face::Sister, 51, 55, x + 60, y + 204, "You write that you're all to go down to the well the last night and hand the place over, and after that none of you will mind leaving. I don't like it, Peg.", w - 116, blue);
-        ly = written(Face::Sister, 51, 55, x + 60, ly + 22, "I asked your Harry about his mother at the wedding and he said, who? He was smiling.", w - 116, blue);
-        written(Face::Sister, 51, 55, x + 60, ly + 22, "That whole town is always smiling. You used to cry at anything.", w - 116, blue);
+        ui.text(Face::Sister, 48, x + w - 330, y + 80, "Worcester, Sept. 30", blue, Ink::Paper);
+        ui.text(Face::Sister, 58, x + 60, y + 156, "Dear Peg,", blue, Ink::Paper);
+        float ly = written(Face::Sister, 58, 64, x + 60, y + 232, "You write that you're all to go down to the well the last night and hand the place over, and after that none of you will mind leaving. I don't like it, Peg.", w - 116, blue);
+        ly = written(Face::Sister, 58, 64, x + 60, ly + 24, "I asked your Harry about his mother at the wedding and he said, who? He was smiling.", w - 116, blue);
+        written(Face::Sister, 58, 64, x + 60, ly + 24, "That whole town is always smiling. You used to cry at anything.", w - 116, blue);
     } else if (name == "register") {
         const float w = 1400, h = 850, x = cx - w / 2, y = 30 + lift, half = w / 2;
         ui.panel(Panel::Flat, x - 14, y - 10, w + 28, h + 22, {0.05f, 0.035f, 0.03f, t});
@@ -530,13 +533,14 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
         ui.panel(Panel::Paper, x + half + 1, y, half - 1, h, {0.72f, 0.69f, 0.58f, t});
         ui.text(Face::Type, 27, x + 44, y + 62, "REGISTER OF DEPARTURES", ink, Ink::Paper);
         ui.text(Face::Type, 27, x + half + 44, y + 62, "OCTOBER 7, 1928", ink, Ink::Paper);
-        struct House { const char* name; int heads; Face by; float size; std::vector<std::string> names; };  // one of them signed for the house
+        // Everybody who could write signed for himself.
+        struct House { const char* name; int heads; std::vector<std::pair<const char*, Face>> all; };
         const House houses[] = {
-            {"Parsonage", 7, Face::Clerk, 48, {"Ezra Coombs", "Lydia Coombs", "Ruth", "Amos", "Grace", "Silas", "Mother Coombs"}},
-            {"Metcalf, J.", 9, Face::Joss, 46, {"Joss Metcalf", "Ada Metcalf", "Will", "Ned", "Clara", "Tib", "Rose", "Sam", "Old Joss, his mark  x"}},
-            {"Metcalf, H.", 8, Face::Peg, 46, {"H. Metcalf", "Peg Metcalf", "Harry jr.", "Dora", "Frances", "Lew", "May", "Uncle Abel"}},
-            {"Schoolhouse", 8, Face::Teacher, 46, {"Miss Orne", "the Lunt girls, 3", "Jas. Lunt", "Etta Lunt", "Mrs. Orne", "Cyrus Orne"}},
-            {"Forge", 9, Face::Smith, 52, {"Tho. Reese", "Hannah Reese", "Tom", "Bert", "Alice", "Jack", "Nell", "Bess", "Grampa Reese"}},
+            {"Parsonage", 7, {{"Ezra Coombs", Face::Clerk}, {"Lydia Coombs", Face::Sister}, {"Ruth", Face::Lorraine}, {"Amos", Face::Jim}, {"Grace", Face::Child}, {"Silas", Face::Child}, {"Mother Coombs", Face::Keeper}}},
+            {"Metcalf, J.", 9, {{"Joss Metcalf", Face::Joss}, {"Ada Metcalf", Face::Dot}, {"Will", Face::Smith}, {"Ned", Face::Jim}, {"Clara", Face::Teacher}, {"Tib", Face::Child}, {"Rose", Face::Lorraine}, {"Sam", Face::Child}, {"Old Joss, his mark  x", Face::Joss}}},
+            {"Metcalf, H.", 8, {{"H. Metcalf", Face::Smith}, {"Peg Metcalf", Face::Peg}, {"Harry jr.", Face::Jim}, {"Dora", Face::Teacher}, {"Frances", Face::Lorraine}, {"Lew", Face::Child}, {"May", Face::Child}, {"Uncle Abel", Face::Clerk}}},
+            {"Schoolhouse", 8, {{"Miss Orne", Face::Teacher}, {"the Lunt girls, 3", Face::Lorraine}, {"Jas. Lunt", Face::Joss}, {"Etta Lunt", Face::Lorraine}, {"Mrs. Orne", Face::Sister}, {"Cyrus Orne", Face::Clerk}}},
+            {"Forge", 9, {{"Tho. Reese", Face::Smith}, {"Hannah Reese", Face::Dot}, {"Tom", Face::Child}, {"Bert", Face::Jim}, {"Alice", Face::Teacher}, {"Jack", Face::Child}, {"Nell", Face::Child}, {"Bess", Face::Dot}, {"Grampa Reese", Face::Keeper}}},
         };
         float ly = y + 116;
         float px = x + 44;
@@ -551,9 +555,10 @@ void PostOffice::card(Ui& ui, const std::string& name, float t) {
             if (k == 3) px = x + half + 44, ly = y + 116;
             house(houses[k].name, houses[k].heads);
             float nx = px + 14;
-            for (const std::string& name : houses[k].names) {  // with room between them, for whoever counts heads
-                if (nx > px + 14 && nx + ui.measure(houses[k].by, houses[k].size, name) > px + half - 100) nx = px + 14, ly += 50;
-                nx += ui.text(houses[k].by, houses[k].size, nx, ly, name, blue, Ink::Paper) + 34;
+            for (const auto& [name, by] : houses[k].all) {  // with room between them, for whoever counts heads
+                const float size = by == Face::Jim || by == Face::Dot || by == Face::Smith ? 56.0f : by == Face::Keeper || by == Face::Child ? 42.0f : 48.0f;
+                if (nx > px + 14 && nx + ui.measure(by, size, name) > px + half - 100) nx = px + 14, ly += 52;
+                nx += ui.text(by, size, nx, ly, name, blue, Ink::Paper) + 34;
             }
             ly += 76;
         }

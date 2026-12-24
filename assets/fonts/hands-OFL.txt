@@ -6,8 +6,6 @@ BethEllen.ttf  Beth Ellen
     Copyright 2019 The Beth Ellen Project Authors (https://github.com/googlefonts/BethEllen)
 CedarvilleCursive.ttf  Cedarville Cursive
     Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
-DawningOfANewDay.ttf  Dawning of a New Day
-    Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
 JustMeAgainDownHere.ttf  Just Me Again Down Here
     Copyright (c) 2011 by Kimberly Geswein. All rights reserved.
 Kristi.ttf  Kristi
@@ -16,6 +14,8 @@ Meddon.ttf  Meddon
     Copyright (c) 2011 by Vernon Adams. All rights reserved.
 NothingYouCouldDo.ttf  Nothing You Could Do
     Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
+OoohBaby.ttf  Oooh Baby
+    Copyright 2004-2021 The Oooh Baby Project Authors (https://github.com/googlefonts/oooh-baby)
 PinyonScript.ttf  Pinyon Script
     Copyright 2022 The PinyonScript Project Authors (https://github.com/SorkinType/Pinyon)
 PlaywriteUSTrad.ttf  Playwrite US Trad

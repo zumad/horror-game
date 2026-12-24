@@ -21,7 +21,7 @@ static int nextCodepoint(const std::string& s, size_t& i) {
 }
 
 // How tall the small letters of a face are when its size is 1.
-static float small(const std::string& ttf) {
+static float lowercase(const std::string& ttf) {
     stbtt_fontinfo info;
     stbtt_InitFont(&info, reinterpret_cast<const unsigned char*>(ttf.data()), 0);
     std::vector<int> tops;
@@ -58,13 +58,13 @@ void Ui::init() {
     cut(Face::Hand, "LaBelleAurore", 0.013f);
     cut(Face::Pask, "ArchitectsDaughter");
     cut(Face::Lorraine, "CedarvilleCursive", 0.005f);
-    cut(Face::Jim, "ReenieBeanie", 0.012f);
-    cut(Face::Dot, "Zeyada", 0.012f);
+    cut(Face::Jim, "ReenieBeanie", 0.009f);
+    cut(Face::Dot, "Zeyada", 0.008f);
     cut(Face::Clerk, "PinyonScript", 0.004f);
     cut(Face::Edith, "HomemadeApple", 0.008f, 1.35f);
     cut(Face::Keeper, "Meddon", 0, 1.5f);
     cut(Face::Peg, "BethEllen");
-    cut(Face::Sister, "DawningOfANewDay", 0.014f);
+    cut(Face::Sister, "OoohBaby", 0.011f);
     cut(Face::Teacher, "PlaywriteUSTrad", 0, 1.9f);
     cut(Face::Child, "SwankyAndMooMoo", 0.004f);
     cut(Face::Joss, "NothingYouCouldDo", 0.008f);
@@ -73,7 +73,7 @@ void Ui::init() {
     const std::string& his = cuts_[static_cast<size_t>(Face::Hand)].file;
     for (size_t k = static_cast<size_t>(Face::Hand); k < cuts_.size(); ++k) {
         Cut& c = cuts_[k];
-        c.taller = small(his) / small(c.file);
+        c.taller = lowercase(his) / lowercase(c.file);
         c.plain = 0.76f * c.taller * wide(c.file) / wide(his);
     }
     shader_ = Shader("ui.vert", "ui.frag");
@@ -91,15 +91,15 @@ void Ui::init() {
 static void thicken(std::vector<unsigned char>& pixels, int size, float by) {
     const std::vector<unsigned char> thin = pixels;
     const int reach = static_cast<int>(std::ceil(by));
-    std::vector<std::pair<int, float>> near;  // whose ink it takes, and how much of it
+    std::vector<std::pair<int, float>> around;  // whose ink it takes, and how much of it
     for (int y = -reach; y <= reach; ++y)
         for (int x = -reach; x <= reach; ++x)
-            if (const float part = by + 1 - std::sqrt(static_cast<float>(x * x + y * y)); part > 0.02f) near.push_back({y * size + x, std::min(part, 1.0f)});
+            if (const float part = by + 1 - std::sqrt(static_cast<float>(x * x + y * y)); part > 0.02f) around.push_back({y * size + x, std::min(part, 1.0f)});
     for (int y = reach; y < size - reach; ++y)
         for (int x = reach; x < size - reach; ++x) {
             const size_t at = static_cast<size_t>(y) * size + x;
             float ink = 0;
-            for (const auto& [to, part] : near) ink = std::max(ink, part * thin[at + to]);
+            for (const auto& [to, part] : around) ink = std::max(ink, part * thin[at + to]);
             pixels[at] = static_cast<unsigned char>(ink);
         }
 }
