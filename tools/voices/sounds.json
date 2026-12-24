@@ -1,0 +1,25 @@
+{
+  "laugh": {
+    "who": "girl",
+    "how": [
+      "Laughing. A small child giggling to herself, delighted, hiding where nobody can find her. Only laughter, no words.",
+      "A little girl laughing out loud, bright and breathless, trying to keep quiet and failing. Real, unforced laughter."
+    ],
+    "says": [
+      "Ha ha ha ha! Ha ha ha!",
+      "Hee hee hee hee... hee hee!",
+      "Haha! Hahahaha! Haha... ha."
+    ]
+  },
+  "gasp": {
+    "who": "walt",
+    "how": [
+      "A man breaking the surface after a long time under water: one huge desperate breath in, then panting. No words.",
+      "A sharp, frightened breath in. Only breath, no voice."
+    ],
+    "says": [
+      "Hhhh! Hah... hah...",
+      "Haaah!"
+    ]
+  }
+}

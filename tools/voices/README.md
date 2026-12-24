@@ -13,6 +13,7 @@ descriptions in `cast.json`, and then speak the lines.
 | `cast.json` | who they are, and the moods they speak in. The first is the usual one |
 | `moods.txt` | which lines are said in another mood |
 | `says.txt` | what to read out where the spelling misleads |
+| `sounds.json` | what a throat does that is not a line: `record.py sounds` |
 | `record.py` | makes the voices, says each line a few times, listens to every take and keeps the best |
 | `master.sh` | levels the takes and puts them in `assets/voices` (needs ffmpeg) |
 
