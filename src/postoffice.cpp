@@ -182,7 +182,7 @@ std::string PostOffice::missing(const Game& g) const {
     if (!entered_) return "no-post";
     if (s.stage() == Stage::Called) return keyTaken_ ? "no-school" : "key-first";
     if (s.stage() != Stage::Searching) return "";
-    if (open_) return s.examined("register") ? "no-tally" : kNothing;
+    if (open_) return s.examined("register") ? "no-tally" : "no-book";
     return s.examined("cashdrawer") ? toOpenIt(s) : "no-register";
 }
 

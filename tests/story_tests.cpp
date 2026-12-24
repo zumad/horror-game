@@ -361,10 +361,10 @@ static void whatIsMissingHasAName() {
     // And one for every place he can be stuck in.
     const std::pair<const SceneScript*, std::vector<const char*>> places[] = {
         {&officeScript(), {"no-hat"}},
-        {&dinerScript(), {"no-diner", "no-way"}},
+        {&dinerScript(), {"no-diner", "no-seat", "no-way"}},
         {&gatehouseScript(), {"no-card", "no-luck", "no-list"}},
         {&wellhouseScript(), {"no-wellhouse", "no-street", "no-answer"}},
-        {&postScript(), {"no-post", "no-note", "no-route", "no-tally", "no-luck", "no-register", "key-first", "no-school", "no-answer"}},
+        {&postScript(), {"no-post", "no-book", "no-note", "no-route", "no-tally", "no-luck", "no-register", "key-first", "no-school", "no-answer"}},
         {&schoolScript(), {"no-school", "no-answer", "no-watch", "no-word", "flooded"}},
         {&meetingScript(), {"no-answer", "no-hale", "no-lamp", "no-down-bar", "no-book", "no-down", "no-chest", "no-bar", "no-up", "no-ring", "no-water", "no-coil"}},
         {&haleScript(), {"no-bed", "no-letter", "no-sampler", "no-marks", "no-box"}},

@@ -33,7 +33,7 @@ void Diner::enter(Game& g) {
     notYetIn_ = front_ = sit_ = stare_ = chuckle_ = ring_ = stream_ = dotTurn_ = 0;
     groanIn_ = 22;
     eye_ = 1.9f;
-    frontOpen_ = quiet_ = clear_ = watching_ = false;
+    frontOpen_ = offered_ = quiet_ = clear_ = watching_ = false;
     place_.open = false;
     cued_.clear();
     served_ = -1;
@@ -64,8 +64,11 @@ bool Diner::use(Game& g, const std::string& id) {
     }
     if (id == "stool") {
         g.audio().play(Sound::Cloth, 0.6f, 0.8f);
-        g.say(script().talk);
-        g.hush(1.6f);
+        std::vector<Line> talk = script().talk;
+        if (offered_) talk.erase(talk.begin());
+        const bool offering = offered_ && g.speaking();
+        g.say(talk, !offering);
+        if (!offering) g.hush(1.6f);
         go(State::Talking);
         return true;
     }
@@ -122,6 +125,7 @@ std::string Diner::prompt(const Game& g, const std::string& id) const {
 
 std::string Diner::missing(const Game& g) const {
     if (state_ == State::Outside) return "no-diner";
+    if (state_ == State::Inside) return "no-seat";
     if (state_ != State::Free) return kNothing;
     return g.story().stage() == Stage::Solved ? "no-way" : "";
 }
@@ -171,7 +175,10 @@ void Diner::update(Game& g, float dt) {
                 go(State::Inside);
             }
             break;
-        case State::Inside: break;
+        case State::Inside:  // she does not wait all night for him to sit
+            if (!offered_ && since_ > 18 && !g.speaking()) g.aside("no-seat");
+            offered_ |= g.line() && g.line()->who == Voice::Dot;
+            break;
         case State::Talking:
             if (const Line* l = g.line(); l && l->cue != cued_) {
                 cued_ = l->cue;

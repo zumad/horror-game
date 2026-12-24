@@ -266,7 +266,8 @@ void School::update(Game& g, float dt) {
             return;
         }
     } else if (lake_ == Lake::Away && at.y < -9.0f && notYetIn_ <= 0) {
-        g.say(script().notYet);
+        if (met_) g.notYet();
+        else g.say(script().notYet);
         notYetIn_ = 12;
     }
     // The last of what he found out goes, whatever he did.
