@@ -60,7 +60,7 @@ SceneScript build() {
          "Sept 1928: Forge 9, Hale 2, H. Metcalf 8, J. Metcalf 9, Parsonage 7, Schoolhouse 8. Total 43.", "tally"},
         {"letter", "Read the letter",
          {{VO, "It had never been opened. I've read other people's mail for a living, and I still looked over my shoulder."}}, "", "letter"},
-        {"cashdrawer", "Look at the lock", {{WALT, "Five wheels."}}, "", ""},
+        {"cashdrawer", "Look at the lock", {{WALT, "Five wheels."}}, "", "", true},
         {"register", "Open the register",
          {{WALT, "Everybody who got on a truck, October seventh, twenty-eight. They signed for it, like a parcel."},
           {WALT, "I can't make out the name.", 1.0f}},

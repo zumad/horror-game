@@ -27,6 +27,7 @@ struct ExamineDef {
     std::vector<Line> lines;  // may be empty when there is a card to read
     std::string fact;  // notebook entry, empty when there is none
     std::string card;  // close-up drawing to show with it, empty when there is none
+    bool once = false;  // there is something to do or to read there, and he has nothing to add the second time
 };
 
 struct Gap {
@@ -127,7 +128,8 @@ public:
     Stage stage() const { return stage_; }
 
     const ExamineDef* find(const std::string& id) const;
-    // Returns what is said. Looking twice repeats the lines but not the note.
+    // Returns what is said. Looking twice repeats the lines but not the note. What is on a card, or marked
+    // once, speaks for itself the second time.
     std::vector<Line> examine(const std::string& id);
     void note(const std::string& text) { notes_.push_back(text); }
     bool examined(const std::string& id) const { return seen_.count(id) > 0; }

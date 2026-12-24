@@ -78,7 +78,8 @@ const ExamineDef* Story::find(const std::string& id) const {
 std::vector<Line> Story::examine(const std::string& id) {
     const ExamineDef* def = find(id);
     if (!def) return {};
-    if (seen_.insert(id).second && !def->fact.empty()) notes_.push_back(def->fact);
+    const bool first = seen_.insert(id).second;
+    if (first && !def->fact.empty()) notes_.push_back(def->fact);
 
     if (stage_ == Stage::Searching) {
         const auto& needs = script_->finding.needs;
@@ -87,7 +88,7 @@ std::vector<Line> Story::examine(const std::string& id) {
             if (!script_->finding.carried) finding_ = FindingState::Open;
         }
     }
-    return def->lines;
+    return first || (def->card.empty() && !def->once) ? def->lines : std::vector<Line>{};
 }
 
 void Story::cycle(int gap, int direction) {

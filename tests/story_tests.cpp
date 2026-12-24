@@ -295,6 +295,10 @@ static void lookingTwiceNotesOnce() {
     CHECK(!s.examine("sandal").empty());
     CHECK(!s.examine("sandal").empty());
     CHECK(s.notes().size() == 1);
+    CHECK(!s.examine("sweater").empty());
+    CHECK(s.examine("sweater").empty());  // it is there to be seen
+    Story town(postScript());
+    CHECK(!town.examine("cashdrawer").empty() && town.examine("cashdrawer").empty());
     CHECK(s.examine("no such thing").empty());
 }
 

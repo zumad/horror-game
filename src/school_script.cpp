@@ -64,7 +64,7 @@ SceneScript build() {
           {VO, "There was a mussel shell. And a card, in a big round hand."}},
          "The Hale boy's desk: one to bring it up, two to send it down. Never three.", "card"},
         {"teacher", "Speak to him", {{HOWARD, "Hello. Are you the new teacher?"}}, "", ""},
-        {"chalkboard", "Pick up the chalk", {{VO, "He'd got as far as the verb."}}, "", ""},
+        {"chalkboard", "Pick up the chalk", {{VO, "He'd got as far as the verb."}}, "", "", true},
         {"face", "",
          {{HOWARD, "She wanted company. That's all I thought.", 1.6f},
           {HOWARD, "I only told it about her, and it was so quiet, it was such a good listener."},

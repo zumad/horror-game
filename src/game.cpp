@@ -329,7 +329,7 @@ void Game::show(const std::string& id) {
     const size_t had = story_.notes().size();
     const auto lines = story_.examine(id);
     const ExamineDef* def = story_.find(id);
-    if (!def || (lines.empty() && def->card.empty())) return;
+    if (!def || (lines.empty() && def->card.empty() && !def->once)) return;
     if (!lines.empty()) remark(lines);
     if (story_.notes().size() > had) noteAge_ = 0, audio_.play(Sound::Pencil, 0.55f);
     std::vector<Thing> all = chapter_->place().things;
