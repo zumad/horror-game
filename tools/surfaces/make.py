@@ -180,11 +180,11 @@ def wood():  # boards that lay in a lake: gray, the soft grain gone. Along x
 
 @layer
 def canvas():
-    a, p = color("Fabric019"), color("plaster_grey_04")
+    a, p = color("Fabric031"), color("plaster_grey_04")
     damp = step(0.42, 0.66, cloud(11, 2.0))
-    c = tone(a, (0.235, 0.218, 0.170), 1.4, 0, 1) * tone(p, (1, 1, 1), 1.3, 0.4, 0.8)
+    c = tone(a, (0.235, 0.218, 0.170), 2.0, 0, 1) * tone(p, (1, 1, 1), 1.3, 0.4, 0.8)
     c = mix(c, c * np.array([0.58, 0.55, 0.50]), damp)
-    return c, bend("Fabric019") * 0.9 + bend("plaster_grey_04") * 0.6, 0.92 - 0.14 * damp
+    return c, bend("Fabric031") * 2.2 + bend("plaster_grey_04") * 0.6, 0.92 - 0.14 * damp
 
 
 @layer
@@ -259,9 +259,9 @@ def varnish():  # along x
 
 @layer
 def cloth():  # cotton twill. Pale: the mesh tints it
-    a, p = color("Fabric019"), color("plaster_grey_04")
+    a, p = color("Fabric031"), color("plaster_grey_04")
     c = tone(a, (0.857, 0.857, 0.857), 1.6, 0, 1) * tone(p, (1, 1, 1), 0.5, 0, 0.8)
-    return np.minimum(c, 1), bend("Fabric019") * 0.8, about(rough("Fabric019"), 0.94, 0.4)
+    return np.minimum(c, 1), bend("Fabric031") * 1.8, about(rough("Fabric031"), 0.94, 0.4)
 
 
 @layer
