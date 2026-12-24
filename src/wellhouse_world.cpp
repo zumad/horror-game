@@ -690,7 +690,9 @@ void World::buildFigure() {
         const vec3 p = polar(u * 2 * PI, v * 0.635f);
         return p + vec3(0, 0.0045f * noise3(p * 9.0f) + 0.0022f * noise3(p * 21.0f + 4.0f), 0);
     }).paint(M_ENAMEL, vec3(0.012f, 0.014f, 0.015f), 1.0f);
-    // A coat against his chest, from above: the shoulder of it, the folds, and a sleeve that has come loose.
+    // One piece of a lamp seen in water, a meter across. It takes several to make a lamp.
+    props[Shine] = lathe({{0.0f, 0.004f}, {0.35f, 0.004f}, {0.5f, 0.0f}}, 22).paint(M_GLOW, vec3(1.0f, 0.94f, 0.80f), 0.42f);
+    // A coat against his chest, from above: the shoulder of it, and the folds.
     Mesh wool = sheet(110, 70, [](float u, float v) {
         const float x = (u - 0.5f) * 1.10f, a = (v - 0.12f) * 2.5f;
         const float round = 0.150f + 0.030f * std::cos(x * 5.0f) + 0.030f * ss(0.15f, 0.45f, x);
@@ -699,14 +701,6 @@ void World::buildFigure() {
         return p * (1.0f + 0.14f * fbm(q, 4)) + vec3(0, 0.020f * std::abs(noise3(vec3(x * 7 + a * 3, a * 2, 8))), 0);
     });
     props[Bundle].add(wool.paint(M_WOOL, vec3(1), 0.25f));
-    std::vector<vec3> arm;
-    for (int k = 0; k <= 12; ++k) {
-        const float t = k / 12.0f;
-        arm.push_back({-0.20f - 0.10f * t, 0.12f - 0.30f * t * t, -0.13f - 0.13f * std::sin(t * 2.0f)});
-    }
-    Mesh sleeve = tube(arm, {0.055f, 0.058f, 0.060f, 0.058f, 0.056f, 0.055f, 0.053f, 0.052f, 0.050f, 0.049f, 0.049f, 0.050f, 0.051f}, 18);
-    for (Vertex& x : sleeve.v) x.p += x.n * 0.012f * fbm(x.p * 16.0f, 3);
-    props[Bundle].add(sleeve.smooth().paint(M_WOOL, vec3(0.92f), 0.25f));
     Mesh lapel = sheet(40, 12, [](float u, float v) {
         const float x = 0.12f + 0.30f * u;
         return vec3(x, 0.160f - 0.05f * x + 0.026f * std::sin(v * PI) + 0.008f * noise3(vec3(u * 6, v * 3, 1)), 0.02f - 0.10f * v - 0.05f * u);

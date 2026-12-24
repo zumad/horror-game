@@ -22,7 +22,7 @@ struct World : Place {
 
     // Covered: the canvas, his coat, and what is under them. Bare and Laid: the canvas, and the coat, with nothing under them.
     // Bundle: what a man sees of a coat with somebody in it, held against his chest. It hangs from the eye.
-    enum Prop : size_t { Covered, Bare, Laid, Sweater, BoxLid, Padlock, Papers, Brim, Bundle, Walter, OldMan, OldWoman, Wife, Bowler, Tall, Small, FarOff };
+    enum Prop : size_t { Covered, Bare, Laid, Sweater, BoxLid, Padlock, Papers, Brim, Shine, Bundle, Walter, OldMan, OldWoman, Wife, Bowler, Tall, Small, FarOff };
     static constexpr size_t kFarOff = FarOff - OldMan;  // the Told again, lighter, for when they stand far off
 
     glm::vec3 phone{0};
