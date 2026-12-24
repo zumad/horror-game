@@ -802,14 +802,25 @@ void DinerPlace::buildTelephone() {
     m.add(box({0.150f, 0.058f, 0.008f}, 0.003f).paint(M_CHROME, vec3(0.34f), 0.6f), set * place({0, 0.196f, 0.106f}));
     for (float x : {-0.050f, -0.004f, 0.046f}) m.add(box({0.0028f, 0.017f + 0.006f * (x > 0), 0.004f}).paint(M_VOID), set * place({x, 0.196f, 0.110f}));
     m.add(box({0.118f, 0.044f, 0.003f}).paint(M_PAPER, vec3(0.62f, 0.58f, 0.46f), 0.5f), set * place({0, 0.130f, 0.1045f}));
-    for (int k = 0; k < 4; ++k) m.add(box({0.096f - 0.018f * (k % 3), 0.0022f, 0.001f}).paint(M_PAPER, vec3(0.10f)), set * place({-0.004f, 0.144f - 0.009f * k, 0.1064f}));
-    const mat4 dial = set * place({0, -0.03f, 0.112f}, 0, kOne, PI / 2 - 0.12f);
-    m.add(lathe({{0.0f, 0.006f}, {0.044f, 0.006f}, {0.048f, 0.0f}}, 32).paint(M_ENAMEL, vec3(0.03f), 0.3f), dial);
-    m.add(lathe({{0.0f, 0.0105f}, {0.017f, 0.0105f}, {0.019f, 0.006f}}, 20).paint(M_PAPER, vec3(0.72f, 0.70f, 0.60f)), dial);
+    const auto small = [&](const std::string& words, const mat4& where, float h) { write(words, box_ * where * place({-0.41f * h * static_cast<float>(words.size()), -0.35f * h, 0}), h, vec3(0.035f)); };
+    const char* card[] = {"LOCAL CALLS 10 CENTS", "DEPOSIT COIN, THEN DIAL", "LONG DISTANCE: DIAL 0"};
+    for (int k = 0; k < 3; ++k) small(card[k], set * place({0, 0.1425f - 0.0125f * k, 0.1064f}), k ? 0.0052f : 0.0062f);
+    small("5", set * place({-0.050f, 0.1775f, 0.1105f}), 0.0085f), small("10", set * place({-0.004f, 0.1775f, 0.1105f}), 0.0085f), small("25", set * place({0.046f, 0.1775f, 0.1105f}), 0.0085f);
+    // The dial: numbers on a dark plate, and a wheel with ten holes over them.
+    const mat4 dial = set * place({0, -0.03f, 0.112f}, 0, kOne, PI / 2 - 0.12f), upright = dial * glm::rotate(mat4(1), -PI / 2, vec3(1, 0, 0));
+    m.add(lathe({{0.0f, 0.003f}, {0.050f, 0.003f}, {0.053f, 0.0f}}, 36).paint(M_ENAMEL, vec3(0.03f), 0.3f), dial);
+    m.add(lathe({{0.0f, 0.0125f}, {0.0165f, 0.0125f}, {0.0180f, 0.0100f}, {0.0205f, 0.0095f}, {0.0205f, 0.0060f}}, 28).paint(M_CHROME, vec3(0.42f), 0.5f), dial);
+    m.add(lathe({{0.0f, 0.0130f}, {0.0135f, 0.0130f}, {0.0140f, 0.0124f}}, 24).paint(M_PAPER, vec3(0.62f, 0.59f, 0.48f), 0.5f), dial);
+    m.add(lathe({{0.0440f, 0.0060f}, {0.0440f, 0.0092f}, {0.0470f, 0.0092f}, {0.0480f, 0.0060f}}, 36).paint(M_CHROME, vec3(0.42f), 0.5f), dial);
     for (int k = 0; k < 10; ++k) {
-        const float a = 0.6f + k * 0.50f;
-        m.add(lathe({{0.0f, 0.0078f}, {0.0062f, 0.0078f}, {0.0068f, 0.006f}}, 12).paint(M_PAPER, vec3(0.62f)), dial * place({0.0335f * std::cos(a), 0, 0.0335f * std::sin(a)}));
+        const float a = 0.9f + k * 0.50f;
+        const vec3 hole(0.0325f * std::cos(a), 0.0325f * std::sin(a), 0);
+        m.add(lathe({{0.0f, 0.0040f}, {0.0068f, 0.0040f}, {0.0068f, 0.0030f}}, 14).paint(M_PAPER, vec3(0.50f, 0.48f, 0.40f), 0.4f), dial * place({hole.x, 0, -hole.y}));
+        m.add(lathe({{0.0072f, 0.0060f}, {0.0072f, 0.0092f}, {0.0098f, 0.0092f}, {0.0104f, 0.0060f}}, 16).paint(M_CHROME, vec3(0.42f), 0.5f), dial * place({hole.x, 0, -hole.y}));
+        small(std::to_string((k + 1) % 10), upright * place({hole.x, hole.y, 0.0044f}), 0.0088f);
     }
+    m.add(box({0.017f, 0.0035f, 0.0060f}, 0.001f).paint(M_CHROME, vec3(0.42f), 0.5f), upright * place({0.0400f, -0.0130f, 0.0110f}) * glm::rotate(mat4(1), -0.35f, vec3(0, 0, 1)));  // where a finger stops
+    small("PUBLIC", upright * place({0, 0.0f, 0.0134f}), 0.0046f);
     m.add(box({0.07f, 0.035f, 0.012f}, 0.004f).paint(M_CHROME, vec3(0.8f)), set * place({0.045f, -0.185f, 0.114f}));  // where the change comes back
     // Its hook is empty, and the cord goes up to somebody's ear.
     rod(m, {at(set, {-0.098f, 0.16f, 0.05f}), at(set, {-0.135f, 0.165f, 0.05f}), at(set, {-0.150f, 0.185f, 0.05f})}, 0.006f, M_CHROME, vec3(0.8f));

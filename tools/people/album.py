@@ -80,6 +80,7 @@ def complexion(name, sex, years):
         look_ |= dict(age=0.0, beard=0, freckles=0.9, oily=0.6)
         for crease in ("forehead", "frown", "crow", "under", "laugh", "neck", "tired", "pucker"):
             look_[crease] = 0.04
+        look_["lip"] = (0.42, 0.265, 0.215)
     return look_, dark, gray, rng
 
 
@@ -275,6 +276,8 @@ def build(name, sex, years, quick=False, dressed=None, expression=None, stand=No
     if like in barber.TOPS:
         barber.TOPS[name] = barber.TOPS[like]
     barber.BROWS[name] = dict(barber.BROWS[like], thick=0.0042 if sex == "male" else 0.0030) if years >= 16 else dict(barber.BROWS["dot"], thick=0.0024)
+    if name == "girl":  # nobody has plucked these
+        barber.BROWS[name] = dict(shape=[(0.0100, 0.0128), (0.0190, 0.0146), (0.0290, 0.0150), (0.0400, 0.0112)], thick=0.0044, uneven=0.0003)
     barber.CUT.setdefault(name, crown(name, sex, years))
     skin.SIZE, make.MOVES[name] = skin.SIZE if name == "girl" else 512, ""
     form = {**shape(name, sex, years), **(expression or {})}
@@ -521,9 +524,9 @@ def girl(quick):
 
     def on(fig, scalp, m, rng_):
         bob(fig, scalp, m, rng_, brown, fine=5)
-        return dict(brow=(0.13, 0.085, 0.055), lash=(0.03, 0.020, 0.014), lashes=(90, 0.60, 0.00020), hairs=130, long=0.0050)
+        return dict(brow=(0.19, 0.13, 0.09), lash=(0.03, 0.020, 0.014), lashes=(90, 0.60, 0.00020), hairs=230, long=0.0046)
     barber.CUT["girl"] = on
-    build("girl", "female", 7, quick, sweater, {**cast.smile(1.02, open=0.10, teeth=0.70, squint=1.25), "browDownLeft": 0.42, "browDownRight": 0.34, "browInnerUp": 0.0, "noseSneerLeft": 0.16, "noseSneerRight": 0.10, "chin/chin-cleft-incr": 0.35, "chin/chin-prominent-incr": 0.25}, told.standing(neck=0.12, head=-0.02, tilt=-0.05, twist=0.05, out=0.05))
+    build("girl", "female", 7, quick, sweater, {**cast.smile(0.70, open=0.09, teeth=0.52, squint=0.80), "browDownLeft": 0.24, "browDownRight": 0.18, "browInnerUp": 0.10, "noseSneerLeft": 0.05, "noseSneerRight": 0.03, "chin/chin-cleft-incr": 0.35, "chin/chin-prominent-incr": 0.15, "neck/neck-scale-vert-incr": 0.45, "neck/neck-scale-horiz-decr": 0.7, "mouth/mouth-lowerlip-volume-decr": 0.3}, told.standing(neck=0.12, head=-0.02, tilt=-0.05, twist=0.05, out=0.05))
     made = np.load(f"{make.CACHE}/girl.npz", allow_pickle=True)
     eyes = made["eyes"]
     WIDE, HIGH = 846, 1152
