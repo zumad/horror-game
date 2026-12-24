@@ -300,6 +300,16 @@ std::vector<std::string> Ui::wrap(Face f, float size, const std::string& s, floa
     return lines;
 }
 
+std::vector<std::string> Ui::even(Face f, float size, const std::string& s, float maxWidth) {
+    std::vector<std::string> best = wrap(f, size, s, maxWidth);
+    for (float w = maxWidth; best.size() > 1 && w > 0.4f * maxWidth;) {
+        std::vector<std::string> tighter = wrap(f, size, s, w *= 0.97f);
+        if (tighter.size() > best.size()) break;
+        best = std::move(tighter);
+    }
+    return best;
+}
+
 GLuint Ui::decal(Face f, const std::string& s, std::vector<vec4>& out) {
     Atlas& a = atlas(f, static_cast<int>(std::lround(96 * cuts_[static_cast<size_t>(f)].taller)));
     const float cap = 1.0f / (96 * 0.66f);

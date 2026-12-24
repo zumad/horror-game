@@ -113,12 +113,13 @@ A scene that keeps anything in a place it shares with another has to put it back
 | `src/endings.*` | the three ways it ends |
 | `src/keepsakes.*` | the four things with her in them, blurred until he knows her name |
 | `src/game.*` | what scenes share: walking, looking, talking, the notebook, the menus |
-| `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, film grain |
+| `src/renderer.*`, `assets/shaders/` | deferred lighting, shadows, fog, wet ground, reflections, stains, film grain |
+| `assets/surfaces/`, `tools/surfaces/` | wood, stone, plaster, rust, mud: made from photographs ([how](tools/surfaces/README.md)) |
 | `src/audio.*`, `assets/sounds/` | every sound: built at start-up from short recordings (steps, doors, keys, paper, cloth, water) and synthesis, then mixed |
 | `assets/voices/`, `tools/voices/` | every spoken line, and how to record a new one ([how](tools/voices/README.md)) |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people, the light, the voices and the short recordings under the sound effects there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the surfaces, the light, the voices and the short recordings under the sound effects there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
@@ -139,9 +140,19 @@ WATER_ASSETS=. build/WhatTheWaterWasTold --light assets/light --room diner --ray
 
 If the file does not fit the room, the game says so when it starts and works out a rough one itself.
 
+What ran down a wall, soaked through a ceiling or came off with the paint is not in there: a place asks for it with `stain()`,
+and it can be moved without working out the light again.
+
+## Speed
+
+The game asks the graphics card how long each picture took. When that is longer than a sixtieth of a second for a while, it draws
+at a slightly smaller size and scales up; when there is time to spare, it goes back. `--stats` prints both.
+Shadow maps are made when a place is first seen, and only the last four places keep theirs.
+
 ## Where things come from
 
 The people start from MakeHuman's base body and its photographs of skin, which are in the public domain (CC0).
+The surfaces are made from photographs by ambientCG and Poly Haven, in the public domain (CC0) too: [which ones](tools/surfaces/README.md).
 The voices are made with Qwen3-TTS (Apache 2.0) from written descriptions; no real person was copied.
 The sound effects are built from recordings by Erdie, AGFX, bennstir and HazMatt (CC BY 3.0), and by Kenney, worthahep88,
 Ryding, mhtaylor67, Yuval and iankath (CC0), changed as [the credits](assets/sounds/CREDITS.txt) say.

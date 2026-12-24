@@ -264,7 +264,7 @@ void GatehousePlace::buildRoom() {
 
     // The key board. Six hooks, five keys, and a card that was right once.
     const float wx = -kX, by = 1.50f;
-    block(solid, {wx, by - 0.12f, -1.74f}, {wx + 0.022f, by + 0.13f, -0.92f}, M_VARNISH, kWood * 0.8f, 0, 0.006f);
+    block(solid, {wx, by - 0.12f, -1.74f}, {wx + 0.022f, by + 0.13f, -0.92f}, M_VARNISH, kWood * 0.8f, -0.7f, 0.006f);
     for (int k = 0; k < 6; ++k) {
         const vec3 h(wx + 0.024f, by + 0.030f, -1.00f - k * 0.130f);
         hooks[k] = h + vec3(0.020f, 0, 0);
@@ -453,21 +453,23 @@ void GatehousePlace::buildDesk() {
 
 void GatehousePlace::buildClutter() {
     Rng rng(909);
-    const auto hung = [&](const Mesh& m, vec3 at, float yaw) { solid.add(m, place(at, yaw)); };  // things made to face +z, on a wall
-    const vec3 bare(1.35f, 1.28f, 1.12f);
-    hung(peeling(0.52f, 0.46f, 14, kCream, bare), {-kX + 0.001f, 2.12f, -1.55f}, PI / 2);
-    hung(peeling(0.30f, 0.42f, 15, kGreen, bare * 0.8f), {-kX + 0.001f, 0.62f, -0.42f}, PI / 2);
-    hung(peeling(0.44f, 0.30f, 16, kGreen, bare * 0.8f), {-kX + 0.001f, 0.34f, 1.35f}, PI / 2);
-    hung(peeling(0.58f, 0.40f, 17, kCream, bare), {-0.42f, 2.20f, -kZ + 0.001f}, 0);
-    hung(peeling(0.26f, 0.46f, 18, kGreen, bare * 0.8f), {-0.62f, 0.66f, -kZ + 0.001f}, 0);
-    hung(peeling(0.40f, 0.55f, 19, kGreen, bare * 0.8f), {kX - 0.001f, 0.55f, 0.42f}, -PI / 2);
-    hung(peeling(0.50f, 0.34f, 20, kCream, bare), {kX - 0.001f, 2.22f, 0.05f}, -PI / 2);
-    hung(peeling(0.24f, 0.30f, 21, kGreen, bare * 0.8f), {kX - 0.001f, 0.74f, -1.20f}, -PI / 2);
-    hung(peeling(0.44f, 0.50f, 22, kGreen, bare * 0.8f), {1.05f, 0.45f, kZ - 0.001f}, PI);
-    solid.add(peeling(0.74f, 0.60f, 23, kCream * 0.9f, bare * 0.8f), place({kLeak.x, kHigh - 0.001f, kLeak.z + 0.5f}, 0.7f, kOne, PI / 2));
-    hung(drips(1.0f, 1.10f, 24, vec3(0.12f, 0.08f, 0.04f)), {kLeak.x, kHigh - 0.02f, -kZ + 0.0015f}, 0);
-    hung(drips(1.15f, 0.80f, 25, vec3(0.08f, 0.065f, 0.04f)), {0.70f, 0.97f, -kZ + 0.0015f}, 0);
-    hung(drips(0.5f, 0.9f, 26, vec3(0.06f, 0.04f, 0.025f)), {kX - 0.0015f, 2.5f, 1.75f}, -PI / 2);
+    const vec3 under(0.32f, 0.29f, 0.235f), rust(0.42f, 0.27f, 0.13f), damp(0.50f, 0.44f, 0.33f);
+    stain(Stain::Peeling, {-kX + 0.001f, 2.08f, -1.55f}, PI / 2, {0.85f, 0.75f}, under);
+    stain(Stain::Peeling, {-kX + 0.001f, 0.60f, -0.42f}, PI / 2, {0.50f, 0.70f}, under * 0.85f);
+    stain(Stain::Peeling, {-kX + 0.001f, 0.34f, 1.35f}, PI / 2, {0.75f, 0.50f}, under * 0.85f);
+    stain(Stain::Peeling, {-0.42f, 2.16f, -kZ + 0.001f}, 0, {0.95f, 0.70f}, under);
+    stain(Stain::Peeling, {-0.62f, 0.62f, -kZ + 0.001f}, 0, {0.45f, 0.75f}, under * 0.85f);
+    stain(Stain::Peeling, {kX - 0.001f, 0.52f, 0.42f}, -PI / 2, {0.65f, 0.85f}, under * 0.85f);
+    stain(Stain::Peeling, {kX - 0.001f, 2.18f, 0.05f}, -PI / 2, {0.85f, 0.60f}, under);
+    stain(Stain::Peeling, {kX - 0.001f, 0.70f, -1.20f}, -PI / 2, {0.42f, 0.55f}, under * 0.85f);
+    stain(Stain::Peeling, {1.05f, 0.45f, kZ - 0.001f}, PI, {0.75f, 0.80f}, under * 0.85f);
+    ceilingStain(Stain::Peeling, {kLeak.x, kHigh - 0.001f, kLeak.z + 0.5f}, 0.7f, {1.10f, 0.90f}, under * 0.85f);
+    ceilingStain(Stain::Leak, {kLeak.x, kHigh - 0.0015f, kLeak.z + 0.35f}, 0.3f, {1.8f, 1.4f}, rust);
+    ceilingStain(Stain::Leak, {-1.1f, kHigh - 0.0015f, 0.9f}, 1.8f, {1.2f, 1.0f}, damp);
+    stain(Stain::Runs, {kLeak.x, kHigh - 0.80f, -kZ + 0.0015f}, 0, {1.5f, 1.6f}, rust);
+    stain(Stain::Runs, {0.70f, 0.52f, -kZ + 0.0015f}, 0, {1.5f, 0.95f}, damp);
+    stain(Stain::Runs, {kX - 0.0015f, 1.85f, 1.75f}, -PI / 2, {0.9f, 1.4f}, damp);
+    stain(Stain::Runs, {-kX + 0.0015f, 1.75f, 0.2f}, PI / 2, {1.8f, 1.5f}, damp);
     // A pail and what has not gone into it.
     const vec3 pail(1.86f, 0, -1.20f);
     solid.add(lathe({{0.105f, 0.0f}, {0.140f, 0.25f}, {0.146f, 0.255f}, {0.137f, 0.25f}, {0.102f, 0.008f}, {0.0f, 0.008f}}, 30).paint(M_STEEL, vec3(0.50f, 0.48f, 0.44f)), place(pail));

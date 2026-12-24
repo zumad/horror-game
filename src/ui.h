@@ -39,6 +39,7 @@ public:
     void smeared(Face f, float size, float x, float y, const std::string& s, glm::vec4 color);
     float measure(Face f, float size, const std::string& s);
     std::vector<std::string> wrap(Face f, float size, const std::string& s, float maxWidth);
+    std::vector<std::string> even(Face f, float size, const std::string& s, float maxWidth);  // as few rows, and no last word left on its own
 
     // For writing in the world: an atlas, and two triangles a letter in units of the text height.
     GLuint decal(Face f, const std::string& s, std::vector<glm::vec4>& vertices);

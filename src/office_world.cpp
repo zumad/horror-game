@@ -21,8 +21,17 @@ const vec3 kLeak(-1.75f, 0, 1.9f);  // where the bathroom upstairs comes through
 
 Mesh rye() {
     Mesh m = lathe({{0.0f, 0.300f}, {0.0135f, 0.300f}, {0.0145f, 0.288f}, {0.0130f, 0.280f}, {0.0135f, 0.222f}, {0.024f, 0.196f}, {0.0385f, 0.172f}, {0.0400f, 0.155f}, {0.0400f, 0.008f}, {0.036f, 0.0f}, {0.0f, 0.0f}}, 26).paint(M_ENAMEL, vec3(0.085f, 0.030f, 0.008f));
-    m.add(lathe({{0.0406f, 0.132f}, {0.0406f, 0.050f}}, 26).paint(M_PAPER, vec3(0.80f, 0.70f, 0.48f)));
-    m.add(lathe({{0.0409f, 0.112f}, {0.0409f, 0.092f}}, 26).paint(M_PAPER, vec3(0.30f, 0.05f, 0.04f)));
+    // The label, scuffed, and what is printed on it.
+    Mesh label = sheet(64, 26, [](float u, float v) { const float a = (u - 0.5f) * 4.4f, y = 0.044f + 0.092f * v; return vec3(0.0406f * std::sin(a), y, 0.0406f * std::cos(a)); }).paint(M_PAPER);
+    for (Vertex& v : label.v) {
+        const float a = std::atan2(v.p.x, v.p.z), y = v.p.y - 0.044f, edge = std::min({y, 0.092f - y, (2.2f - std::abs(a)) * 0.04f});
+        vec3 c(0.50f, 0.41f, 0.25f);
+        if (std::abs(a) < 0.95f && std::abs(y - 0.060f) < 0.0095f) c = vec3(0.13f, 0.045f, 0.03f);                                  // the name
+        if (std::abs(a) < 0.6f && (std::abs(y - 0.038f) < 0.0018f || std::abs(y - 0.028f) < 0.0018f || std::abs(y - 0.018f) < 0.0018f)) c = vec3(0.20f, 0.15f, 0.10f);
+        if (std::abs(edge - 0.006f) < 0.0014f) c = vec3(0.26f, 0.13f, 0.06f);
+        v.tint = vec4(c * (0.80f + 0.35f * noise3(v.p * 55.0f)) * (edge < 0.004f ? 0.75f : 1.0f), -0.4f);
+    }
+    m.add(label);
     return m;
 }
 
@@ -48,7 +57,7 @@ void OfficePlace::build() {
     start = {0.85f, 0.10f, 1.75f};
     window = {-1.0f, 0.80f, 1.0f, 2.30f};
     windowZ = -3.06f;
-    key = {0.95f, 3.3f, -12.7f, 1};
+    key = {0.95f, 2.62f, -12.7f, 1};  // the lower half of the sign: its light reaches the hat on the far wall
     keySize = 2048;
     keyView = glm::perspective(0.32f, 1.0f, 6.0f, 22.0f) * glm::lookAt(vec3(key), vec3(0, 1.55f, -3), vec3(0, 1, 0));
     keySoft = 0.013f;
@@ -441,19 +450,21 @@ void OfficePlace::buildFurniture() {
 
 void OfficePlace::buildClutter() {
     Rng rng(808);
-    const auto hung = [&](const Mesh& m, vec3 at, float yaw) { solid.add(m, place(at, yaw)); };  // things made to face +z, on a wall
-    const vec3 bare(1.45f, 1.36f, 1.18f), skin = kWall * 0.95f;
     // The walls let go of their paint, most of it where the water comes in.
-    hung(peeling(0.62f, 0.80f, 4, skin, bare * 0.8f), {-kX + 0.001f, 2.05f, 1.95f}, PI / 2);
-    hung(peeling(0.26f, 0.34f, 5, skin, bare * 0.7f), {-kX + 0.001f, 1.45f, 2.42f}, PI / 2);
-    hung(peeling(0.30f, 0.22f, 6, skin, bare), {-kX + 0.001f, 1.86f, -1.95f}, PI / 2);
-    hung(peeling(0.46f, 0.30f, 7, skin, bare * 0.8f), {1.38f, 1.20f, -kZ + 0.001f}, 0);
-    hung(peeling(0.24f, 0.40f, 8, skin, bare * 0.8f), {-1.30f, 1.30f, -kZ + 0.001f}, 0);
-    hung(peeling(0.50f, 0.60f, 9, skin, bare), {kX - 0.001f, 2.30f, -2.62f}, -PI / 2);
-    hung(peeling(0.34f, 0.44f, 10, skin, bare), {1.72f, 1.95f, kZ - 0.001f}, PI);
-    solid.add(peeling(0.80f, 0.66f, 11, vec3(0.70f, 0.67f, 0.56f), bare * 0.6f), place({kLeak.x + 0.1f, kHigh - 0.001f, kLeak.z - 0.1f}, 0.4f, kOne, PI / 2));
-    hung(drips(1.0f, 1.25f, 21, vec3(0.13f, 0.085f, 0.04f)), {-kX + 0.0015f, 2.44f, 1.8f}, PI / 2);
-    hung(drips(0.34f, 0.42f, 22, vec3(0.11f, 0.07f, 0.035f)), {0.95f, 0.84f, -kZ + 0.0115f}, 0);
+    const vec3 under(0.33f, 0.295f, 0.235f), rust(0.42f, 0.27f, 0.13f), tar(0.52f, 0.43f, 0.29f);
+    stain(Stain::Peeling, {-kX + 0.001f, 2.02f, 1.92f}, PI / 2, {0.95f, 1.25f}, under);
+    stain(Stain::Peeling, {-kX + 0.001f, 1.86f, -1.95f}, PI / 2, {0.55f, 0.42f}, under);
+    stain(Stain::Peeling, {1.38f, 1.24f, -kZ + 0.001f}, 0, {0.75f, 0.50f}, under);
+    stain(Stain::Peeling, {-1.30f, 1.34f, -kZ + 0.001f}, 0, {0.42f, 0.62f}, under);
+    stain(Stain::Peeling, {kX - 0.001f, 2.26f, -2.55f}, -PI / 2, {0.85f, 0.95f}, under);
+    stain(Stain::Peeling, {1.72f, 1.95f, kZ - 0.001f}, PI, {0.55f, 0.75f}, under);
+    ceilingStain(Stain::Peeling, {kLeak.x + 0.1f, kHigh - 0.001f, kLeak.z - 0.1f}, 0.4f, {1.15f, 0.95f}, under * 0.8f);
+    ceilingStain(Stain::Leak, {kLeak.x + 0.15f, kHigh - 0.0015f, kLeak.z}, 0.9f, {1.9f, 1.6f}, rust);
+    ceilingStain(Stain::Leak, {1.35f, kHigh - 0.0015f, -1.6f}, 2.1f, {1.1f, 0.9f}, tar);
+    ceilingStain(Stain::Hands, {0.2f, kHigh - 0.0015f, -0.9f}, 0, {2.6f, 2.2f}, tar);  // a man smokes under it
+    stain(Stain::Runs, {-kX + 0.0015f, 1.72f, 1.8f}, PI / 2, {1.5f, 1.9f}, rust);
+    stain(Stain::Runs, {0.55f, 0.44f, -kZ + 0.0115f}, 0, {1.3f, 0.75f}, tar);
+    stain(Stain::Runs, {kX - 0.0015f, 2.05f, -1.2f}, -PI / 2, {1.6f, 1.2f}, tar);
     // A pail under it.
     solid.add(lathe({{0.105f, 0.0f}, {0.140f, 0.25f}, {0.146f, 0.255f}, {0.137f, 0.25f}, {0.102f, 0.008f}, {0.0f, 0.008f}}, 30).paint(M_STEEL, vec3(0.62f, 0.60f, 0.55f)), place({kLeak.x + 0.42f, 0, kLeak.z + 0.52f}));
     solid.add(lathe({{0.118f, 0.10f}, {0.0f, 0.10f}}, 30).paint(M_ENAMEL, vec3(0.035f, 0.028f, 0.018f)), place({kLeak.x + 0.42f, 0, kLeak.z + 0.52f}));
@@ -488,7 +499,7 @@ void OfficePlace::buildClutter() {
         rod(solid, {basin + vec3(-0.05f, -0.14f, z * 1.6f), basin + vec3(-0.05f, -0.80f, z * 1.6f)}, 0.011f, M_PAINT, vec3(0.40f, 0.36f, 0.27f), 0, 10);
     }
     rod(solid, {basin + vec3(-0.215f, -0.15f, 0), basin + vec3(-0.215f, -0.30f, 0), basin + vec3(-0.19f, -0.36f, 0), basin + vec3(-0.15f, -0.36f, 0), basin + vec3(-0.12f, -0.30f, 0), basin + vec3(-0.08f, -0.27f, 0), basin + vec3(0.0f, -0.27f, 0)}, 0.021f, M_STEEL, vec3(0.42f, 0.36f, 0.28f), 0, 14);
-    hung(drips(0.30f, 0.45f, 23, vec3(0.14f, 0.075f, 0.03f)), {kX - 0.0115f, 0.80f, -2.10f}, -PI / 2);
+    stain(Stain::Runs, {kX - 0.0115f, 0.54f, -2.10f}, -PI / 2, {0.50f, 0.55f}, rust);
     solid.add(rag(vec3(0.50f, 0.46f, 0.38f), 31, 0.24f), place({basin.x - 0.20f, basin.y + 0.012f, basin.z - 0.21f}, 0.3f));
     blocks.push_back({kX - 0.46f, basin.z - 0.28f, kX, basin.z + 0.28f});
 
@@ -656,7 +667,8 @@ void OfficePlace::buildDesk() {
     solid.add(lathe({{0.0f, 0.004f}, {0.030f, 0.0f}, {0.038f, 0.010f}, {0.041f, 0.085f}, {0.0385f, 0.088f}, {0.0365f, 0.084f}, {0.035f, 0.012f}, {0.0f, 0.010f}}, 28).paint(M_ENAMEL, vec3(0.42f, 0.40f, 0.33f)), place(cup));
     solid.add(lathe({{0.0362f, 0.036f}, {0.0f, 0.036f}}, 24).paint(M_ENAMEL, vec3(0.012f, 0.007f, 0.004f)), place(cup));
     rod(solid, {cup + vec3(-0.038f, 0.070f, 0.010f), cup + vec3(-0.064f, 0.062f, 0.014f), cup + vec3(-0.064f, 0.032f, 0.014f), cup + vec3(-0.038f, 0.022f, 0.010f)}, 0.0052f, M_ENAMEL, vec3(0.42f, 0.40f, 0.33f), 0, 10);
-    for (vec2 p : {vec2(-0.43f, -1.27f), vec2(-0.10f, -0.78f), vec2(0.36f, -1.30f), vec2(0.02f, -1.50f)}) solid.add(lathe({{0.0335f, 0.0f}, {0.0350f, 0.0007f}, {0.0365f, 0.0f}}, 36).paint(M_ENAMEL, vec3(0.035f, 0.018f, 0.009f), -1.0f), place({p.x, top, p.y}));
+    for (vec3 p : {vec3(-0.43f, -1.27f, 0.7f), vec3(-0.10f, -0.78f, 0.5f), vec3(0.36f, -1.30f, 0.8f), vec3(0.02f, -1.50f, 0.6f), vec3(0.385f, -1.265f, 0.45f)}) stains.push_back({Stain::Cup, place({p.x, top + 0.0006f, p.y}, 9 * p.x, vec3(1), -PI / 2), vec2(0.105f), vec3(1 - 0.75f * p.z, 1 - 0.85f * p.z, 1 - 0.95f * p.z), p.x * 40});
+    stains.push_back({Stain::Hands, place({-0.05f, top + 0.0006f, -0.86f}, 0, vec3(1), -PI / 2), vec2(0.9f, 0.26f), vec3(0.55f, 0.50f, 0.45f), 3});  // where his arms go
     // Tonight's notebook and a pencil.
     const mat4 book = place({0.10f, top + 0.004f, -1.14f}, 0.30f);
     solid.add(box({0.128f, 0.012f, 0.194f}, 0.002f).paint(M_LEATHER, vec3(0.16f)), book * place({0, 0.006f, 0}));

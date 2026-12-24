@@ -8,6 +8,7 @@
 #include <stb_image.h>
 
 #include "assets.h"
+#include "util.h"
 
 using glm::mat4;
 using glm::vec2;
@@ -157,11 +158,27 @@ void fieldTelephone(Mesh& t, Mesh& receiver) {
 }
 
 Mesh coat() {
-    return sheet(60, 24, [](float u, float v) {
-        const float a = u * 2 * PI, fold = 0.022f * std::sin(a * 7) * v + 0.012f * std::sin(a * 13 + 2) * v;
-        const float r = glm::mix(0.030f, 0.17f, std::min(1.0f, v * 5)) + 0.05f * v + fold;
-        return vec3(r * std::cos(a) * 1.05f, -1.12f * v + 0.03f * std::sin(a * 2), r * std::sin(a) * 0.62f);
-    }).smooth().paint(M_CANVAS, vec3(0.75f, 0.66f, 0.50f));
+    // By the loop in its collar: the shoulders fall in, the sleeves hang, and the weight of the wool makes the folds.
+    const auto cloth = [](vec3 p) {
+        const float down = -p.y, s = p.x < 0 ? -1.0f : 1.0f;
+        const float wide = 0.075f + 0.105f * ss(0.02f, 0.34f, down) + 0.055f * ss(0.45f, 1.12f, down), deep = 0.045f + 0.030f * ss(0.05f, 0.40f, down) + 0.022f * ss(0.6f, 1.12f, down);
+        const float falls = ss(0.22f, 0.95f, down), wave = std::sin(p.x * 62.0f + 3.0f * noise3(vec3(p.x * 6, p.y * 1.2f, 3)) + 1.7f * s) + 0.5f * std::sin(p.x * 117.0f + 2 * p.y);
+        const float fold = 0.011f * falls * wave * (p.z > 0 ? 1.0f : 0.5f) + 0.010f * noise3(p * vec3(9, 4, 9));
+        const vec2 q(p.x / wide, p.z / deep);
+        const float body = std::max({(glm::length(vec2(std::pow(std::abs(q.x), 1.35f), q.y)) - 1) * deep * 0.72f, -down + 0.045f, down - 1.12f + 0.012f * noise3(vec3(p.x * 7, 0, 5))});
+        const vec3 a(0.050f * s, -0.080f, 0), b((0.168f + 0.006f * s) * s, -0.250f, 0.004f), c((0.226f + 0.012f * s) * s, -0.56f, 0.012f), d((0.222f - 0.010f * s) * s, -0.83f - 0.02f * s, 0.030f);
+        const vec3 r = p + vec3(0, 0, 0.007f * std::sin(p.y * 58.0f + 4.0f * noise3(p * 6.0f)) * ss(0.30f, 0.5f, down));  // a sleeve remembers the elbow
+        const float sleeve = std::max(std::min({sdCapsule(r, a, b, 0.040f, 0.060f), sdCapsule(r, b, c, 0.060f, 0.053f), sdCapsule(r, c, d, 0.053f, 0.056f)}), down - 0.845f - 0.02f * s);
+        float all = smin(body, sleeve, 0.018f);
+        const float neck = glm::length(vec2(p.x / 0.074f, (p.z - 0.006f) / 0.046f)), turned = down < 0.10f ? std::max((std::abs(neck - 1) - 0.20f) * 0.046f, std::abs(down - 0.060f) - 0.045f + 0.35f * std::max(p.z, 0.0f)) : 1.0f;
+        all = smin(all, turned, 0.012f);
+        const float lap = p.z > 0 ? 0.007f * ss(0.006f, 0.0f, std::abs(p.x - 0.022f - 0.02f * falls)) * ss(0.10f, 0.16f, down) : 0.0f;  // one front over the other
+        return all + fold + lap;
+    };
+    Mesh m = sculpt(cloth, {-0.32f, -1.17f, -0.13f}, {0.32f, 0.01f, 0.14f}, 0.0115f).smooth();
+    m.paint(M_CANVAS, vec3(0.75f, 0.66f, 0.50f));
+    for (int k = 0; k < 4; ++k) m.add(lathe({{0.0f, 0.005f}, {0.010f, 0.004f}, {0.012f, 0.0f}}, 10).paint(M_ENAMEL, vec3(0.035f, 0.022f, 0.014f)), place({-0.012f, -0.30f - 0.16f * static_cast<float>(k), 0.084f + 0.006f * static_cast<float>(k)}, 0, vec3(1), PI / 2));
+    return m;
 }
 
 Mesh conifer(float tall, float wide, Rng& rng, bool near) {

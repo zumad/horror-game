@@ -189,8 +189,8 @@ void officeLight(const OfficePlace& place, View& v, float lamp, float sign, floa
     v.torchWide = 2;
     v.torchTint = place.lampLight / 9.5f;
     v.torch = lamp < 0.01f ? 0.0f : lamp;
-    v.steady = vec3(0.35f + 2.25f * lamp);  // a room gives back more than the light alone, to an eye that has sat in it since six
-    v.key = vec3(1.0f, 0.185f, 0.085f) * (0.55f * sign);
+    v.steady = vec3(0.45f + 3.35f * lamp);  // a room gives back more than the light alone, to an eye that has sat in it since six
+    v.key = vec3(1.0f, 0.165f, 0.070f) * (0.36f * sign);
     // The eye opens in the corners, where neither the sign nor the lamp reaches.
     const float aside = 1 - ss(0.45f, 0.85f, std::abs(v.forward.z) / std::max(0.05f, glm::length(vec2(v.forward.x, v.forward.z))));
     const float want = near ? 2.3f : 3.0f + 0.7f * aside * ss(-0.65f, -0.35f, v.forward.y);

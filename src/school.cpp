@@ -458,10 +458,12 @@ void School::light(Game& g, View& v, float dt) {
     v.murk = murk_;
     v.pass = pass_;
     v.wet = p.high() ? 1.0f : fill_ < 900 ? ss(0.4f, -0.4f, fill_ - v.eye.y) : 0.0f;
-    v.key = p.high() ? vec3(0.21f, 0.82f, 0.58f) : vec3(0.28f, 0.34f, 0.43f);
+    v.key = p.high() ? vec3(0.21f, 0.82f, 0.58f) : vec3(0.38f, 0.45f, 0.56f);
     // Nothing down here is as dark as the valley was, or as bright as his flashlight makes it.
+    // And under what is left of the roof, he has to be able to find a telephone and a face.
     if (p.high()) v.exposure = glm::mix(v.exposure, 1.9f, 0.45f);
-    v.steady = vec3(p.high() ? 2.3f + 0.10f * std::sin(t * 0.9f) + 0.06f * std::sin(t * 2.3f + 1) : 1.0f);
+    else v.exposure *= 1.35f;
+    v.steady = vec3(p.high() ? 2.3f + 0.10f * std::sin(t * 0.9f) + 0.06f * std::sin(t * 2.3f + 1) : 1.6f);
 
     // The flashlight lands on Howard before it lands on the wall.
     const vec3 head(p.seat * vec4(p.eyes - vec3(0, 0.05f, 0.06f), 1)), to = head - v.torchPos;
@@ -472,7 +474,7 @@ void School::light(Game& g, View& v, float dt) {
     // A face is the palest thing in the room. The eye closes for it, and Walt is not a man to shine a light at tears.
     onHim_ = ease(onHim_, along > 0.2f ? std::min(v.torch, 1.0f) * ss(0.20f + 0.40f * along, 0.10f + 0.12f * along, aside) * ss(4.0f, 1.5f, along) * (1 - std::min(murk_, 1.0f)) : 0.0f, 3.5f, dt);
     lowered_ = ease(lowered_, breaking_ ? 1.0f : 0.0f, 1.6f, dt);
-    v.exposure *= 1 - 0.55f * onHim_ * (1 - lowered_);
+    v.exposure *= 1 - 0.42f * onHim_ * (1 - lowered_);
     if (lowered_ > 0.001f) {
         const float down = ss(0, 1, lowered_);
         v.torchPos = glm::mix(v.torchPos, kPropped, down);

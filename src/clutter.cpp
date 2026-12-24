@@ -261,35 +261,6 @@ Mesh extinguisher() {
     return m;
 }
 
-Mesh drips(float wide, float tall, uint32_t seed, vec3 tint) {
-    Rng rng(seed * 71 + 2);
-    Mesh m;
-    const int n = static_cast<int>(wide / 0.05f) + 2;
-    for (int k = 0; k < n; ++k) {
-        const float x = rng.range(-wide / 2, wide / 2), len = tall * rng.range(0.25f, 1.0f), w = rng.range(0.0015f, 0.0045f);
-        std::vector<vec3> way;
-        for (int j = 0; j <= 8; ++j) way.push_back({x + 0.004f * noise3(vec3(static_cast<float>(j) * 0.7f, static_cast<float>(k), static_cast<float>(seed))), -len * static_cast<float>(j) / 8, 0.0004f});
-        m.add(sheet(8, 1, [&](float u, float v) { const size_t j = static_cast<size_t>(u * 8 + 0.5f); return way[std::min<size_t>(j, 8)] + vec3((0.5f - v) * 2 * w * (1 - 0.5f * u), 0, 0); }).paint(M_ENAMEL, tint, -1.0f));
-    }
-    return m;
-}
-
-Mesh peeling(float wide, float tall, uint32_t seed, vec3 paint, vec3 under) {
-    const float s = static_cast<float>(seed) * 9.7f;
-    const auto edge = [=](float a) { return 0.5f * (0.72f + 0.30f * noise3(vec3(2.1f * std::cos(a), 2.1f * std::sin(a), s)) + 0.20f * noise3(vec3(6 * std::cos(a), 6 * std::sin(a), s + 4))); };
-    const auto at = [=](float a, float r) { return vec3(wide * r * std::cos(a), tall * r * std::sin(a), 0); };
-    Mesh m = sheet(6, 56, [=](float u, float v) { return at(2 * PI * v, edge(2 * PI * v) * u) + vec3(0, 0, 0.0008f); }).paint(M_CONCRETE, under, -1.0f);
-    // The skin that has not dropped off yet stands away from the wall all round, most of all at the bottom.
-    Mesh curl = sheet(5, 112, [=](float u, float v) {
-        const float a = 2 * PI * v, lift = (0.35f + 0.65f * ss(0.3f, -0.8f, std::sin(a))) * ss(-0.35f, 0.30f, noise3(vec3(3.1f * std::cos(a), 3.1f * std::sin(a), s + 9)));
-        const float in = 0.050f * lift * u, r = edge(a) * 1.02f;
-        const vec3 p = at(a, r), way = glm::normalize(vec3(-std::cos(a), -std::sin(a), 0));
-        return p + way * in * (1 - 0.45f * u) + vec3(0, 0, 0.0014f + in * (0.30f + 0.75f * u));
-    }).smooth().paint(M_PLASTER, paint, -1.0f);
-    for (Vertex& v : curl.v) v.tint *= glm::vec4(vec3(1 - 0.35f * ss(0.004f, 0.03f, v.p.z)), 1);
-    return m.add(curl);
-}
-
 Mesh crumbs(float wide, float deep, int n, uint32_t seed) {
     Rng rng(seed * 19 + 6);
     Mesh m;

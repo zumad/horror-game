@@ -114,12 +114,12 @@ float torchCone(vec3 toPoint) {
     float c = dot(d, uTorchDir);
     if (uTorchWide > 1.9) return smoothstep(0.23, 0.36, c);  // a bulb in a shade
     float a = acos(clamp(c, -1.0, 1.0)) / uTorchWide;
-    float spot = exp(-pow(a / 0.125, 2.0)) * 1.5;
-    float body = 0.55 * (1.0 - smoothstep(0.27, 0.54, a));
-    float ring = 0.08 * exp(-pow((a - 0.285) / 0.022, 2.0)) - 0.10 * exp(-pow((a - 0.16) / 0.03, 2.0));
+    float spot = exp(-pow(a / 0.135, 2.0)) * 1.15;
+    float body = 0.60 * (1.0 - smoothstep(0.20, 0.56, a));
+    float ring = 0.05 * exp(-pow((a - 0.285) / 0.026, 2.0)) - 0.06 * exp(-pow((a - 0.16) / 0.035, 2.0));
     return max(spot + body + ring, 0.0) * step(0.0, c);
 }
-float torchFalloff(float d) { return 1.0 / (d * d + (uTorchWide > 1.9 ? 0.006 : 0.55)); }
+float torchFalloff(float d) { return 1.0 / (d * d + (uTorchWide > 1.9 ? 0.035 : 0.55)); }
 // Water takes the red out of a light first.
 vec3 torchTaken(float d, float wet) { return exp(-d * wet * vec3(0.36, 0.09, 0.13)); }
 float shadowTap(vec3 p) {

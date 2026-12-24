@@ -386,7 +386,8 @@ void DinerPlace::buildBack() {
     solid.add(radio(), place({1.30f, 0.93f, -1.78f}, -0.12f));
     rod(solid, {{1.32f, 0.96f, -1.86f}, {1.55f, 0.94f, -1.90f}, {2.0f, 0.945f, -1.93f}, {2.45f, 0.95f, -1.95f}, {2.60f, 1.10f, -1.975f}, {2.62f, 1.32f, -1.975f}}, 0.0035f, M_CLOTH, vec3(0.10f, 0.08f, 0.05f), 0, 5);
     solid.add(papers(9, 12), place({1.86f, 0.93f, -1.68f}, 0.3f)).add(can(0.042f, 0.11f, vec3(0.36f, 0.30f, 0.16f)), place({2.12f, 0.93f, -1.80f}, 0.8f)).add(carton({0.30f, 0.20f, 0.26f}, 5), place({2.46f, 0.93f, -1.76f}, -0.1f));
-    solid.add(drips(1.1f, 0.42f, 4, vec3(0.070f, 0.045f, 0.018f)), place({-3.35f, 1.58f, kBack + 0.0155f})).add(drips(0.5f, 0.35f, 9, vec3(0.055f, 0.032f, 0.014f)), place({-0.76f, 0.88f, -1.4365f}));
+    stain(Stain::Runs, {-3.35f, 1.34f, kBack + 0.0155f}, 0, {1.3f, 0.55f}, vec3(0.36f, 0.25f, 0.12f));
+    stain(Stain::Runs, {-0.76f, 0.66f, -1.4365f}, 0, {0.8f, 0.50f}, vec3(0.36f, 0.25f, 0.13f));
 
     // The board.
     const vec3 b0(-2.42f, 1.86f, kBack);

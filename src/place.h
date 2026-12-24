@@ -31,6 +31,15 @@ struct Decal {
     Face face = Face::Type;
 };
 
+// Laid over the walls once they are drawn: it changes their color, and takes the light they have.
+struct Stain {
+    enum Kind { Runs, Leak, Hands, Peeling, Rim, Cup } kind;  // Rim comes with Peeling, by itself
+    glm::mat4 at;     // its middle, facing +z
+    glm::vec2 size;   // meters
+    glm::vec3 color;  // what it does to a white wall. Peeling: of what is under the paint
+    float seed;
+};
+
 struct Thing {
     std::string id;     // matches ExamineDef::id
     glm::vec3 at;       // what the player looks at
@@ -61,6 +70,7 @@ struct Place {
     std::vector<Figure> people;      // drawn where, and how, the View says
     Heightmap ground, silt;
     std::vector<Decal> decals;
+    std::vector<Stain> stains;
     std::vector<Thing> things;
     std::vector<glm::vec3> pillars;  // x, z, radius: round things you cannot walk through
     std::vector<glm::vec4> blocks;   // x0, z0, x1, z1
@@ -100,5 +110,7 @@ struct Place {
     const Thing* thing(const std::string& id) const;
 
 protected:
+    void stain(Stain::Kind kind, glm::vec3 middle, float yaw, glm::vec2 size, glm::vec3 color);  // on a wall that faces yaw
+    void ceilingStain(Stain::Kind kind, glm::vec3 middle, float turn, glm::vec2 size, glm::vec3 color);
     glm::vec2 around(glm::vec2 p, float r) const;  // out of every pillar and block
 };

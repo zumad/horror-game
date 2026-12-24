@@ -140,7 +140,6 @@ void fullscreen(GLFWwindow* w, bool on) {
 int run(const Arguments& args) {
     Settings settings;
     const std::filesystem::path folder = keptIn(), path = folder / "settings.ini", place = folder / "progress.txt";
-    bool tuning = !args.autoplay && !std::filesystem::exists(path);  // first start: find a detail this machine can keep up with
     if (!args.autoplay) settings.load(path);
     if (args.windowed) settings.fullscreen = false;
 
@@ -203,7 +202,7 @@ int run(const Arguments& args) {
     }
     Renderer renderer;
     if (pictures) {
-        renderer.init(args.autoplay ? 512 : 1024);
+        renderer.init(args.autoplay && args.width < 1200 ? 512 : 1024);  // small pictures are for testing, and need no more
         renderer.load(world, ui);
         renderer.load(room, ui);
         renderer.load(counter, ui);
@@ -246,6 +245,7 @@ int run(const Arguments& args) {
             glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
             stbi_flip_vertically_on_write(1);
             stbi_write_jpg(file.c_str(), width, height, 4, pixels.data(), 92);
+            if (args.stats) std::printf("%s: %d triangles\n", file.c_str(), renderer.trianglesDrawn());
         });
         glfwTerminate();
         return result;
@@ -257,8 +257,7 @@ int run(const Arguments& args) {
     glfwSetMouseButtonCallback(window, onButton);
     if (glfwRawMouseMotionSupported()) glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
     double lastX = 0, lastY = 0, last = glfwGetTime(), slow = last;
-    int frames = 0, detail = settings.detail, slowSeconds = 0;
-    bool playing = true;
+    int frames = 0, detail = settings.detail;
     bool free = true, first = true;
     width = height = 0;
     while (!glfwWindowShouldClose(window) && !game.quit()) {
@@ -311,7 +310,6 @@ int run(const Arguments& args) {
 
         game.update(dt, in);
         if (game.settingsChanged()) {
-            tuning = false;
             settings.save(path);
             audio.volume(settings.volume);
             audio.voices(settings.voices);
@@ -320,20 +318,16 @@ int run(const Arguments& args) {
         }
         if (game.progressChanged()) game.progress().save(place);
         game.draw(renderer, ui, width, height, 0);
+        renderer.keepUp(dt);
         glfwSwapBuffers(window);
         ++frames;
-        playing = playing && game.screen() == Game::Screen::Playing;
         if (now - slow >= 1) {  // by the clock: sixty frames are a third of a second on some screens
             const double each = (now - slow) * 1000 / frames;
             if (args.stats) {
-                std::printf("%.1f ms a frame, %d triangles\n", each, renderer.trianglesDrawn());
+                std::printf("%.1f ms a frame, %.1f of them the graphics card's, at %.0f%%, %d triangles\n", each, renderer.cost(), 100 * renderer.pace(), renderer.trianglesDrawn());
                 std::fflush(stdout);
             }
-            // Only a scene says what the machine can keep up with, the title costs next to nothing. Two slow
-            // seconds running, so that one hitch does not count. It goes on until the player chooses for himself.
-            slowSeconds = playing && each > 27 ? slowSeconds + 1 : 0;
-            if (tuning && slowSeconds >= 2 && settings.detail > 0) --settings.detail, slowSeconds = 0;
-            slow = now, frames = 0, playing = true;
+            slow = now, frames = 0;
         }
     }
     glfwTerminate();

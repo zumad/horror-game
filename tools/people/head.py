@@ -13,9 +13,9 @@ BASE = human.Base()
 # How each face looks up close. Colors are linear.
 LOOKS = {
     "dot": dict(photo={"old_caucasian_female": 0.55, "middleage_caucasian_female": 0.45}, age=0.60, skin=(0.50, 0.325, 0.245), ruddy=0.45, blush=0.55, freckles=0.6, spots=0.10, tired=0.55, shadow=0.35, forehead=0.75, frown=0.5, crow=1.0, under=1.0,
-                laugh=1.0, pucker=0.65, neck=0.8, beard=0, stubble_tint=(0.1, 0.1, 0.1), scalp=0.75, root=(0.075, 0.058, 0.046), lip=(0.205, 0.072, 0.062), lipstick=True, oily=1.0, brow=(0.075, 0.042, 0.028)),
+                laugh=0.55, pucker=0.45, neck=0.8, beard=0, stubble_tint=(0.1, 0.1, 0.1), scalp=0.75, root=(0.075, 0.058, 0.046), lip=(0.290, 0.118, 0.100), lipstick=True, oily=0.8, brow=(0.075, 0.042, 0.028)),
     "earl": dict(photo={"middleage_caucasian_male": 0.6, "old_caucasian_male": 0.4}, age=0.45, skin=(0.42, 0.262, 0.188), ruddy=0.75, blush=0, freckles=0.5, spots=0.05, tired=0.95, shadow=0, forehead=0.85, frown=0.75, crow=0.9, under=0.8,
-                 laugh=0.7, pucker=0.15, neck=0.6, beard=0.85, stubble_tint=(0.050, 0.045, 0.045), scalp=0.7, root=(0.045, 0.034, 0.028), lip=(0.40, 0.205, 0.170), lipstick=False, oily=1.4, brow=(0.040, 0.030, 0.024)),
+                 laugh=0.7, pucker=0.15, neck=0.6, beard=0.85, stubble_tint=(0.050, 0.045, 0.045), scalp=0.7, root=(0.045, 0.034, 0.028), lip=(0.40, 0.205, 0.170), lipstick=False, oily=0.95, brow=(0.040, 0.030, 0.024)),
     "harry": dict(photo={"old_caucasian_male": 1.0}, age=1.0, skin=(0.485, 0.325, 0.245), ruddy=0.95, blush=0, freckles=0.4, spots=0.85, tired=0.9, shadow=0, forehead=1.0, frown=0.55, crow=1.15, under=1.1,
                   laugh=1.1, pucker=0.75, neck=1.2, beard=0.35, stubble_tint=(0.45, 0.43, 0.41), scalp=0.35, root=(0.40, 0.36, 0.33), lip=(0.43, 0.235, 0.200), lipstick=False, oily=0.9, brow=(0.36, 0.33, 0.30)),
     # Three days wet and two unshaved.

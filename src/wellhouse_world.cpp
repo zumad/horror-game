@@ -306,20 +306,23 @@ void World::buildContents() {
     // The well: two courses and a worn cap, around something that gives nothing back.
     // Its stones are cut to the circle, wider at the outside.
     auto cut = [](Mesh m, float radius) {
-        for (Vertex& v : m.v) v.p.x *= (radius + v.p.z) / radius;
+        for (Vertex& v : m.v) {
+            const float turn = v.p.x / radius, r = radius + v.p.z;
+            v.p.x = r * std::sin(turn), v.p.z = r * std::cos(turn) - radius;
+        }
         return m.smooth();
     };
     for (int c = 0; c < 2; ++c)
         for (int k = 0; k < 13; ++k) {
             const float a = (k + 0.5f * c) * 2 * PI / 13;
             const float g = rng.range(0.75f, 1.0f);
-            solid.add(cut(stoneBlock({0.360f, 0.27f, 0.26f}, 0.3f, 0.025f, rng.next(), 6), 0.76f).paint(M_STONE, vec3(g), 0.75f),
+            solid.add(cut(stoneBlock({0.360f, 0.27f, 0.26f}, 0.3f, 0.025f, rng.next(), 9), 0.76f).paint(M_STONE, vec3(g), 0.75f),
                       place(polar(a, 0.76f, 0.13f + 0.265f * c), a));
         }
     for (int k = 0; k < 11; ++k) {
         const float a = k * 2 * PI / 11;
         const float g = rng.range(0.9f, 1.1f);
-        solid.add(cut(stoneBlock({0.428f, 0.11f, 0.33f}, 0.35f, 0.014f, rng.next(), 7), 0.77f).paint(M_STONE, vec3(g), 0.55f), place(polar(a, 0.77f, 0.585f), a));
+        solid.add(cut(stoneBlock({0.436f, 0.11f, 0.33f}, 0.30f, 0.011f, rng.next(), 13), 0.77f).paint(M_STONE, vec3(g), 0.55f), place(polar(a, 0.77f, 0.585f), a));
     }
     solid.add(lathe({{0.63f, 0.62f}, {0.625f, 0.4f}, {0.62f, 0.33f}}, 48).paint(M_STONE, vec3(0.35f), 1.0f));
     solid.add(sheet(40, 2, [](float u, float v) { return polar(u * 2 * PI, v * 0.66f, 0.36f); }).paint(M_VOID));

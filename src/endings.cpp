@@ -390,17 +390,18 @@ void Endings::overlay(const Game&, Ui& ui) {
 
 void Endings::credits(Ui& ui, float in) const {
     const float cx = ui.width() / 2;
-    ui.centered(Face::Type, 60, cx, 220, "What the Water Was Told", alpha(kPale, in));
-    float y = 360;
+    ui.centered(Face::Type, 60, cx, 190, "What the Water Was Told", alpha(kPale, in));
+    float y = 290;
     const std::pair<const char*, const char*> rows[] = {{"Voices", "made from written descriptions with Qwen3-TTS, Apache 2.0. Nobody's was copied"},
                                                         {"Sounds", "built from recordings by Erdie, AGFX, bennstir and HazMatt, CC BY 3.0, and by Kenney, worthahep88, Ryding, mhtaylor67, Yuval and iankath, CC0"},
                                                         {"People", "made in Blender, from the MakeHuman base meshes and skins, CC0"},
+                                                        {"Surfaces", "from photographs by ambientCG and Poly Haven, CC0"},
                                                         {"Letters", "Special Elite and Crimson Text. The handwriting is La Belle Aurore, Architects Daughter, Homemade Apple, Meddon, Beth Ellen, Cedarville Cursive, Oooh Baby, Playwrite, Swanky and Moo Moo, Reenie Beanie, Zeyada, Pinyon Script, Nothing You Could Do, Just Me Again Down Here and Kristi"},
                                                         {"Everything else", "worked out by the computer it is running on"}};
     for (const auto& [what, who] : rows) {
         ui.centered(Face::Type, 22, cx, y, what, alpha(kDim, in));
-        for (const std::string& row : ui.wrap(Face::Serif, 30, who, 1000)) y += 37, ui.centered(Face::Serif, 30, cx, y, row, alpha(kPale, 0.9f * in));
-        y += 55;
+        for (const std::string& row : ui.even(Face::Serif, 30, who, 1240)) y += 37, ui.centered(Face::Serif, 30, cx, y, row, alpha(kPale, 0.9f * in));
+        y += 48;
     }
 }
 
@@ -418,7 +419,7 @@ void Endings::told(const Game& g, Ui& ui, float age) const {
     ui.centered(Face::Type, 60, cx, 190, "What the Water Was Told", alpha(kPale, ss(1.0f, 3.0f, age)));
     float y = 300, from = 3.0f;
     for (const std::string& what : all) {
-        for (const std::string& row : ui.wrap(Face::Hand, 47, what, 1100)) ui.centered(Face::Hand, 47, cx, y, row, alpha(kPale, 0.9f * ss(from, from + 1.4f, age))), y += 52;
+        for (const std::string& row : ui.even(Face::Hand, 58, what, std::min(1400.0f, ui.width() - 120))) ui.centered(Face::Hand, 58, cx, y, row, alpha(kPale, 0.95f * ss(from, from + 1.4f, age))), y += 62;
         y += 26;
         from += 1.1f;
     }

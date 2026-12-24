@@ -134,7 +134,7 @@ struct Player {
         if (now != id) stuck("the hint is '" + now + "' and not '" + id + "'");
     }
     // On the telephone: tell her, or keep it. Somebody who is only pressing her words away has not answered.
-    void answer(int which) {
+    void answer(int which) {  // which: its bit in holdBackAt
         press(&Input::use);
         wait(0.6f);
         shot("call");
@@ -1736,7 +1736,7 @@ void comeBack(Player& p, Chapter& here, const Chapter& last) {
 void choose(Player& p, int scene) {
     if (scene == 1) return;
     p.wait(1);
-    if (p.game.progress().under()) p.press(&Input::down);  // "Continue" stands first
+    if (p.game.progress().under()) p.press(&Input::down);  // "Continue" comes first
     p.press(&Input::down), p.press(&Input::use);
     for (int k = 1; k < scene; ++k) p.press(&Input::down);
     p.press(&Input::use);
@@ -1763,7 +1763,7 @@ void play(Player& p, int scene) {
 // Esc, and "Leave". Esc first lets go of whatever he is holding and shuts the notebook, so it can take a few.
 void leave(Player& p) {
     Game& g = p.game;
-    for (int k = 0; k < 2 && g.screen() == Game::Screen::Ended; ++k) p.wait(3), p.press(&Input::use);
+    for (int k = 0; k < 2 && g.screen() == Game::Screen::Ended; ++k) p.wait(3), p.press(&Input::use);  // what he told, and the credits
     // The first Esc may only put down what he has in his hands, and the bell rope wants a second to settle.
     for (int k = 0; k < 6 && g.screen() == Game::Screen::Playing; ++k) p.press(&Input::back), p.wait(0.4f);
     if (g.screen() == Game::Screen::Title) return;

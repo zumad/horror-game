@@ -746,7 +746,7 @@ void Game::drawSubtitle(Ui& ui) {
     const Speaker& speaker = speakers[static_cast<size_t>(l.who)];
     const vec4 color = speaker.color;
     const float size = 36 * k, step = 46 * k;
-    const auto rows = ui.wrap(face, size, chapter_->called(l.who, speaker.name) + l.text, std::min(1150.0f * k, ui.width() - 120));
+    const auto rows = ui.even(face, size, chapter_->called(l.who, speaker.name) + l.text, std::min(1150.0f * k, ui.width() - 120));
     float y = 968 - step * static_cast<float>(rows.size() - 1);
     float widest = 0;
     for (const auto& row : rows) widest = std::max(widest, ui.measure(face, size, row));

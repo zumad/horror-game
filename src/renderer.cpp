@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <future>
 #include <map>
 #include <stdexcept>
 #include <utility>
@@ -10,6 +11,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "assets.h"
+#include "stb_image.h"
 #include "ui.h"
 
 using glm::mat4;
@@ -140,9 +142,54 @@ void Renderer::drawModel(const Model& m, const mat4& viewProj, bool cull) {
     flush();
 }
 
+namespace {
+// A layer that is made of photographs (tools/surfaces): sqrt color and roughness, and which way it leans.
+struct Surface {
+    std::vector<unsigned char> color, lean;
+
+    static std::vector<unsigned char> read(const std::string& path, int size) {
+        const std::string file = asset(path);
+        int w = 0, h = 0, n = 0;
+        unsigned char* data = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(file.data()), static_cast<int>(file.size()), &w, &h, &n, 3);
+        if (!data || w != h || w % size) throw std::runtime_error("cannot read " + path);
+        const int by = w / size;
+        std::vector<unsigned char> out(static_cast<size_t>(size) * size * 4, 255);
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
+                for (int c = 0; c < 3; ++c) {
+                    int sum = 0;
+                    for (int j = 0; j < by; ++j)
+                        for (int i = 0; i < by; ++i) sum += data[((y * by + j) * w + x * by + i) * 3 + c];
+                    out[(static_cast<size_t>(y) * size + x) * 4 + c] = static_cast<unsigned char>(sum / (by * by));
+                }
+        stbi_image_free(data);
+        return out;
+    }
+    static Surface load(const std::string& name, int size) {
+        Surface s{read("assets/surfaces/" + name + "-color.jpg", size), read("assets/surfaces/" + name + "-shape.jpg", size)};
+        for (size_t k = 0; k < s.color.size(); k += 4) s.color[k + 3] = s.lean[k + 2];
+        return s;
+    }
+};
+
+// The layers of the material array: photographs where there is one, painted by matgen.frag where there is a strength.
+struct Layer {
+    const char* photograph;
+    float strength;  // how deep its height is
+};
+constexpr Layer kLayer[kLayers] = {
+    {"stone", 0}, {"mud", 0}, {"iron", 0}, {"wood", 0}, {"canvas", 0}, {nullptr, 5}, {"knit", 0}, {"concrete", 0},
+    {"silt", 0}, {nullptr, 4}, {nullptr, 3}, {nullptr, 3}, {"lead", 0}, {"paint", 0}, {nullptr, 0.1f}, {nullptr, 0.1f},
+    {"plaster", 0}, {"varnish", 0}, {nullptr, 1}, {nullptr, 0.3f}, {nullptr, 1.6f}, {nullptr, 2.5f}, {"cloth", 0}, {nullptr, 0.4f},
+    {"check", 0}, {nullptr, 4}, {"vinyl", 0}, {"laminate", 0}, {"steel", 0}, {"bark", 0}, {"litter", 0}, {"gravel", 0}};
+}  // namespace
+
 void Renderer::makeMaterials(int size) {
+    std::vector<std::future<Surface>> photographs(kLayers);
+    for (int k = 0; k < kLayers; ++k)
+        if (kLayer[k].photograph) photographs[k] = std::async(std::launch::async, Surface::load, kLayer[k].photograph, size);
+
     Shader paint("fullscreen.vert", "matgen.frag"), bend("fullscreen.vert", "matnormal.frag");
-    const float strength[kLayers] = {7, 6, 5, 6, 3, 5, 4, 5, 7, 4, 3, 3, 3, 3, 0.1f, 0.1f, 2, 2, 1, 0.3f, 1.6f, 2.5f, 2, 0.4f, 1.5f, 4, 4, 1, 1.2f};
     const int levels = static_cast<int>(std::log2(size)) + 1;
     for (GLuint* tex : {&colors_, &normals_}) {
         glGenTextures(1, tex);
@@ -163,6 +210,7 @@ void Renderer::makeMaterials(int size) {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
     for (int k = 0; k < kLayers; ++k) {
+        if (kLayer[k].photograph) continue;
         glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, colors_, 0, k);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, height, 0);
         const GLenum both[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
@@ -175,11 +223,20 @@ void Renderer::makeMaterials(int size) {
         glDrawBuffers(1, both);
         bend.use();
         bend.bind("uHeight", 0, height);
-        bend.set("uStrength", strength[k] * static_cast<float>(size) / 1024.0f);
+        bend.set("uStrength", kLayer[k].strength * static_cast<float>(size) / 1024.0f);
         drawFullscreen();
     }
     glDeleteFramebuffers(1, &fbo);
     glDeleteTextures(1, &height);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    for (int k = 0; k < kLayers; ++k) {
+        if (!kLayer[k].photograph) continue;
+        const Surface s = photographs[k].get();
+        glBindTexture(GL_TEXTURE_2D_ARRAY, colors_);
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, k, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, s.color.data());
+        glBindTexture(GL_TEXTURE_2D_ARRAY, normals_);
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, k, size, size, 1, GL_RGBA, GL_UNSIGNED_BYTE, s.lean.data());
+    }
     for (GLuint tex : {colors_, normals_}) {
         glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
         glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
@@ -207,6 +264,7 @@ static GLuint texture3D(glm::ivec3 size, const float* data) {
 void Renderer::init(int materialSize) {
     gbuffer_ = Shader("gbuffer.vert", "gbuffer.frag");
     depth_ = Shader("depth.vert", "depth.frag");
+    stain_ = Shader("stain.vert", "stain.frag");
     decal_ = Shader("decal.vert", "decal.frag");
     ssao_ = Shader("fullscreen.vert", "ssao.frag");
     volumetric_ = Shader("fullscreen.vert", "volumetric.frag");
@@ -280,6 +338,19 @@ void Renderer::load(const Place& w, Ui& ui) {
         l.decals.push_back(m);
     }
 
+}
+
+// A place's great shadows are drawn when somebody first gets there, and only the last few places keep theirs:
+// all of them at once would fill most of a gigabyte.
+void Renderer::shadeRoom(const Place& w) {
+    Loaded& l = places_.at(&w);
+    l.seen = ++drawn_;
+    if (l.keyShadow.fbo) return;
+    Loaded* oldest = nullptr;
+    int kept = 0;
+    for (auto& [place, other] : places_)
+        if (other.keyShadow.fbo && ++kept && (!oldest || other.seen < oldest->seen)) oldest = &other;
+    if (kept >= 4) oldest->keyShadow.free(), oldest->keyLive.free(), oldest->spillShadow.free();
     shadeKey(l, l.keyShadow, w.keyView, w.keySize);
     if (w.movers) shadowTarget(l.keyLive, w.keySize);
     if (w.spill.w > 0) shadeKey(l, l.spillShadow, w.spillView, w.keySize);
@@ -306,7 +377,7 @@ void Renderer::resize(int width, int height, float renderScale) {
     renderScale_ = renderScale;
     outW_ = std::max(width, 16);
     outH_ = std::max(height, 16);
-    const int w = std::max(16, static_cast<int>(outW_ * renderScale)), h = std::max(16, static_cast<int>(outH_ * renderScale));
+    const int w = std::max(16, static_cast<int>(outW_ * renderScale * kPace[pace_])), h = std::max(16, static_cast<int>(outH_ * renderScale * kPace[pace_]));
     g_.make(w, h, {GL_RGBA8, GL_RGBA16F, GL_R11F_G11F_B10F}, true);
     scene_.make(w, h, {GL_RGBA16F}, false);
     fogged_.make(w, h, {GL_RGBA16F}, false);
@@ -362,7 +433,7 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uTorchColor", torch);
     s.set("uBouncePos", v.torchHit.point + v.torchHit.normal * 0.12f);
     s.set("uBounceNormal", v.torchHit.normal);
-    s.set("uBounceColor", torch * v.torchHit.albedo * 0.17f);
+    s.set("uBounceColor", torch * v.torchHit.albedo * 0.25f);
     s.set("uTorchWide", v.torchWide);
     s.set("uLamp", w.lamp);
     s.set("uRoom", w.air == Place::Air::Room ? 1 : w.air == Place::Air::Water ? 2 : 0);
@@ -401,7 +472,33 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.bind("uSpillShadow", 8, w.spill.w > 0 ? l.spillShadow.depth : l.keyShadow.depth);
 }
 
+void Renderer::keepUp(float dt) {
+    if (asked_ < 4) return;
+    GLint there = 0;
+    glGetQueryObjectiv(clocks_[asked_ % 4], GL_QUERY_RESULT_AVAILABLE, &there);  // the oldest: four pictures back
+    if (!there) return;
+    GLuint64 spent = 0;
+    glGetQueryObjectui64v(clocks_[asked_ % 4], GL_QUERY_RESULT, &spent);
+    cost_ += (static_cast<float>(spent) * 1e-6f - cost_) * std::min(1.0f, 8.0f * dt);
+    wait_ = std::max(0.0f, wait_ - dt);
+    constexpr float kEnough = 15.2f;  // sixty pictures a second, and a little to spare
+    const float next = pace_ > 0 ? kPace[pace_ - 1] / kPace[pace_] : 1;
+    behind_ = cost_ > kEnough ? behind_ + dt : 0;
+    spare_ = pace_ > 0 && wait_ <= 0 && cost_ * next * next < kEnough * 0.85f ? spare_ + dt : 0;
+    const int before = pace_;
+    if (behind_ > 0.6f && pace_ < 4) ++pace_, wait_ = 20;  // it has only just been too much
+    else if (spare_ > 4) --pace_;
+    if (pace_ == before) return;
+    cost_ *= kPace[pace_] * kPace[pace_] / (kPace[before] * kPace[before]);
+    behind_ = spare_ = 0;
+    resize(outW_, outH_, renderScale_);
+}
+
 void Renderer::draw(const View& v, GLuint output) {
+    shadeRoom(*v.place);
+    if (!clocks_[0]) glGenQueries(4, clocks_);
+    glBeginQuery(GL_TIME_ELAPSED, clocks_[asked_ % 4]);
+    ++asked_;
     const Loaded& l = places_.at(v.place);
     frame_ = std::fmod(frame_ + 1.0f, 64.0f);
     triangles_ = 0;
@@ -493,12 +590,43 @@ void Renderer::draw(const View& v, GLuint output) {
     gbuffer_.set("uHeightmapRect", l.groundRect);
     drawModel(l.terrain, viewProj_, true);
     drawModel(l.horizon, viewProj_, true);
+    gbuffer_.set("uGround", 2);
     gbuffer_.bind("uHeightmap", 2, l.siltMap);
     gbuffer_.set("uHeightmapRect", l.siltRect);
     drawModel(l.floor, viewProj_, true);
+    glColorMaski(2, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);  // what is on a thing gets the light the thing gets
+    if (!v.place->stains.empty()) {
+        stain_.use();
+        stain_.set("uViewProj", viewProj_);
+        stain_.bind("uColors", 0, colors_, GL_TEXTURE_2D_ARRAY);
+        stain_.bind("uNormals", 1, normals_, GL_TEXTURE_2D_ARRAY);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(-1, -2);
+        glBindVertexArray(planeVao_);
+        const auto lay = [&](const Stain& s, int kind) {
+            const bool covers = kind == Stain::Peeling;
+            for (GLuint k : {0u, 1u}) glColorMaski(k, covers || k == 0, covers || k == 0, covers || k == 0, covers);
+            if (covers) glDisable(GL_BLEND);
+            else glEnable(GL_BLEND), glBlendFunc(GL_ZERO, GL_SRC_COLOR);
+            stain_.set("uModel", s.at);
+            stain_.set("uSize", s.size);
+            stain_.set("uTint", s.color);
+            stain_.set("uSeed", s.seed * 17.31f);
+            stain_.set("uKind", kind);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+        };
+        for (const Stain& s : v.place->stains) {
+            lay(s, s.kind);
+            if (s.kind == Stain::Peeling) lay(s, Stain::Rim);
+        }
+        for (GLuint k : {0u, 1u}) glColorMaski(k, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+    }
     decal_.use();
     decal_.set("uViewProj", viewProj_);
-    glColorMaski(2, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);  // what is written on a thing gets the light the thing gets
     for (const DecalMesh& d : l.decals) {
         decal_.set("uModel", d.transform);
         decal_.set("uColor", d.color);
@@ -622,4 +750,5 @@ void Renderer::draw(const View& v, GLuint output) {
     fxaa_.bind("uSource", 0, film_.color[0]);
     fxaa_.set("uTexel", vec2(1.0f / outW_, 1.0f / outH_));
     drawFullscreen();
+    glEndQuery(GL_TIME_ELAPSED);
 }
