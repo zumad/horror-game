@@ -1,0 +1,467 @@
+#include "household.h"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "furniture.h"
+#include "util.h"
+
+using glm::mat4;
+using glm::vec2;
+using glm::vec3;
+using glm::vec4;
+
+namespace {
+constexpr float PI = 3.14159265f;
+const vec3 kOak(0.58f, 0.52f, 0.46f), kBrass(0.95f, 0.70f, 0.32f), kBlack(0.02f);
+
+float turn(int k, int n) { return 2 * PI * static_cast<float>(k) / static_cast<float>(n); }
+
+// Handled for years: lighter where it sticks out, darker and dirtier low down.
+Mesh& worn(Mesh& m, float much, float size, uint32_t seed) {
+    const float s = static_cast<float>(seed) * 5.3f;
+    for (Vertex& v : m.v) v.tint *= vec4(vec3(1 + much * noise3(v.p * size + s) + 0.5f * much * noise3(v.p * size * 3.1f + s)), 1);
+    return m;
+}
+}  // namespace
+
+Mesh books(float run, float tall, uint32_t seed, int kind) {
+    Rng rng(seed * 97 + 13);
+    Mesh m;
+    const vec3 cloth[] = {{0.16f, 0.045f, 0.035f}, {0.05f, 0.075f, 0.06f}, {0.045f, 0.055f, 0.10f}, {0.20f, 0.14f, 0.075f}, {0.09f, 0.065f, 0.05f}, {0.26f, 0.21f, 0.14f}, {0.06f, 0.055f, 0.055f}};
+    float x = 0;
+    bool leaning = false;
+    while (x < run - 0.03f) {
+        const float thick = kind ? rng.range(0.038f, 0.066f) : rng.range(0.018f, 0.046f), h = tall * (kind ? rng.range(0.90f, 1.0f) : rng.range(0.72f, 1.0f)), deep = h * rng.range(0.66f, 0.76f);
+        if (x + thick > run) break;
+        if (!leaning && rng.f() < 0.07f) {  // somebody took one and never brought it back
+            x += rng.range(0.03f, 0.07f);
+            leaning = true;
+            if (x + thick > run) break;
+        }
+        const float lean = leaning ? 0.17f : rng.range(-0.012f, 0.012f), in = rng.range(0, 0.014f);
+        leaning = false;
+        const vec3 c = cloth[static_cast<size_t>(rng.f() * 6.99f)] * rng.range(0.7f, 1.3f);
+        const mat4 at = place({x + thick / 2, h / 2, -deep / 2 - in}, 0, vec3(1), 0, lean);
+        Mesh cover = box({thick, h, deep}, 0.003f).paint(M_CLOTH, c, -0.4f);
+        for (Vertex& v : cover.v) {  // faded on the back, rubbed through at the ends
+            const float end = ss(0.42f, 0.5f, std::abs(v.p.y) / h), back = ss(0.40f, 0.5f, v.p.z / deep);
+            v.tint = vec4(glm::mix(vec3(v.tint), vec3(0.30f, 0.24f, 0.17f), 0.30f * back + 0.35f * end * back), v.tint.a);
+        }
+        m.add(cover, at);
+        m.add(box({thick - 0.006f, h - 0.006f, deep - 0.010f}).paint(M_PAPER, vec3(0.62f, 0.54f, 0.38f)), at * place({0, 0.0045f, -0.004f}));
+        const vec3 gilt = rng.f() < 0.6f ? vec3(0.52f, 0.38f, 0.16f) : vec3(0.60f, 0.55f, 0.42f);
+        if (kind || rng.f() < 0.4f) m.add(box({thick * 0.84f, h * 0.17f, 0.0016f}).paint(M_PAPER, gilt * (kind ? 1.1f : 0.6f)), at * place({0, h * 0.24f, deep / 2 + 0.0005f}));
+        for (float y : {0.36f, 0.10f, -0.36f}) m.add(box({thick * 0.98f, 0.0022f, 0.0016f}).paint(M_PAPER, gilt * 0.7f), at * place({0, h * y, deep / 2 + 0.0003f}));
+        x += thick + (lean > 0.1f ? h * 0.16f : 0.0012f);
+    }
+    return m;
+}
+
+Mesh bookcase(float wide, float tall, int shelves, uint32_t seed) {
+    Rng rng(seed * 7 + 1);
+    Mesh m;
+    const float deep = 0.27f, t = 0.022f, w = wide / 2;
+    block(m, {-w, 0, 0}, {-w + t, tall, deep}, M_VARNISH, kOak * 0.80f, 0, 0.003f);
+    block(m, {w - t, 0, 0}, {w, tall, deep}, M_VARNISH, kOak * 0.80f, 0, 0.003f);
+    block(m, {-w - 0.012f, tall, -0.0f}, {w + 0.012f, tall + 0.026f, deep + 0.016f}, M_VARNISH, kOak, 0, 0.005f);
+    block(m, {-w, 0.06f, 0}, {w, tall, 0.008f}, M_VARNISH, kOak * 0.45f);
+    block(m, {-w, 0, deep - 0.03f}, {w, 0.07f, deep - 0.012f}, M_VARNISH, kOak * 0.70f);
+    const float gap = (tall - 0.07f) / static_cast<float>(shelves);
+    for (int k = 0; k < shelves; ++k) {
+        const float y = 0.07f + gap * static_cast<float>(k);
+        const float sag = 0.008f;  // directories are heavy
+        m.add(sheet(16, 1, [=](float u, float v) { const float x = (u - 0.5f) * 2 * (w - t); return vec3(x, y + 0.02f - sag * (1 - 4 * (u - 0.5f) * (u - 0.5f)), (1 - v) * (deep - 0.008f)); }).smooth().paint(M_VARNISH, kOak * 0.8f));
+        block(m, {-w + t, y - 0.004f - sag * 0.5f, deep - 0.022f}, {w - t, y + 0.018f - sag * 0.5f, deep - 0.006f}, M_VARNISH, kOak * 0.9f, 0, 0.002f);
+        const float run = (wide - 2 * t) * rng.range(0.62f, 0.97f);
+        m.add(books(run, std::min(gap - 0.045f, k == 0 ? 0.30f : 0.25f), seed + 11 * static_cast<uint32_t>(k + 1), k == 0 ? 1 : 0), place({-w + t + 0.004f, y + 0.014f, deep - 0.035f}));
+    }
+    return m;
+}
+
+Mesh fan() {
+    Mesh m;
+    const vec3 green(0.045f, 0.060f, 0.052f);
+    m.add(lathe({{0.0f, 0.050f}, {0.030f, 0.048f}, {0.050f, 0.034f}, {0.092f, 0.016f}, {0.095f, 0.0f}, {0.0f, 0.0f}}, 36).paint(M_ENAMEL, green));
+    rod(m, {{0, 0.04f, 0}, {0, 0.13f, -0.012f}, {0, 0.185f, -0.03f}}, 0.012f, M_ENAMEL, green, 0, 14);
+    const mat4 head = place({0, 0.215f, 0.0f}, 0.22f, vec3(1), -0.10f);
+    m.add(lathe({{0.0f, 0.075f}, {0.028f, 0.070f}, {0.046f, 0.045f}, {0.048f, -0.03f}, {0.034f, -0.060f}, {0.0f, -0.066f}}, 26).paint(M_ENAMEL, green), head * place({0, 0, -0.045f}, 0, vec3(1), PI / 2));
+    const float r = 0.140f, z = 0.055f;
+    for (int k = 0; k < 4; ++k) {  // blades, bent out of the flat
+        Mesh b = sheet(9, 9, [=](float u, float v) {
+            const float d = 0.022f + 0.100f * u, wide = 0.95f * (0.35f + 0.75f * std::sin(std::min(u * 1.25f, 1.0f) * PI * 0.62f)), a = (v - 0.5f) * wide;
+            return vec3(d * std::cos(a), d * std::sin(a), z - 0.004f + 0.036f * (v - 0.5f));
+        }).smooth().paint(M_STEEL, vec3(0.62f, 0.52f, 0.34f));
+        m.add(b, head * glm::rotate(mat4(1), turn(k, 4) + 0.4f, vec3(0, 0, 1)));
+        for (Vertex& v : b.v) v.n = -v.n;
+    }
+    m.add(lathe({{0.0f, 0.022f}, {0.016f, 0.018f}, {0.024f, 0.0f}, {0.0f, -0.01f}}, 18).paint(M_STEEL, vec3(0.62f, 0.52f, 0.34f)), head * place({0, 0, z}, 0, vec3(1), PI / 2));
+    const auto ring = [&](float radius, float at, float thick) {
+        std::vector<vec3> way;
+        for (int k = 0; k <= 40; ++k) way.push_back({radius * std::cos(turn(k, 40)), radius * std::sin(turn(k, 40)), at});
+        Mesh t = tube(way, {thick}, 6).paint(M_STEEL, vec3(0.40f, 0.37f, 0.30f));
+        m.add(t, head);
+    };
+    ring(r, z + 0.030f, 0.0028f), ring(r, z - 0.030f, 0.0028f), ring(r + 0.003f, z, 0.0022f), ring(0.034f, z + 0.043f, 0.0024f);
+    for (int k = 0; k < 14; ++k) {
+        const float a = turn(k, 14), c = std::cos(a), s = std::sin(a), a2 = a + 0.35f;
+        m.add(tube({{0.034f * std::cos(a2), 0.034f * std::sin(a2), z + 0.043f}, {0.09f * std::cos(a + 0.18f), 0.09f * std::sin(a + 0.18f), z + 0.044f}, {r * c, r * s, z + 0.030f}, {(r + 0.003f) * c, (r + 0.003f) * s, z}, {r * c, r * s, z - 0.030f}, {0.05f * c, 0.05f * s, z - 0.040f}}, {0.0013f}, 5)
+                  .paint(M_STEEL, vec3(0.40f, 0.37f, 0.30f)), head);
+    }
+    rod(m, {{0.0f, 0.01f, -0.09f}, {0.02f, 0.004f, -0.13f}, {0.10f, 0.004f, -0.15f}}, 0.0032f, M_LEATHER, vec3(0.3f), 0, 6);
+    return m;
+}
+
+Mesh hotplate() {
+    Mesh m;
+    m.add(box({0.23f, 0.050f, 0.23f}, 0.010f).paint(M_ENAMEL, vec3(0.42f, 0.41f, 0.36f)), place({0, 0.040f, 0}));
+    for (float x : {-0.09f, 0.09f})
+        for (float z : {-0.09f, 0.09f}) m.add(lathe({{0.0f, 0.018f}, {0.010f, 0.018f}, {0.012f, 0.0f}, {0.0f, 0.0f}}, 10).paint(M_LEATHER, vec3(0.2f)), place({x, 0, z}));
+    m.add(lathe({{0.0f, 0.004f}, {0.080f, 0.004f}, {0.086f, 0.010f}, {0.092f, 0.0f}}, 34).paint(M_IRON, vec3(0.7f, 0.6f, 0.5f)), place({0, 0.064f, 0}));
+    std::vector<vec3> way;
+    for (int k = 0; k <= 150; ++k) {
+        const float a = turn(k, 34), r = 0.018f + 0.056f * static_cast<float>(k) / 150;
+        way.push_back({r * std::cos(a), 0.071f, r * std::sin(a)});
+    }
+    rod(m, way, 0.0036f, M_IRON, vec3(0.9f, 0.55f, 0.35f), 0, 5);
+    m.add(lathe({{0.0f, 0.016f}, {0.012f, 0.014f}, {0.015f, 0.0f}}, 14).paint(M_LEATHER, vec3(0.15f)), place({0.06f, 0.040f, 0.115f}, 0, vec3(1), PI / 2));
+    return worn(m, 0.25f, 18, 3);
+}
+
+Mesh percolator(vec3 metal) {
+    Mesh m = lathe({{0.0f, 0.225f}, {0.012f, 0.223f}, {0.016f, 0.212f}, {0.010f, 0.202f}, {0.040f, 0.194f}, {0.052f, 0.184f}, {0.050f, 0.180f}, {0.058f, 0.110f}, {0.068f, 0.030f}, {0.066f, 0.006f}, {0.060f, 0.0f}, {0.0f, 0.0f}}, 34).paint(M_STEEL, metal);
+    rod(m, {{-0.054f, 0.110f, 0}, {-0.085f, 0.140f, 0}, {-0.102f, 0.182f, 0}}, 0.0095f, M_STEEL, metal, 0, 12);
+    rod(m, {{0.050f, 0.168f, 0}, {0.088f, 0.172f, 0}, {0.104f, 0.150f, 0}, {0.098f, 0.075f, 0}, {0.064f, 0.052f, 0}}, 0.0075f, M_LEATHER, vec3(0.18f), 0, 10);
+    for (Vertex& v : m.v) v.tint *= vec4(vec3(1 - 0.55f * ss(0.05f, 0.0f, v.p.y + 0.02f * noise3(v.p * 40.0f))), 1);  // black from the ring
+    return m;
+}
+
+Mesh suitcase(vec3 size, vec3 hide, uint32_t seed) {
+    Mesh m = box(size, 0.022f).paint(M_LEATHER, hide);
+    for (Vertex& v : m.v) {
+        const vec3 q = glm::abs(v.p) / (size * 0.5f);
+        const float corner = ss(1.65f, 1.95f, q.x + q.z) + ss(0.93f, 1.0f, std::max(q.x, q.z)) * 0.4f;
+        v.tint *= vec4(glm::mix(vec3(1 + 0.3f * noise3(v.p * 9.0f + static_cast<float>(seed))), vec3(1.9f, 1.6f, 1.3f), 0.5f * corner), 1);
+    }
+    Mesh all;
+    all.add(m, place({0, size.y / 2, 0}));
+    block(all, {-size.x / 2 - 0.002f, size.y * 0.52f, -size.z / 2 - 0.002f}, {size.x / 2 + 0.002f, size.y * 0.52f + 0.006f, size.z / 2 + 0.002f}, M_VOID);
+    for (float x : {-0.30f, 0.30f}) {
+        block(all, {x * size.x - 0.014f, -0.0f, -size.z / 2 - 0.003f}, {x * size.x + 0.014f, size.y + 0.003f, size.z / 2 + 0.003f}, M_LEATHER, hide * 0.55f, 0, 0.003f);
+        block(all, {x * size.x - 0.018f, size.y * 0.40f, size.z / 2}, {x * size.x + 0.018f, size.y * 0.64f, size.z / 2 + 0.009f}, M_STEEL, kBrass * 0.7f, 0, 0.003f);
+    }
+    rod(all, {{-0.055f, size.y * 0.45f, size.z / 2}, {-0.05f, size.y * 0.42f, size.z / 2 + 0.028f}, {0.05f, size.y * 0.42f, size.z / 2 + 0.028f}, {0.055f, size.y * 0.45f, size.z / 2}}, 0.008f, M_LEATHER, hide * 0.6f, 0, 8);
+    return all;
+}
+
+Mesh boots(vec3 tint, uint32_t seed) {
+    const Mesh one = sculpt([](vec3 p) {  // toe toward +z
+        const float leg = sdCapsule(p, {0, 0.10f, -0.03f}, {0, 0.40f, -0.035f}, 0.050f, 0.066f), foot = sdEllipsoid(p - vec3(0, 0.052f, 0.055f), {0.049f, 0.050f, 0.115f}), heel = sdEllipsoid(p - vec3(0, 0.055f, -0.030f), {0.043f, 0.060f, 0.052f});
+        float d = smin(smin(leg, foot, 0.045f), heel, 0.03f) + 0.0035f * std::sin(p.y * 75.0f + 3 * p.z) * ss(0.09f, 0.14f, p.y) * ss(0.25f, 0.16f, p.y);
+        const float sole = std::max(glm::length(vec2(p.x / 0.050f, (p.z - 0.022f) / 0.142f)) - 1, 0.0f) * 0.05f + std::max(std::abs(p.y - 0.010f) - 0.010f, 0.0f);
+        d = std::min(std::max(d, 0.004f - p.y), sole - 0.002f);
+        d = std::max(d, p.y - 0.345f - 0.02f * p.x / 0.06f);
+        return smax(d, -sdCapsule(p, {0, 0.17f, -0.032f}, {0, 0.45f, -0.036f}, 0.043f, 0.061f), 0.004f);  // hollow
+    }, {-0.085f, -0.01f, -0.12f}, {0.085f, 0.38f, 0.19f}, 0.0085f).smooth();
+    Mesh m;
+    for (int k = 0; k < 2; ++k) {
+        Mesh b = one;
+        b.paint(M_LEATHER, tint, 0.15f);
+        for (Vertex& v : b.v) v.tint = vec4(glm::mix(vec3(v.tint) * (1 + 0.2f * noise3(v.p * 14.0f + static_cast<float>(seed))), vec3(0.42f, 0.36f, 0.27f), 0.9f * ss(0.16f, 0.03f, v.p.y + 0.05f * noise3(v.p * 22.0f + static_cast<float>(seed + k)))), v.tint.a);  // lake mud, dry
+        m.add(b, k ? place({0.075f, 0.0f, 0.02f}, 0.25f, vec3(1), 0, 0.14f) : place({-0.075f, 0, 0}, -0.12f));
+    }
+    return m;
+}
+
+Mesh toolbox(uint32_t seed) {
+    Rng rng(seed + 50);
+    Mesh m;
+    const vec3 red(0.21f, 0.035f, 0.028f);
+    const float w = 0.23f, d = 0.11f, h = 0.17f;
+    for (float s : {-1.0f, 1.0f}) {
+        block(m, {-w, 0, s * d - 0.003f}, {w, h, s * d + 0.003f}, M_ENAMEL, red, -0.4f, 0.002f);
+        block(m, {s * w - 0.003f, 0, -d}, {s * w + 0.003f, h, d}, M_ENAMEL, red, -0.4f, 0.002f);
+    }
+    block(m, {-w, 0, -d}, {w, 0.006f, d}, M_IRON, vec3(0.8f));
+    m.add(box({2 * w, 0.006f, 2 * d}, 0.002f).paint(M_ENAMEL, red, -0.4f), place({0, h + 0.10f, -d - 0.055f}, 0, vec3(1), -1.15f));  // the lid, thrown back
+    for (int k = 0; k < 9; ++k) {
+        const float x = rng.range(-0.15f, 0.15f), z = rng.range(-0.07f, 0.07f), a = rng.range(-0.35f, 0.35f), len = rng.range(0.14f, 0.24f);
+        const vec3 dir(std::cos(a), rng.range(-0.05f, 0.25f), std::sin(a)), p(x * 0.4f, 0.10f + 0.007f * static_cast<float>(k), z);
+        if (k % 3 == 0) {  // a wrench
+            rod(m, {p - dir * len * 0.5f, p + dir * len * 0.4f}, 0.008f, M_STEEL, vec3(0.42f, 0.38f, 0.33f), 0, 6);
+            m.add(lathe({{0.012f, 0.007f}, {0.022f, 0.006f}, {0.022f, -0.006f}, {0.012f, -0.007f}, {0.012f, 0.007f}}, 12).paint(M_STEEL, vec3(0.42f, 0.38f, 0.33f)), place(p + dir * (len * 0.45f)));
+        } else {  // something with a wooden handle
+            rod(m, {p - dir * len * 0.5f, p}, 0.012f, M_WOOD, vec3(1.0f, 0.75f, 0.5f), 0, 8);
+            rod(m, {p, p + dir * len * 0.5f}, 0.0045f, M_STEEL, vec3(0.45f, 0.42f, 0.38f), 0, 6);
+        }
+    }
+    return worn(m, 0.45f, 26, seed);
+}
+
+Mesh cot(uint32_t seed, vec3 blanket) {
+    Mesh m;
+    const float w = 0.34f, l = 0.95f, h = 0.40f;
+    for (float x : {-w, w}) rod(m, {{x, h, -l}, {x, h - 0.012f, 0}, {x, h, l}}, 0.021f, M_WOOD, vec3(1.0f, 0.8f, 0.55f), 0, 8);
+    for (float z : {-0.78f, 0.0f, 0.78f}) {  // crossed legs
+        rod(m, {{-w, h, z}, {w, 0, z + 0.02f}}, 0.017f, M_WOOD, vec3(0.9f, 0.7f, 0.5f), 0, 7);
+        rod(m, {{w, h, z - 0.03f}, {-w, 0, z - 0.01f}}, 0.017f, M_WOOD, vec3(0.9f, 0.7f, 0.5f), 0, 7);
+    }
+    const float s = static_cast<float>(seed);
+    const auto bed = [=](float x, float z) { return h - 0.004f - 0.055f * (1 - std::pow(std::abs(x) / w, 2.0f)) * (0.55f + 0.45f * std::cos(z * 1.4f)); };
+    m.add(sheet(12, 24, [=](float u, float v) { const float x = (u - 0.5f) * 2 * w, z = (0.5f - v) * 2 * l; return vec3(x, bed(x, z) + 0.012f, z); }).smooth().paint(M_CANVAS, vec3(0.60f, 0.62f, 0.46f)));
+    m.add(sheet(12, 24, [=](float u, float v) { const float x = (0.5f - u) * 2 * w, z = (0.5f - v) * 2 * l; return vec3(x, bed(x, z), z); }).smooth().paint(M_CANVAS, vec3(0.45f, 0.46f, 0.35f)));
+    m.add(cushion({0.46f, 0.11f, 0.30f}, 0.045f, 0.012f).paint(M_CANVAS, vec3(1.55f, 1.45f, 1.2f)), place({0.02f, h + 0.045f, -l + 0.20f}, 0.12f, vec3(1), 0.08f));
+    Mesh wool = sheet(40, 56, [=](float u, float v) {  // thrown off on one side, by somebody who meant to come back to it
+        const float z = -0.42f + 1.34f * v, open = 0.22f * ss(0.45f, 0.0f, v), x = glm::mix(-w - 0.13f + open * 2.2f, w + 0.16f, u);
+        const float over = std::max(0.0f, std::abs(x) - w), y = bed(std::clamp(x, -w, w), z) + 0.030f - 1.15f * over;
+        const float ruck = 0.030f * ss(0.0f, 0.10f, u) * std::exp(-u * 6) + 0.020f * noise3(vec3(u * 4, v * 6, s)) + 0.010f * noise3(vec3(u * 11, v * 14, s + 2));
+        return vec3(x - 0.3f * over * (x < 0 ? -1.0f : 1.0f), y + ruck * (over > 0 ? 0.3f : 1.0f), z + 0.03f * noise3(vec3(u * 3, v * 2, s + 7)));
+    }).smooth();
+    Mesh back = wool;
+    m.add(wool.paint(M_WOOL, blanket));
+    for (Vertex& v : back.v) v.p -= v.n * 0.004f;
+    for (size_t k = 0; k + 2 < back.i.size(); k += 3) std::swap(back.i[k], back.i[k + 1]);
+    for (Vertex& v : back.v) v.n = -v.n;
+    m.add(back.paint(M_WOOL, blanket * 0.8f));
+    return m;
+}
+
+Mesh gauge(float r, float reading) {
+    Mesh m;
+    m.add(lathe({{0.0f, r * 0.18f}, {r * 0.88f, r * 0.18f}, {r * 0.90f, r * 0.30f}, {r, r * 0.28f}, {r * 1.02f, 0.0f}, {0.0f, 0.0f}}, 36).paint(M_STEEL, kBrass * 0.8f), place({}, 0, vec3(1), PI / 2));
+    m.add(lathe({{0.0f, 0.001f}, {r * 0.87f, 0.0f}}, 36).paint(M_PAPER, vec3(0.66f, 0.62f, 0.50f)), place({0, 0, r * 0.185f}, 0, vec3(1), PI / 2));
+    const float z = r * 0.20f;
+    for (int k = 0; k <= 20; ++k) {
+        const float a = 0.75f * PI * (1 - 2 * static_cast<float>(k) / 20), c = std::sin(-a), s = std::cos(a), in = k % 5 ? 0.76f : 0.64f;
+        rod(m, {{c * r * in, s * r * in, z}, {c * r * 0.83f, s * r * 0.83f, z}}, r * (k % 5 ? 0.010f : 0.018f), M_ENAMEL, kBlack, 0, 4);
+    }
+    const float a = 0.75f * PI * (1 - 2 * reading);
+    rod(m, {{std::sin(a) * r * 0.18f, -std::cos(a) * r * 0.18f, z + r * 0.05f}, {-std::sin(a) * r * 0.72f, std::cos(a) * r * 0.72f, z + r * 0.05f}}, r * 0.022f, M_ENAMEL, vec3(0.25f, 0.03f, 0.02f), 0, 5);
+    m.add(ball(r * 0.07f, 10).paint(M_STEEL, kBrass), place({0, 0, z + r * 0.05f}));
+    return m;
+}
+
+Mesh handwheel(float r, int spokes, vec3 paint) {
+    std::vector<vec3> rim;
+    for (int k = 0; k <= 48; ++k) rim.push_back({r * std::cos(turn(k, 48)), r * std::sin(turn(k, 48)), 0});
+    Mesh m = tube(rim, {r * 0.075f}, 10).paint(M_PAINT, paint, 0.1f);
+    for (int k = 0; k < spokes; ++k) {
+        const float a = turn(k, spokes), c = std::cos(a), s = std::sin(a);
+        m.add(tube({{c * r * 0.12f, s * r * 0.12f, r * 0.06f}, {c * r * 0.55f, s * r * 0.55f, r * 0.10f}, {c * r * 0.97f, s * r * 0.97f, 0}}, {r * 0.055f, r * 0.045f, r * 0.055f}, 8).paint(M_PAINT, paint, 0.1f));
+    }
+    m.add(lathe({{0.0f, r * 0.22f}, {r * 0.10f, r * 0.22f}, {r * 0.18f, r * 0.12f}, {r * 0.18f, -r * 0.10f}, {0.0f, -r * 0.10f}}, 20).paint(M_IRON, vec3(1.0f)), place({}, 0, vec3(1), PI / 2));
+    return worn(m, 0.4f, 8 / r * 0.3f, 4);
+}
+
+Mesh lantern(vec3 paint, bool lit) {
+    Mesh m = lathe({{0.0f, 0.075f}, {0.030f, 0.075f}, {0.060f, 0.062f}, {0.074f, 0.045f}, {0.078f, 0.010f}, {0.074f, 0.0f}, {0.0f, 0.0f}}, 30).paint(M_ENAMEL, paint, 0.1f);
+    m.add(lathe({{0.030f, 0.075f}, {0.034f, 0.088f}, {0.028f, 0.100f}, {0.0f, 0.100f}}, 20).paint(M_STEEL, kBrass * 0.7f));
+    m.add(lathe({{0.034f, 0.225f}, {0.046f, 0.190f}, {0.052f, 0.150f}, {0.046f, 0.112f}, {0.036f, 0.092f}}, 28).paint(lit ? M_GLOW : M_GLASS, lit ? vec3(1.0f, 0.62f, 0.26f) : vec3(0.50f, 0.46f, 0.38f), lit ? 0.35f : 0.3f));
+    m.add(lathe({{0.0f, 0.300f}, {0.022f, 0.300f}, {0.030f, 0.285f}, {0.030f, 0.258f}, {0.054f, 0.250f}, {0.052f, 0.232f}, {0.036f, 0.225f}, {0.0f, 0.225f}}, 26).paint(M_ENAMEL, paint, 0.1f));
+    for (float s : {-1.0f, 1.0f}) {
+        rod(m, {{s * 0.066f, 0.050f, 0}, {s * 0.088f, 0.075f, 0}, {s * 0.086f, 0.230f, 0}, {s * 0.060f, 0.275f, 0}, {s * 0.026f, 0.278f, 0}}, 0.0075f, M_ENAMEL, paint, 0.1f, 9);
+        for (float y : {0.13f, 0.18f}) rod(m, {{s * 0.086f, y - 0.02f, 0}, {s * 0.02f, y, 0.050f}, {-s * 0.086f, y + 0.02f, 0}}, 0.0014f, M_STEEL, vec3(0.5f), 0, 4);
+    }
+    rod(m, {{-0.088f, 0.215f, 0}, {-0.080f, 0.300f, -0.02f}, {-0.030f, 0.352f, -0.03f}, {0.030f, 0.352f, -0.03f}, {0.080f, 0.300f, -0.02f}, {0.088f, 0.215f, 0}}, 0.0022f, M_STEEL, vec3(0.5f), 0, 5);
+    return worn(m, 0.5f, 20, 6);
+}
+
+Mesh coil(float r, int turns, float thick, uint32_t seed) {
+    std::vector<vec3> way;
+    const float s = static_cast<float>(seed);
+    const int n = turns * 30;
+    for (int k = 0; k <= n; ++k) {
+        const float a = turn(k, 30), t = static_cast<float>(k) / 30, d = r * (1 + 0.14f * noise3(vec3(t * 1.9f, s, 0))) + thick * 1.4f * noise3(vec3(std::floor(t) * 3.1f, s, 5));
+        way.push_back({d * std::cos(a), thick * (1 + 1.45f * std::floor(t * 0.62f)) + thick * 0.6f * noise3(vec3(a * 0.6f, s, 9)), d * std::sin(a)});
+    }
+    way.push_back({r * 1.5f, thick, r * 0.4f});
+    way.push_back({r * 1.9f, thick, r * 0.1f});
+    Mesh m = tube(way, {thick}, 7).paint(M_CANVAS, vec3(0.95f, 0.78f, 0.52f));
+    for (Vertex& v : m.v) v.tint *= vec4(vec3(0.8f + 0.3f * std::sin(std::atan2(v.p.z, v.p.x) * 90 + v.p.y * 500)), 1);  // laid
+    return m;
+}
+
+Mesh hooks(int n, float gap) {
+    Mesh m;
+    const float w = gap * static_cast<float>(n) / 2;
+    block(m, {-w, -0.045f, 0}, {w, 0.045f, 0.020f}, M_VARNISH, kOak * 0.7f, 0, 0.004f);
+    for (int k = 0; k < n; ++k) {
+        const float x = (static_cast<float>(k) + 0.5f) * gap - w;
+        rod(m, {{x, 0.028f, 0.018f}, {x, 0.030f, 0.055f}, {x, 0.050f, 0.075f}}, 0.0055f, M_IRON, vec3(1.0f), 0, 7);
+        rod(m, {{x, -0.018f, 0.018f}, {x, -0.030f, 0.038f}, {x, -0.018f, 0.055f}, {x, 0.0f, 0.058f}}, 0.0050f, M_IRON, vec3(1.0f), 0, 7);
+        m.add(ball(0.009f, 8).paint(M_IRON, vec3(1.0f)), place({x, 0.050f, 0.076f}));
+    }
+    return m;
+}
+
+Mesh oilskin(uint32_t seed) {
+    const float s = static_cast<float>(seed) * 2.3f;
+    Mesh m = sculpt([=](vec3 p) {  // it stands away from the wall by itself, in flat planes
+        const float down = -p.y, side = p.x < 0 ? -1.0f : 1.0f;
+        const float wide = 0.085f + 0.125f * ss(0.03f, 0.30f, down) + 0.075f * ss(0.40f, 1.10f, down), deep = 0.050f + 0.040f * ss(0.05f, 0.45f, down) + 0.035f * ss(0.5f, 1.10f, down);
+        const float crease = 0.012f * (std::abs(noise3(vec3(p.x * 9 + s, p.y * 3.0f, p.z * 8))) + 0.6f * std::abs(noise3(vec3(p.x * 21, p.y * 7.0f + s, 2)))) * ss(0.15f, 0.5f, down);
+        const float pleat = 0.010f * std::abs(std::sin(p.x * 34.0f + s)) * ss(0.5f, 1.0f, down);
+        const vec2 q(p.x / wide, p.z / deep);
+        const float body = std::max({(std::max(glm::length(q), 0.86f * (std::abs(q.x) + 0.60f * std::abs(q.y))) - 1) * deep * 0.8f, -down + 0.04f, down - 1.12f + 0.010f * noise3(vec3(p.x * 6, s, 5))});
+        const vec3 a(0.060f * side, -0.085f, 0), b(0.190f * side, -0.27f, 0.006f), c(0.250f * side, -0.58f, 0.020f), d(0.262f * side, -0.82f, 0.045f);
+        const float sleeve = std::max(std::min({sdCapsule(p, a, b, 0.048f, 0.068f), sdCapsule(p, b, c, 0.068f, 0.062f), sdCapsule(p, c, d, 0.062f, 0.070f)}), down - 0.835f);
+        const float neck = std::max(std::abs(glm::length(vec2(p.x / 0.082f, p.z / 0.055f)) - 1) * 0.05f - 0.009f, std::abs(down - 0.055f) - 0.050f);
+        return smin(smin(body, sleeve, 0.012f), neck, 0.010f) + crease + pleat;
+    }, {-0.36f, -1.16f, -0.13f}, {0.36f, 0.01f, 0.15f}, 0.0125f).smooth();
+    m.paint(M_ENAMEL, vec3(0.30f, 0.205f, 0.045f), 0.2f);
+    for (Vertex& v : m.v) {
+        const float dirt = ss(-0.55f, -1.10f, v.p.y + 0.25f * noise3(v.p * 9.0f + s)), crack = ss(0.45f, 0.75f, std::abs(noise3(v.p * 26.0f + s)));
+        v.tint = vec4(glm::mix(vec3(v.tint) * (0.85f + 0.35f * noise3(v.p * 7.0f + s)), vec3(0.09f, 0.075f, 0.050f), 0.75f * dirt + 0.30f * crack), v.tint.a);
+    }
+    for (int k = 0; k < 4; ++k) block(m, {-0.022f, -0.26f - 0.17f * static_cast<float>(k), 0.094f + 0.008f * static_cast<float>(k)}, {0.022f, -0.245f - 0.17f * static_cast<float>(k), 0.108f + 0.008f * static_cast<float>(k)}, M_STEEL, vec3(0.45f, 0.40f, 0.30f), 0, 0.002f);
+    return m;
+}
+
+Mesh sack(vec3 tint, uint32_t seed) {
+    const float s = static_cast<float>(seed) * 1.9f;
+    Mesh m = sculpt([=](vec3 p) {
+        const float y = p.y / 0.55f, wide = 0.20f * (1 - 0.35f * ss(0.55f, 1.0f, y)) * (1 + 0.12f * ss(0.4f, 0.0f, y)), deep = wide * 0.68f;
+        const float d = (glm::length(vec2(p.x + 0.05f * y * y, p.z + 0.03f * y) / vec2(wide, deep)) - 1) * deep;
+        const float fold = 0.014f * std::sin(std::atan2(p.z, p.x) * 7 + s + 2 * p.y) * ss(0.45f, 0.95f, y) + 0.016f * noise3(p * 8.0f + s) + 0.006f * noise3(p * 23.0f + s);
+        return smax(smax(d + fold, -p.y, 0.05f), p.y - 0.53f + 0.05f * noise3(vec3(p.x * 8, s, p.z * 8)), 0.02f);
+    }, {-0.30f, -0.01f, -0.22f}, {0.30f, 0.60f, 0.22f}, 0.0145f).smooth();
+    m.paint(M_CANVAS, tint);
+    return worn(m, 0.22f, 7, seed);
+}
+
+Mesh bucket(vec3 metal) {
+    Mesh m = lathe({{0.095f, 0.0f}, {0.098f, 0.012f}, {0.128f, 0.25f}, {0.134f, 0.256f}, {0.126f, 0.252f}, {0.094f, 0.014f}, {0.0f, 0.014f}}, 32).paint(M_STEEL, metal);
+    for (float y : {0.07f, 0.19f}) m.add(lathe({{0.100f + 0.030f * y / 0.25f, y - 0.004f}, {0.104f + 0.030f * y / 0.25f, y}, {0.100f + 0.030f * y / 0.25f, y + 0.004f}}, 32).paint(M_STEEL, metal * 0.9f));
+    rod(m, {{-0.132f, 0.235f, 0}, {-0.10f, 0.215f, 0.085f}, {0, 0.200f, 0.142f}, {0.10f, 0.215f, 0.085f}, {0.132f, 0.235f, 0}}, 0.0030f, M_IRON, vec3(1), 0, 6);
+    return worn(m, 0.4f, 15, 8);
+}
+
+Mesh shovel() {
+    Mesh m = sheet(10, 12, [](float u, float v) {
+        const float x = (u - 0.5f) * 0.23f * (1 - 0.55f * ss(0.45f, 0.0f, v)), y = 0.30f * v;
+        return vec3(x, y, 0.045f * (1 - 4 * (u - 0.5f) * (u - 0.5f)) * ss(0.0f, 0.8f, v) - 0.02f);
+    }).smooth();
+    Mesh back = m;
+    for (size_t k = 0; k + 2 < back.i.size(); k += 3) std::swap(back.i[k], back.i[k + 1]);
+    for (Vertex& v : back.v) v.n = -v.n, v.p += v.n * 0.003f;
+    m.add(back);
+    m.paint(M_IRON, vec3(0.95f, 0.88f, 0.80f), 0.2f);
+    rod(m, {{0, 0.26f, 0.015f}, {0, 0.42f, 0.010f}}, 0.021f, M_IRON, vec3(0.9f), 0.2f, 10);
+    rod(m, {{0, 0.40f, 0.010f}, {0, 0.75f, -0.012f}, {0, 1.12f, 0}}, 0.0165f, M_WOOD, vec3(1.0f, 0.8f, 0.58f), 0, 9);
+    rod(m, {{-0.055f, 1.22f, 0}, {0.055f, 1.22f, 0}}, 0.0150f, M_WOOD, vec3(1.0f, 0.8f, 0.58f), 0, 9);
+    for (float s : {-1.0f, 1.0f}) rod(m, {{0, 1.10f, 0}, {s * 0.050f, 1.16f, 0}, {s * 0.055f, 1.22f, 0}}, 0.0085f, M_IRON, vec3(0.9f), 0, 7);
+    return m;
+}
+
+Mesh cans(int n, float run, uint32_t seed) {
+    Rng rng(seed * 11 + 5);
+    Mesh m;
+    const vec3 labels[] = {{0.40f, 0.07f, 0.045f}, {0.46f, 0.38f, 0.20f}, {0.08f, 0.17f, 0.10f}, {0.10f, 0.13f, 0.24f}, {0.44f, 0.26f, 0.08f}};
+    for (int k = 0; k < n; ++k) {
+        const float r = rng.f() < 0.3f ? 0.050f : 0.037f, h = r > 0.04f ? 0.118f : 0.105f, x = run * (static_cast<float>(k) + 0.5f) / static_cast<float>(n) + rng.range(-0.008f, 0.008f);
+        const vec3 c = labels[static_cast<size_t>(rng.f() * 4.99f)];
+        Mesh t = lathe({{0.0f, h - 0.003f}, {r - 0.003f, h - 0.003f}, {r, h}, {r, h - 0.004f}, {r, 0.004f}, {r, 0.0f}, {0.0f, 0.0f}}, 24).paint(M_STEEL, vec3(0.62f, 0.60f, 0.54f));
+        Mesh l = lathe({{r + 0.0004f, h - 0.007f}, {r + 0.0004f, 0.007f}}, 24).paint(M_PAPER, c);
+        for (Vertex& v : l.v) {  // a band, and a picture of what is in it
+            const float a = std::atan2(v.p.x, v.p.z);
+            if (std::abs(a) < 0.6f) v.tint = vec4(0.52f, 0.46f, 0.33f, 0);
+        }
+        m.add(t.add(l), place({x, 0, rng.range(-0.012f, 0.012f)}, rng.range(-0.9f, 0.9f)));
+    }
+    return worn(m, 0.22f, 22, seed);
+}
+
+Mesh clock(float r, float hours) {
+    Mesh m = lathe({{0.0f, 0.0f}, {r * 0.88f, 0.0f}, {r * 0.88f, 0.012f}, {r * 0.98f, 0.018f}, {r, -0.02f}}, 34).paint(M_VARNISH, vec3(0.5f));
+    m.add(lathe({{0.0f, 0.004f}, {r * 0.875f, 0.004f}}, 34).paint(M_PAPER, vec3(0.72f, 0.66f, 0.50f)));
+    for (int k = 0; k < 12; ++k) {
+        const float a = turn(k, 12), in = k % 3 ? 0.73f : 0.66f;
+        m.add(tube({{std::sin(a) * r * 0.81f, 0.0065f, std::cos(a) * r * 0.81f}, {std::sin(a) * r * in, 0.0065f, std::cos(a) * r * in}}, {r * 0.016f}, 4).paint(M_ENAMEL, kBlack));
+    }
+    for (int k = 0; k < 2; ++k) {
+        const float a = k ? hours / 12 * 2 * PI : (hours - std::floor(hours)) * 2 * PI, len = r * (k ? 0.46f : 0.70f);
+        m.add(tube({{0, 0.009f, 0}, {std::sin(a) * len, 0.009f, -std::cos(a) * len}}, {r * (k ? 0.026f : 0.018f)}, 4).paint(M_ENAMEL, kBlack));
+    }
+    Mesh all;
+    all.add(m, place({}, 0, vec3(1), PI / 2));
+    return all;
+}
+
+Mesh mirror(float wide, float tall) {
+    Mesh m;
+    const float w = wide / 2, h = tall / 2;
+    Mesh glass = sheet(70, 90, [=](float u, float v) { return vec3((u - 0.5f) * wide, (v - 0.5f) * tall, 0.010f); }).paint(M_CHROME, vec3(0.34f, 0.35f, 0.33f));
+    for (Vertex& v : glass.v) {  // the silver goes from the edges in
+        const float in = std::min(w - std::abs(v.p.x), h - std::abs(v.p.y)), gone = ss(0.034f, 0.0f, in + 0.022f * noise3(v.p * 26.0f) + 0.014f * noise3(v.p * 90.0f));
+        if (gone > 0.5f) v.material = static_cast<float>(M_ENAMEL), v.tint = vec4(0.06f, 0.050f, 0.040f, 0);
+    }
+    m.add(glass);
+    for (float s : {-1.0f, 1.0f}) {
+        block(m, {s * w - 0.018f, -h - 0.018f, 0}, {s * w + 0.018f, h + 0.018f, 0.022f}, M_VARNISH, kOak * 0.7f, 0, 0.005f);
+        block(m, {-w - 0.018f, s * h - 0.018f, 0}, {w + 0.018f, s * h + 0.018f, 0.022f}, M_VARNISH, kOak * 0.7f, 0, 0.005f);
+    }
+    return m;
+}
+
+Mesh crockery(int plates, uint32_t seed) {
+    Rng rng(seed + 9);
+    Mesh m;
+    const vec3 glaze(0.50f, 0.47f, 0.38f);
+    for (int k = 0; k < plates; ++k) {
+        m.add(lathe({{0.0f, 0.007f}, {0.070f, 0.007f}, {0.080f, 0.011f}, {0.118f, 0.021f}, {0.120f, 0.018f}, {0.078f, 0.004f}, {0.072f, 0.0f}, {0.0f, 0.0f}}, 32).paint(M_ENAMEL, glaze * rng.range(0.9f, 1.05f)), place({rng.range(-0.005f, 0.005f), 0.0085f * static_cast<float>(k), rng.range(-0.005f, 0.005f)}));
+    }
+    const float y = 0.0085f * static_cast<float>(plates) + 0.002f;
+    m.add(lathe({{0.0f, 0.006f}, {0.024f, 0.004f}, {0.030f, 0.0f}, {0.028f, 0.008f}, {0.040f, 0.040f}, {0.043f, 0.068f}, {0.040f, 0.066f}, {0.036f, 0.040f}, {0.0f, 0.012f}}, 28).paint(M_ENAMEL, glaze), place({0.01f, y, 0.01f}));
+    rod(m, {{0.050f, y + 0.055f, 0.01f}, {0.075f, y + 0.050f, 0.01f}, {0.072f, y + 0.026f, 0.01f}, {0.047f, y + 0.022f, 0.01f}}, 0.0042f, M_ENAMEL, glaze, 0, 8);
+    return worn(m, 0.10f, 14, seed);
+}
+
+Mesh basket(uint32_t seed) {
+    Mesh m;
+    const float s = static_cast<float>(seed);
+    const auto ring = [&](float y, float grow) {
+        std::vector<vec3> way;
+        for (int k = 0; k <= 44; ++k) {
+            const float a = turn(k, 44), c = std::cos(a), z = std::sin(a);
+            way.push_back({(0.17f + grow) * std::copysign(std::pow(std::abs(c), 0.72f), c), y + 0.003f * std::sin(a * 22), (0.115f + grow) * std::copysign(std::pow(std::abs(z), 0.72f), z)});
+        }
+        return way;
+    };
+    for (int k = 0; k < 13; ++k) m.add(tube(ring(0.012f + 0.0125f * static_cast<float>(k), 0.0025f * static_cast<float>(k) + 0.002f * noise3(vec3(static_cast<float>(k), s, 0))), {0.0062f}, 5).paint(M_WOOD, vec3(1.3f, 1.0f, 0.66f) * (0.85f + 0.2f * noise3(vec3(static_cast<float>(k) * 2.1f, s, 1)))));
+    m.add(tube(ring(0.178f, 0.035f), {0.0095f}, 7).paint(M_WOOD, vec3(1.2f, 0.95f, 0.64f)));
+    block(m, {-0.17f, 0, -0.11f}, {0.17f, 0.008f, 0.11f}, M_WOOD, vec3(1.0f, 0.8f, 0.55f));
+    std::vector<vec3> bail;
+    for (int k = 0; k <= 14; ++k) bail.push_back({-0.21f * std::cos(PI * static_cast<float>(k) / 14), 0.17f + 0.16f * std::sin(PI * static_cast<float>(k) / 14), 0});
+    m.add(tube(bail, {0.0085f}, 7).paint(M_WOOD, vec3(1.2f, 0.95f, 0.64f)));
+    return m;
+}
+
+Mesh chestOf(float wide, float tall, float deep, int drawers, vec3 wood, vec3 pull) {
+    Mesh m;
+    const float w = wide / 2;
+    block(m, {-w, 0.06f, 0}, {w, tall - 0.02f, deep}, M_VARNISH, wood * 0.8f, 0, 0.004f);
+    block(m, {-w - 0.014f, tall - 0.026f, -0.0f}, {w + 0.014f, tall, deep + 0.018f}, M_VARNISH, wood, 0, 0.006f);
+    for (float x : {-w + 0.03f, w - 0.03f})
+        for (float z : {0.03f, deep - 0.03f}) block(m, {x - 0.02f, 0, z - 0.02f}, {x + 0.02f, 0.07f, z + 0.02f}, M_VARNISH, wood * 0.7f);
+    const float gap = (tall - 0.10f) / static_cast<float>(drawers);
+    for (int k = 0; k < drawers; ++k) {
+        const float y = 0.075f + gap * static_cast<float>(k), out = k == drawers - 2 ? 0.035f : 0.0f;
+        block(m, {-w + 0.02f, y, deep - 0.01f}, {w - 0.02f, y + gap - 0.014f, deep + 0.012f + out}, M_VARNISH, wood * (0.95f + 0.05f * static_cast<float>(k % 2)), 0, 0.005f);
+        for (float x : {-w * 0.5f, w * 0.5f}) m.add(lathe({{0.0f, 0.024f}, {0.013f, 0.021f}, {0.015f, 0.014f}, {0.007f, 0.008f}, {0.009f, 0.0f}}, 14).paint(M_VARNISH, pull), place({x, y + gap * 0.45f, deep + 0.012f + out}, 0, vec3(1), PI / 2));
+    }
+    return m;
+}
+
+Mesh washstand(uint32_t seed) {
+    Mesh m = chestOf(0.72f, 0.74f, 0.42f, 2, vec3(0.62f, 0.55f, 0.46f), vec3(0.4f));
+    const vec3 ware(0.56f, 0.54f, 0.47f);
+    m.add(lathe({{0.060f, 0.0f}, {0.075f, 0.006f}, {0.150f, 0.085f}, {0.182f, 0.112f}, {0.178f, 0.115f}, {0.144f, 0.088f}, {0.070f, 0.012f}, {0.0f, 0.010f}}, 38).paint(M_ENAMEL, ware), place({-0.02f, 0.74f, 0.21f}));
+    Mesh jug = lathe({{0.045f, 0.0f}, {0.062f, 0.010f}, {0.088f, 0.075f}, {0.084f, 0.130f}, {0.052f, 0.195f}, {0.050f, 0.225f}, {0.064f, 0.262f}, {0.060f, 0.264f}, {0.045f, 0.225f}, {0.046f, 0.195f}, {0.0f, 0.18f}}, 32).paint(M_ENAMEL, ware);
+    for (Vertex& v : jug.v) v.p.x -= 0.028f * ss(0.23f, 0.265f, v.p.y) * ss(0.03f, 0.065f, -v.p.x);
+    rod(jug, {{0.052f, 0.225f, 0}, {0.100f, 0.235f, 0}, {0.118f, 0.180f, 0}, {0.092f, 0.110f, 0}, {0.080f, 0.095f, 0}}, 0.0085f, M_ENAMEL, ware, 0, 10);
+    m.add(jug, place({-0.02f, 0.752f, 0.21f}, 0.6f));
+    return worn(m, 0.10f, 9, seed);
+}

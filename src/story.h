@@ -24,7 +24,7 @@ std::string voiceName(const Line& line);
 struct ExamineDef {
     std::string id;
     std::string prompt;
-    std::vector<Line> lines;  // may be empty when there is a card to read
+    std::vector<Line> lines;  // may be empty when there is a card to read, or once is set
     std::string fact;  // notebook entry, empty when there is none
     std::string card;  // close-up drawing to show with it, empty when there is none
     bool once = false;  // there is something to do or to read there, and he has nothing to add the second time

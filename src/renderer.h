@@ -84,8 +84,9 @@ private:
     void frameUniforms(Shader& s, const View& v);
     void roomUniforms(Shader& s, const View& v);
 
-    Shader gbuffer_, depth_, stain_, decal_, ssao_, volumetric_, lighting_, blur_, water_, fogApply_, bloom_, composite_, fxaa_;
+    Shader gbuffer_, depth_, stain_, print_, decal_, ssao_, volumetric_, lighting_, blur_, water_, fogApply_, bloom_, composite_, fxaa_;
     std::map<const Place*, Loaded> places_;
+    std::map<std::string, GLuint> prints_;  // every picture once, wherever it hangs
     GLuint colors_ = 0, normals_ = 0, planeVao_ = 0, noAir_ = 0;
     Target g_, ao_, aoBlur_, fog_, fogBlur_, scene_, fogged_, film_, shadow_, mips_[5];
     int outW_ = 0, outH_ = 0, triangles_ = 0, drawn_ = 0;

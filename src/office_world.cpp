@@ -7,6 +7,7 @@
 
 #include "clutter.h"
 #include "furniture.h"
+#include "household.h"
 #include "util.h"
 
 using glm::mat4;
@@ -517,6 +518,7 @@ void OfficePlace::buildClutter() {
         solid.add(newspaper(60 + static_cast<uint32_t>(k)), place({-2.20f + rng.range(-0.02f, 0.02f), y, 2.38f + rng.range(-0.02f, 0.02f)}, PI / 2 + rng.range(-0.25f, 0.25f)));
         y += 0.024f;
     }
+    lay("courier", {-2.20f, y - 0.024f + 0.0180f, 2.38f}, PI / 2 + 0.1f, 0.300f, 0.004f);
     pillars.push_back({-2.25f, 2.38f, 0.17f});
     // The pull of the open drawer, and what sticks out of it.
     for (int k = 0; k < 15; ++k) {
@@ -540,22 +542,62 @@ void OfficePlace::buildClutter() {
 
     // A board over the couch. Everybody on it was found.
     const vec3 board(-kX + 0.014f, 1.62f, 0.78f);
-    solid.add(box({0.86f, 0.58f, 0.014f}).paint(M_CONCRETE, vec3(0.62f, 0.38f, 0.20f), -1.0f), place(board, PI / 2));
+    solid.add(box({0.86f, 0.58f, 0.014f}).paint(M_CONCRETE, vec3(0.80f, 0.50f, 0.27f), -1.0f), place(board, PI / 2));
     for (float e : {-1.0f, 1.0f}) {
         solid.add(box({0.90f, 0.030f, 0.024f}, 0.003f).paint(M_VARNISH, kTrim * 0.8f), place(board + vec3(0.004f, e * 0.29f, 0), PI / 2));
         solid.add(box({0.030f, 0.60f, 0.024f}, 0.003f).paint(M_VARNISH, kTrim * 0.8f), place(board + vec3(0.004f, 0, e * 0.435f), PI / 2));
     }
-    for (int k = 0; k < 15; ++k) {
-        const float w = rng.range(0.07f, 0.15f), h = w * rng.range(0.75f, 1.4f), u = rng.range(-0.34f, 0.34f), v = rng.range(-0.19f, 0.19f), tilt = rng.range(-0.18f, 0.18f), curl = rng.range(0.004f, 0.022f);
-        const bool photo = k % 3 == 0;
-        Mesh m = sheet(7, 7, [=](float s, float t) { return vec3((s - 0.5f) * w, (t - 0.5f) * h, 0.0010f * static_cast<float>(k % 4) + curl * std::pow(1 - t, 2.0f) * (0.4f + s)); }).smooth().paint(M_PAPER, photo ? vec3(0.70f, 0.66f, 0.56f) : vec3(0.80f, 0.72f, 0.54f) * rng.range(0.7f, 1.0f));
-        if (photo)
-            for (Vertex& x : m.v)
-                if (std::max(std::abs(x.p.x) / w, std::abs(x.p.y) / h) < 0.42f) x.tint = vec4(vec3(0.16f, 0.14f, 0.115f) * (1.0f + 0.9f * noise3(vec3(x.p.x * 25, x.p.y * 25, static_cast<float>(k)))), 0);
-        const mat4 at = place(board + vec3(0.010f, v, -u), PI / 2) * place({0, 0, 0}, 0, kOne, 0, tilt);
-        solid.add(m, at);
-        solid.add(ball(0.0045f, 8).paint(M_ENAMEL, k % 4 ? vec3(0.35f, 0.03f, 0.025f) : vec3(0.5f, 0.4f, 0.1f)), at * place({0, h * 0.44f, 0.006f}));
-    }
+    const auto pinned = [&](const char* name, float right, float up, float wide, float curl, float tilt) {  // right and up from the middle of it, meters
+        const vec3 at = board + vec3(0.0085f, up, -right);
+        const float high = pin(name, at, PI / 2, wide, curl, tilt);
+        solid.add(ball(0.0045f, 8).paint(M_ENAMEL, std::abs(tilt) > 0.03f ? vec3(0.35f, 0.03f, 0.025f) : vec3(0.5f, 0.4f, 0.1f)), place(at, PI / 2, kOne, 0, tilt) * place({0, high * 0.45f, 0.004f}));
+    };
+    pinned("clip-finder", 0.03f, 0.185f, 0.205f, 0.010f, 0.012f);
+    pinned("clip-boy", -0.310f, 0.130f, 0.150f, 0.014f, -0.05f);
+    pinned("clip-girl", 0.315f, -0.105f, 0.160f, 0.012f, 0.035f);
+    pinned("clip-clerk", -0.095f, -0.015f, 0.145f, 0.016f, 0.02f);
+    pinned("index-card", 0.115f, 0.035f, 0.115f, 0.006f, -0.06f);
+    pinned("found-p51", 0.215f, 0.125f, 0.085f, 0.008f, 0.07f);
+    pinned("found-p54", 0.355f, 0.150f, 0.090f, 0.010f, -0.03f);
+    pinned("found-p55", -0.350f, -0.105f, 0.085f, 0.007f, 0.02f);
+    pinned("found-p56", -0.225f, -0.170f, 0.090f, 0.010f, -0.08f);
+    pinned("found-p52", -0.050f, -0.185f, 0.080f, 0.006f, 0.05f);
+    // One of them has been taken down. The cork behind it is not so brown, and the pin is still in.
+    const vec3 gone = board + vec3(0.0072f, -0.115f, -0.105f);
+    solid.add(box({0.082f, 0.106f, 0.0012f}).paint(M_CONCRETE, vec3(1.35f, 0.98f, 0.62f), -1.0f), place(gone, PI / 2, kOne, 0, 0.03f));
+    solid.add(ball(0.0045f, 8).paint(M_ENAMEL, vec3(0.35f, 0.03f, 0.025f)), place(gone + vec3(0.003f, 0.047f, 0)));
+
+    things.push_back({"board", board, 0.46f, 1.7f, board + vec3(0.60f, 0.01f, 0), true, true});
+
+    // The Commonwealth, over the cabinet. It was up when he took the room, or he thinks it was.
+    pin("map-1955", {-1.80f, 1.90f, -kZ + 0.002f}, 0, 1.02f, 0.016f, 0.008f);
+    for (float x : {-2.29f, -1.80f, -1.31f}) solid.add(ball(0.0055f, 8).paint(M_LEAD, kBrass), place({x, 2.225f, -kZ + 0.005f}));
+    things.push_back({"wallmap", {-1.80f, 1.90f, -kZ}, 0.50f, 2.2f, {-1.80f, 1.89f, -kZ + 0.74f}, true, true});
+    pin("terms", {-0.02f, 1.61f, kZ - 0.002f}, PI, 0.27f, 0.006f, -0.015f);
+    pin("boxing", {1.62f, 1.60f, kZ - 0.002f}, PI, 0.40f, 0.030f, 0.02f);
+    lay("final-notice", {-0.55f, kDesk + 0.003f, -0.82f}, 0.55f, 0.150f, 0.010f);
+
+    // A bookcase, for the look of the thing, and what has ended up on it.
+    const mat4 shelf = place({-kX + 0.036f, 0, -1.14f}, PI / 2);
+    solid.add(bookcase(1.06f, 0.98f, 3, 5), shelf);
+    blocks.push_back({-kX, -1.70f, -kX + 0.34f, -0.58f});
+    solid.add(fan(), shelf * place({0.33f, 1.006f, 0.125f}, 0.35f));
+    solid.add(hotplate(), shelf * place({-0.34f, 1.006f, 0.130f}, -0.06f));
+    solid.add(percolator(vec3(0.60f, 0.58f, 0.54f)), shelf * place({-0.34f, 1.080f, 0.130f}, 0.8f));
+    solid.add(books(0.20f, 0.23f, 31), shelf * place({-0.11f, 1.006f, 0.20f}));
+    solid.add(can(0.040f, 0.12f, vec3(0.36f, 0.08f, 0.05f)), shelf * place({-0.185f, 1.006f, 0.20f}));
+    solid.add(suitcase({0.62f, 0.19f, 0.40f}, vec3(0.46f, 0.30f, 0.18f), 3), place({2.18f, 0, 0.13f}, -PI / 2 + 0.06f));  // half packed since the spring
+    blocks.push_back({1.94f, -0.20f, kX, 0.46f});
+
+    // Over the basin. He shaves by it, and that is all he uses it for.
+    solid.add(mirror(0.30f, 0.40f), place({kX - 0.001f, 1.50f, basin.z}, -PI / 2, kOne, 0.05f));
+    block(solid, {kX - 0.11f, 1.215f, basin.z - 0.24f}, {kX, 1.227f, basin.z + 0.24f}, M_ENAMEL, vec3(0.40f, 0.42f, 0.38f), 0, 0.003f);
+    solid.add(lathe({{0.0f, 0.075f}, {0.031f, 0.075f}, {0.033f, 0.0f}, {0.0f, 0.0f}}, 20).paint(M_ENAMEL, vec3(0.42f, 0.38f, 0.30f)), place({kX - 0.055f, 1.227f, basin.z - 0.15f}));  // a mug, a brush, a razor
+    rod(solid, {{kX - 0.055f, 1.26f, basin.z - 0.145f}, {kX - 0.045f, 1.335f, basin.z - 0.125f}}, 0.010f, M_VARNISH, vec3(0.45f), 0, 9);
+    solid.add(bottle(0.13f, vec3(0.05f, 0.09f, 0.06f), vec3(0.45f, 0.42f, 0.30f), 0.4f), place({kX - 0.055f, 1.227f, basin.z + 0.02f}));
+    solid.add(bottle(0.10f, vec3(0.10f, 0.05f, 0.02f), vec3(0.50f, 0.48f, 0.40f), 0.7f), place({kX - 0.050f, 1.227f, basin.z + 0.10f}));
+    rod(solid, {{kX - 0.07f, 1.231f, basin.z - 0.09f}, {kX - 0.04f, 1.231f, basin.z - 0.035f}}, 0.0045f, M_STEEL, vec3(0.7f), 0, 7);
+
     // A switch by the door, black round the edges from ten years of hands.
     solid.add(box({0.070f, 0.115f, 0.008f}, 0.003f).paint(M_ENAMEL, vec3(0.30f, 0.25f, 0.17f)), place({-0.24f, 1.22f, kZ - 0.005f}));
     rod(solid, {{-0.24f, 1.22f, kZ - 0.008f}, {-0.24f, 1.21f, kZ - 0.024f}}, 0.0042f, M_ENAMEL, vec3(0.2f, 0.16f, 0.1f));
@@ -660,6 +702,8 @@ void OfficePlace::buildDesk() {
     solid.add(papers(9, 12, vec3(0.62f, 0.52f, 0.36f)), place({0.70f, top + 0.036f, -1.39f}, -0.25f));
     solid.add(papers(16, 13), place({-0.76f, top, -0.92f}, 0.35f));
     solid.add(newspaper(14), place({0.60f, top, -0.86f}, -0.30f));
+    lay("courier", {0.60f, top + 0.0178f, -0.86f}, -0.30f, 0.300f, 0.003f);
+    things.push_back({"courier", {0.60f, top + 0.02f, -0.86f}, 0.15f, 1.7f, {0.63f, top + 0.27f, -0.76f}, true, true});
     solid.add(crumpled(15), place({0.27f, top, -0.80f}));
     solid.add(crumbs(0.7f, 0.4f, 60, 16), place({0.12f, top + 0.0005f, -1.25f}));
     // Coffee, from some morning.
