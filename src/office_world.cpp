@@ -35,22 +35,6 @@ Mesh rye() {
     m.add(label);
     return m;
 }
-
-Mesh hat() {
-    Mesh m = sheet(44, 18, [](float u, float v) {
-        const float a = u * 2 * PI, c = std::cos(a), s = std::sin(a);
-        // From the crown's middle out to the edge of the brim.
-        float r, y;
-        if (v < 0.35f) r = 0.080f * v / 0.35f, y = 0.108f - 0.030f * (1 - v / 0.35f);
-        else if (v < 0.65f) r = 0.080f + 0.018f * (v - 0.35f) / 0.30f, y = 0.108f * (1 - (v - 0.35f) / 0.30f);
-        else r = 0.098f + 0.062f * (v - 0.65f) / 0.35f, y = 0.012f * std::pow((v - 0.65f) / 0.35f, 2.0f) * (c > 0 ? -1.6f * c + 0.6f : 1.4f);
-        const float pinch = 1 - 0.20f * std::exp(-std::pow((a - 0.55f) / 0.35f, 2.0f)) - 0.20f * std::exp(-std::pow((a - 2 * PI + 0.55f) / 0.35f, 2.0f));
-        if (v < 0.6f) r *= pinch;
-        return vec3(r * c * 1.16f, y, r * s);
-    }).smooth().paint(M_WOOL, vec3(1.1f, 1.0f, 0.9f));
-    m.add(lathe({{0.0985f, 0.034f}, {0.1005f, 0.006f}}, 40).paint(M_WOOL, vec3(0.25f)), place({0, 0, 0}, 0, {1.17f, 1, 1.01f}));
-    return m;
-}
 }  // namespace
 
 void OfficePlace::build() {

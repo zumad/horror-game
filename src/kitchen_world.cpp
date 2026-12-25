@@ -7,6 +7,7 @@
 
 #include "clutter.h"
 #include "furniture.h"
+#include "household.h"
 #include "util.h"
 
 using glm::mat4;
@@ -278,6 +279,29 @@ void KitchenPlace::buildWalls() {
     lakeView(page * place({0, 0.010f, 0.0042f}));
     decals.push_back({"NOVEMBER", page * place({-0.127f, -0.040f, 0.0035f}), 0.034f, vec3(0.32f, 0.03f, 0.02f)});
     for (int r = 0; r < 5; ++r) block(solid, at(page, {-0.13f, -0.075f - 0.030f * r, 0.0022f}), at(page, {0.13f, -0.0742f - 0.030f * r, 0.0030f}), M_VOID);
+    // His coat and his hat, on the wall by the door. They are dry.
+    solid.add(::hooks(3, 0.24f), place({-kX + 0.012f, 1.80f, 0.10f}, PI / 2));
+    solid.add(coat(Coat::Canvas, vec3(0.44f, 0.36f, 0.25f), 17), place({-kX + 0.095f, 1.765f, 0.10f}, PI / 2 - 0.05f, vec3(1.0f, 1.0f, 0.95f)));
+    solid.add(hat(), place({-kX + 0.045f, 1.79f, -0.14f}, 0, vec3(1), 0, -PI / 2 + 0.22f));
+    // Flypaper, from the summer.
+    solid.add(sheet(60, 3, [](float u, float v) {
+        const float a = 9.0f * u + 0.6f * std::sin(u * 5), w = (v - 0.5f) * 0.040f;
+        return vec3(-0.98f + w * std::cos(a) + 0.006f * std::sin(u * 4), kHigh - 0.02f - 0.62f * u, -0.62f + w * std::sin(a));
+    }).smooth().paint(M_PAPER, vec3(0.50f, 0.33f, 0.09f), 0.6f));
+    Rng rng(44);
+    for (int k = 0; k < 24; ++k) {
+        const float u = rng.range(0.08f, 0.98f), a = 9.0f * u + 0.6f * std::sin(u * 5), w = rng.range(-0.016f, 0.016f), s = k % 2 ? 1.0f : -1.0f;
+        solid.add(ball(0.0042f, 7).paint(M_ENAMEL, vec3(0.012f)), place({-0.98f + w * std::cos(a) + 0.006f * std::sin(u * 4) - s * 0.003f * std::sin(a), kHigh - 0.02f - 0.62f * u, -0.62f + w * std::sin(a) + s * 0.003f * std::cos(a)}, 0, {0.8f, 1.5f, 0.8f}));
+    }
+    // A month of papers he means to take down, the pail, and a mop that has been needed.
+    for (int k = 0; k < 13; ++k) solid.add(box({0.37f, 0.012f, 0.28f}, 0.003f).paint(M_PAPER, vec3(0.56f, 0.51f, 0.40f) * rng.range(0.75f, 1.05f)), place({-1.53f + rng.range(-0.014f, 0.014f), 0.006f + 0.0125f * k, -0.76f + rng.range(-0.014f, 0.014f)}, PI / 2 + rng.range(-0.07f, 0.07f)));
+    solid.add(newspaper(23), place({-1.53f, 0.166f, -0.76f}, 0.25f));
+    solid.add(bucket(vec3(0.44f, 0.43f, 0.40f)), place({1.50f, 0, -0.78f}, 0.7f, vec3(0.95f)));
+    rod(solid, {{1.52f, 0.12f, -0.74f}, {1.755f, 1.42f, -0.62f}}, 0.012f, M_WOOD, vec3(0.62f, 0.45f, 0.28f), 0, 9);
+    for (int k = 0; k < 46; ++k) {
+        const float a = rng.range(0, 2 * PI), r = rng.range(0.02f, 0.085f);
+        solid.add(tube({{1.525f, 0.27f, -0.735f}, {1.525f + 0.6f * r * std::cos(a), 0.22f, -0.75f + 0.6f * r * std::sin(a)}, {1.51f + r * std::cos(a), 0.10f + rng.range(0, 0.05f), -0.77f + r * std::sin(a)}}, {0.005f, 0.006f, 0.004f}, 5).paint(M_CANVAS, vec3(0.42f, 0.38f, 0.30f), 0.6f));
+    }
     // A bulb in a glass bowl, off.
     rod(solid, {{-0.2f, kHigh, 0.3f}, {-0.2f, kHigh - 0.05f, 0.3f}}, 0.05f, M_LEAD, vec3(1.2f, 0.9f, 0.5f));
     solid.add(lathe({{0.0f, -0.10f}, {0.07f, -0.085f}, {0.13f, -0.03f}, {0.14f, 0.0f}}, 32).paint(M_ENAMEL, vec3(0.55f, 0.52f, 0.42f)), place({-0.2f, kHigh - 0.05f, 0.3f}));

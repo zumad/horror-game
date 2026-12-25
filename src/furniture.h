@@ -17,6 +17,7 @@ Mesh chair(bool swivel);
 void telephone(Mesh& set, Mesh& receiver);
 // An army field set in its leather case, 0.21 wide. Faces +z.
 void fieldTelephone(Mesh& set, Mesh& receiver);
+Mesh hat();  // his: a gray felt one, its brim round the origin
 enum class Coat { Canvas, Wool, Child, Plaid };
 // On a hook at the origin, its back to -z. A man's is 1.12 long; a child's is cut to be scaled down to one.
 Mesh coat(Coat kind = Coat::Canvas, glm::vec3 cloth = glm::vec3(0.75f, 0.66f, 0.50f), uint32_t seed = 1);
