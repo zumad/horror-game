@@ -525,7 +525,7 @@ void SchoolPlace::buildFront() {
         block(solid, {0, 0, 0}, {0, 0, 0}, M_VOID);
         solid.add(box({0.46f, 0.008f, 0.32f}, 0.002f).paint(M_LEATHER, vec3(0.30f, 0.10f, 0.08f), 0.3f), at * place({0, 0.004f, 0}));
         for (float s : {-1.0f, 1.0f})
-            solid.add(sheet(10, 4, [s](float u, float v) { return vec3(s * (0.004f + 0.214f * u), 0.010f + 0.022f * std::pow(std::sin(PI * std::min(1.0f, 0.12f + 0.88f * u)), 0.6f), (v - 0.5f) * 0.30f * s); }).paint(M_PAPER, vec3(0.92f, 0.88f, 0.76f), 0.15f), at);
+            solid.add(sheet(10, 4, [s](float u, float v) { return vec3(s * (0.004f + 0.214f * u), 0.010f + 0.022f * std::pow(std::max(0.0f, std::sin(PI * std::min(1.0f, 0.12f + 0.88f * u))), 0.6f), (v - 0.5f) * 0.30f * s); }).paint(M_PAPER, vec3(0.92f, 0.88f, 0.76f), 0.15f), at);
         for (float s : {-1.0f, 1.0f})
             for (int k = 0; k < 8; ++k) solid.add(box({0.15f - 0.02f * (k % 3), 0.0006f, 0.0018f}).paint(M_ENAMEL, vec3(0.03f, 0.03f, 0.06f)), at * place({s * 0.11f, 0.0325f, -0.10f + 0.026f * k}));
         lean("daybook", book + vec3(0, 0.03f, 0), 0.24f, 1.9f, book + vec3(0.02f, 0.46f, 0.28f));
