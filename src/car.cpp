@@ -71,9 +71,9 @@ float hull(vec3 p) {
 }
 
 float glassHoles(vec3 p) {
-    const float ax = std::abs(p.x), in = over(p);
+    const float ax = std::abs(p.x), high = p.y - roof(p.z) + 0.118f;
     // Beside: the door's window, a post, the little one behind it.
-    const float door = std::max({-0.235f - p.z, p.z - 0.78f, 1.070f - p.y, in + 0.075f}), quarter = std::max({p.z + 0.305f, -1.17f - p.z, 1.070f - p.y, in + 0.080f});
+    const float door = smax(std::max({-0.225f - p.z, p.z - 0.605f, 1.070f - p.y}), high, 0.03f), quarter = smax(std::max({p.z + 0.315f, -1.15f - p.z, 1.070f - p.y}), high, 0.03f);
     const float beside = std::max(std::min(door, quarter), 0.45f - ax);
     const float lean = 0.27f * (p.y - 1.02f);
     const float front = std::max({1.095f - p.y, p.y - 1.485f, ax - (0.675f - lean), 0.30f - p.z});
@@ -84,7 +84,7 @@ float glassHoles(vec3 p) {
 float shell(vec3 p) {
     const float ax = std::abs(p.x);
     float d = hull(p);
-    const float room = std::min(std::max(over(p) + 0.050f, 0.95f - p.y), sdRoundBox(p - vec3(0, 0.74f, -0.13f), {0.815f, 0.34f, 1.03f}, 0.08f));
+    const float room = std::min(std::max(over(p) + 0.050f, 0.95f - p.y), sdRoundBox(p - vec3(0, 0.680f, -0.13f), {0.805f, 0.280f, 1.03f}, 0.08f));
     d = std::max(d, -room);
     d = smax(d, -glassHoles(p), 0.012f);
     for (float z : {1.46f, -1.46f}) d = smax(d, -std::max(glm::length(vec2(p.y - 0.36f, p.z - z)) - (z > 0 ? 0.425f : 0.405f), 0.56f - ax), 0.015f);
@@ -125,7 +125,8 @@ Sedan sedan() {
     Sedan c;
     const vec3 paint(0.0105f, 0.0130f, 0.0155f), cloth(0.105f, 0.090f, 0.072f);
     // The passenger's door is cut out of the same body, along the seam.
-    const auto opening = [](vec3 p) { return std::max({p.x + 0.45f, std::abs(p.z - 0.190f) - 0.445f, 0.415f - p.y, over(p) + 0.030f, p.y - 1.6f}); };
+    // Up to the gutter, and through the whole thickness of the side: a skin left standing on the body would close it again.
+    const auto opening = [](vec3 p) { return std::max({p.x + 0.45f, std::abs(p.z - 0.190f) - 0.445f, 0.415f - p.y, p.y - roof(p.z) + 0.074f}); };
     c.body = sculpt([&](vec3 p) { return std::max(shell(p), -opening(p)); }, {-1.0f, 0.28f, -2.56f}, {1.0f, 1.64f, 2.54f}, 0.0200f).paint(M_ENAMEL, paint, 0.9f);
     c.door = sculpt([&](vec3 p) { return std::max(shell(p), opening(p) + 0.0045f); }, {-1.0f, 0.38f, -0.32f}, {-0.45f, 1.60f, 0.70f}, 0.0170f).paint(M_ENAMEL, paint, 0.9f);
     // Whatever faces the seats is headliner above and door card below.
@@ -194,6 +195,17 @@ Sedan sedan() {
         sill(hung, 0.60f, -0.235f), sill(m, -0.305f, -1.17f);
         const auto post = [&](Mesh& to, float z, float r, float much) { bright(to, {{s * 0.743f, 1.066f, z}, {s * (0.755f - 0.27f * (roof(z) - 0.10f - 1.02f) - 0.010f), roof(z) - 0.095f, z}}, r, much); };
         post(hung, 0.395f, 0.0065f, 1.0f);
+        // The frame the glass runs in, and the same round the little window.
+        const auto runner = [&](Mesh& to, float front, float back) {
+            std::vector<vec3> way;
+            const auto put = [&](float y, float z) { way.push_back({s * (0.755f - 0.27f * (y - 1.02f) - 0.026f), y, z}); };
+            const auto top = [](float z) { return roof(z) - 0.122f; };
+            for (int k = 0; k <= 6; ++k) put(glm::mix(1.060f, top(front) - 0.02f, k / 6.0f), front);
+            for (int k = 1; k < 16; ++k) { const float z = glm::mix(front, back, k / 16.0f); put(top(z), z); }
+            for (int k = 0; k <= 6; ++k) put(glm::mix(top(back) - 0.02f, 1.060f, k / 6.0f), back);
+            to.add(tube(way, {0.0165f}, 9).paint(M_ENAMEL, paint * 1.2f, 0.5f));
+        };
+        runner(hung, 0.603f, -0.226f), runner(m, -0.318f, -1.140f);
         // Lamps in the ends of the fenders. A bezel, a bowl, and the lens with its ribs.
         const vec3 eye = ahead(1, s * 0.700f, 0.800f);
         const mat4 lamp = place({s * 0.700f, 0.800f, eye.z - 0.012f}, 0, vec3(1), PI / 2);
@@ -265,7 +277,10 @@ Sedan sedan() {
         to.add(sheet(8, 8, [=](float u, float v) { return glm::mix(glm::mix(a, b, u), glm::mix(c0, d0, u), v); }).paint(M_ENAMEL, vec3(0.0045f, 0.0055f, 0.0060f), 1.0f));
     };
     const auto in = [](float y) { return 0.755f - 0.27f * (y - 1.02f) - 0.022f; };
-    pane(m, {in(1.06f), 1.06f, 0.66f}, {in(1.06f), 1.06f, -0.26f}, {in(1.47f), 1.47f, 0.40f}, {in(1.47f), 1.47f, -0.26f});
+    m.add(sheet(20, 6, [=](float v, float u) {  // as far forward as the pillar, and that leans
+        const float y = 1.05f + 0.41f * v, front = 0.66f - 0.23f * glm::clamp((y - 1.29f) / 0.17f, 0.0f, 1.0f);
+        return vec3(in(y), y, glm::mix(front, -0.26f, u));
+    }).paint(M_ENAMEL, vec3(0.0045f, 0.0055f, 0.0060f), 1.0f));
     for (float s : {-1.0f, 1.0f}) pane(m, {s * in(1.06f), 1.06f, -0.29f}, {s * in(1.06f), 1.06f, -1.19f}, {s * in(1.47f), 1.47f, -0.29f}, {s * in(1.47f), 1.47f, -1.05f});
     pane(m, {-0.56f, 1.15f, -1.455f}, {0.56f, 1.15f, -1.455f}, {-0.45f, 1.455f, -1.03f}, {0.45f, 1.455f, -1.03f});
     // Bright strips round the windshield and the back window.
@@ -280,6 +295,14 @@ Sedan sedan() {
         bright(m, way, 0.0080f, 0.9f);
     };
     frame(1.092f, 1.488f, 0.678f, 1), frame(1.162f, 1.443f, 0.563f, -1);
+    for (float s : {-1.0f, 1.0f}) {  // inside, the pillars have a steel cover
+        std::vector<vec3> way;
+        for (int k = 0; k <= 12; ++k) {
+            const float y = 1.075f + 0.415f * k / 12, x = 0.675f - 0.27f * (y - 1.02f) + 0.020f;
+            way.push_back({s * x, y, find([&](float z) { return over({x, y, z}); }, 1.2f, 0.0f) - 0.045f});
+        }
+        m.add(tube(way, {0.036f}, 12).paint(M_ENAMEL, vec3(0.020f, 0.024f, 0.026f), 0.25f));
+    }
     for (float s : {0.25f, -0.35f}) {  // wipers, parked
         const vec3 foot = above(s + 0.10f, 0.965f, 0.004f), tip(s - 0.28f, 1.150f, 0.905f);
         m.add(lathe({{0.0f, 0.020f}, {0.011f, 0.016f}, {0.013f, 0.0f}}, 12).paint(M_CHROME, kChrome * 0.7f, 0.5f), place(foot));
@@ -298,14 +321,25 @@ Sedan sedan() {
     block(m, {-0.80f, 0.39f, -1.16f}, {0.80f, 0.435f, 0.90f}, M_LEATHER, vec3(0.10f, 0.095f, 0.090f));
     m.add(tube({{0, 0.41f, -1.1f}, {0, 0.42f, 0.3f}, {0, 0.52f, 0.86f}}, {0.10f, 0.11f, 0.14f}, 14).paint(M_LEATHER, vec3(0.10f, 0.095f, 0.090f)));
     const auto bench = [&](float z, float y) {
-        m.add(cushion({1.44f, 0.20f, 0.52f}, 0.07f, 0.030f).paint(M_CLOTH, cloth), place({0, y, z}));
-        m.add(cushion({1.44f, 0.17f, 0.54f}, 0.06f, 0.025f).paint(M_CLOTH, cloth), place({0, y + 0.32f, z - 0.265f}, 0, vec3(1), PI / 2 - 0.20f));
-        for (int k = -3; k <= 3; ++k) rod(m, {{k * 0.20f, y + 0.112f, z + 0.20f}, {k * 0.20f, y + 0.122f, z - 0.15f}}, 0.004f, M_CLOTH, cloth * 0.6f, 0, 5);
-        rod(m, {{-0.70f, y + 0.585f, z - 0.335f}, {0.70f, y + 0.585f, z - 0.335f}}, 0.013f, M_CLOTH, cloth * 0.55f);
+        const Mesh seat = cushion({1.44f, 0.20f, 0.52f}, 0.07f, 0.030f);
+        m.add(Mesh(seat).paint(M_CLOTH, cloth), place({0, y, z}));
+        m.add(cushion({1.26f, 0.17f, 0.54f}, 0.06f, 0.025f).paint(M_CLOTH, cloth), place({0, y + 0.32f, z - 0.265f}, 0, vec3(1), PI / 2 - 0.20f));
+        for (int k = -3; k <= 3; ++k) {  // stitched from front to back, and sunk in where it is stitched
+            std::vector<vec3> way;
+            for (int j = 0; j <= 8; ++j) {
+                const vec2 q(k * 0.20f, 0.20f - 0.35f * j / 8);
+                float top = 0, near = 1;
+                for (const Vertex& v : seat.v)
+                    if (const float far = glm::length(vec2(v.p.x, v.p.z) - q); v.p.y > 0 && far < near) near = far, top = v.p.y;
+                way.push_back({q.x, y + top - 0.0015f, z + q.y});
+            }
+            rod(m, way, 0.0030f, M_CLOTH, cloth * 0.35f, 0, 5);
+        }
+        rod(m, {{-0.60f, y + 0.585f, z - 0.335f}, {0.60f, y + 0.585f, z - 0.335f}}, 0.013f, M_CLOTH, cloth * 0.55f);
     };
     bench(-0.20f, 0.660f), bench(-0.93f, 0.640f);
     // Its door's inside: a card, an armrest, a crank, a handle.
-    block(d, {-0.825f, 0.47f, -0.22f}, {-0.805f, 1.03f, 0.60f}, M_CLOTH, cloth, 0, 0.008f);
+    block(d, {-0.825f, 0.47f, -0.22f}, {-0.805f, 0.965f, 0.60f}, M_CLOTH, cloth, 0, 0.008f);
     block(d, {-0.812f, 0.47f, -0.22f}, {-0.798f, 0.66f, 0.60f}, M_LEATHER, vec3(0.09f), 0, 0.006f);
     for (float y : {0.665f, 0.85f}) rod(d, {{-0.803f, y, -0.21f}, {-0.803f, y, 0.59f}}, 0.0045f, M_CHROME, kChrome * 0.8f, 0.4f, 6);
     rod(d, {{-0.80f, 0.79f, 0.30f}, {-0.772f, 0.79f, 0.30f}, {-0.765f, 0.71f, 0.335f}}, 0.0065f, M_CHROME, kChrome, 0.4f);
