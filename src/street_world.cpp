@@ -9,6 +9,7 @@
 #include "barriers.h"
 #include "clutter.h"
 #include "furniture.h"
+#include "household.h"
 #include "ruins.h"
 #include "told.h"
 #include "util.h"
@@ -103,6 +104,17 @@ Mesh dial() {
         // A groove between one number and the next, for a thumbnail.
         const mat4 between = glm::rotate(mat4(1), -(k + 0.5f) * PI / 5, vec3(1, 0, 0));
         m.add(tube({{-W * 0.42f, 0, R}, {W * 0.42f, 0, R}}, {0.0007f}, 5).paint(M_LEAD, kBrass * 0.35f, 0.2f), between);
+    }
+    return m;
+}
+
+Mesh table_(float w, float d) {
+    Mesh m;
+    const vec3 wood(0.62f, 0.52f, 0.42f);
+    block(m, {-w / 2, 0.725f, -d / 2}, {w / 2, 0.755f, d / 2}, M_WOOD, wood, 0.4f, 0.006f);
+    for (float s : {-1.0f, 1.0f}) {
+        block(m, {-w / 2 + 0.07f, 0.63f, s * (d / 2 - 0.08f) - 0.012f}, {w / 2 - 0.07f, 0.725f, s * (d / 2 - 0.08f) + 0.012f}, M_WOOD, wood * 0.8f, 0.4f);
+        for (float x : {-w / 2 + 0.08f, w / 2 - 0.08f}) m.add(lathe({{0.0f, 0.725f}, {0.034f, 0.725f}, {0.034f, 0.60f}, {0.022f, 0.57f}, {0.036f, 0.42f}, {0.020f, 0.12f}, {0.028f, 0.07f}, {0.022f, 0.0f}, {0.0f, 0.0f}}, 12).paint(M_WOOD, wood * 0.8f, 0.4f), place({x, 0, s * (d / 2 - 0.08f)}));
     }
     return m;
 }
@@ -513,10 +525,12 @@ void StreetPlace::buildPostOffice() {
         // Facing the street wall, +z is to the right.
         const vec3 tally(x - 0.01f, 1.50f, -15.55f);
         solid.add(box({0.74f, 0.78f, 0.022f}, 0.004f).paint(M_WOOD, dark, 0.4f), place({x + 0.004f, 1.52f, -15.72f}, -PI / 2));
-        notice(tally.z, tally.y, 0.24f, 0.36f, vec3(0.95f, 0.90f, 0.74f), 0.02f);
+        notice(tally.z, tally.y, 0.24f, 0.36f, vec3(0.60f, 0.53f, 0.38f), 0.02f);
         for (int k = 0; k < 11; ++k) block(solid, {x - 0.0195f, 1.625f - 0.022f * k, tally.z - 0.085f}, {x - 0.0180f, 1.628f - 0.022f * k, tally.z + (k % 3 ? 0.045f : 0.07f)}, M_ENAMEL, vec3(0.03f), 0.1f);
-        notice(-15.88f, 1.66f, 0.20f, 0.27f, vec3(0.78f, 0.72f, 0.56f), -0.05f);
-        notice(-15.90f, 1.34f, 0.17f, 0.21f, vec3(0.86f, 0.78f, 0.60f), 0.09f);
+        // Beside it, what the Commission had to say, and a man the postmaster was told to look out for.
+        print("vacate", place({x - 0.0085f, 1.655f, -15.90f}, -PI / 2, vec3(1), 0, -0.02f), 0.265f, 0.014f, 0, 0.72f);
+        print("wanted", place({x - 0.0085f, 1.315f, -15.905f}, -PI / 2, vec3(1), 0, 0.05f), 0.185f, 0.016f, 0, 0.72f);
+        lean("vacate", {x - 0.01f, 1.655f, -15.90f}, 0.15f, 1.7f, {x - 0.44f, 1.66f, -15.88f}, true);
         lean("tally", tally, 0.20f, 1.9f, tally + vec3(-0.62f, 0.06f, 0.04f), true);
 
         const vec3 clock(x - 0.03f, 2.36f, kDoorZ);
@@ -546,6 +560,8 @@ void StreetPlace::buildPostOffice() {
         solid.add(tube({s + vec3(0, 0.95f, 0), s + vec3(0, 2.1f, 0), s + vec3(0.02f, 2.35f, -0.05f), s + vec3(0.06f, 3.3f, -0.12f)}, {0.062f}, 16).paint(M_IRON, iron * 0.9f, 0.5f));
         pillars.push_back({s.x, s.z, 0.26f});
     }
+    print("postage", place({cx + 0.1215f, 1.66f, -15.45f}, PI / 2, vec3(1), 0, 0.012f), 0.33f, 0.012f, 0, 0.72f);
+    tin("tin-tea", place({kX1 + kWall + 0.03f, 1.62f, -15.95f}, PI / 2, vec3(1), 0, -0.03f), 0.78f, 0.8f);
     look("counter", {cx, 1.25f, -15.4f}, 0.30f, 2.0f, true);
     lean("phone", phone, 0.20f, 1.7f, phone + vec3(0.55f, 0.35f, 0.05f), true);
 }
@@ -588,6 +604,17 @@ void StreetPlace::buildLots() {
         decals.push_back({"J. METCALF", board * place({-0.325f, -0.034f, 0.0125f}), 0.082f, vec3(0.03f)});
         look("joss", vec3(board * vec4(0, 0, 0, 1)), 0.45f, 3.0f);
         solid.add(chair(false), place({front - 0.45f, y, first + 1.6f}, -PI / 2 + 0.4f, vec3(1), 0, 0.0f));
+        tin("tin-condemned", at * place({2.55f, 1.50f, 0.215f}, 0, vec3(1), 0, -0.07f), 0.42f, 0.8f);
+        // What they could not lift. Through the windows and the gaps it is all still where it stood.
+        solid.add(drowned(sofa(vec3(0.17f, 0.045f, 0.035f)), 1), at * place({1.35f, 0, -4.1f}, 0.22f));
+        solid.add(drowned(table_(1.30f, 0.80f), 2), at * place({5.35f, 0, -2.35f}, 0.12f));
+        solid.add(drowned(crockery(5, 3), 3), at * place({5.15f, 0.76f, -2.30f}, 0.4f)).add(drowned(crockery(1, 9), 4), at * place({5.68f, 0.76f, -2.52f}, 2.0f));
+        solid.add(drowned(chair(false), 5), at * place({5.10f, 0, -1.62f}, 2.9f)).add(drowned(chair(false), 6), at * place({4.35f, 0.20f, -2.9f}, 1.1f, vec3(1), 0.1f, 1.45f));
+        solid.add(drowned(chestOf(1.05f, 1.02f, 0.46f, 4, vec3(0.5f, 0.42f, 0.34f), vec3(0.5f)), 7), at * place({1.7f, 0, -5.72f}));
+        solid.add(drowned(mirror(0.52f, 0.70f), 8), at * place({1.7f, 1.55f, -5.78f}, 0, vec3(1), 0, 0.06f));
+        solid.add(drowned(clock(0.15f, 3.58f), 9), at * place({4.1f, 1.82f, -5.79f}));
+        solid.add(drowned(bookcase(0.9f, 1.75f, 5, 12), 10), at * place({5.55f, 0, -5.78f}, 0, vec3(1), 0, 0.0f));
+        for (int k = 0; k < 9; ++k) hangWeed(solid, vec3(at * vec4(rng.range(0.6f, 6.4f), rng.range(1.6f, 2.6f), rng.range(-5.4f, -0.8f), 1)), rng.range(0.3f, 1.0f), 0.035f, rng.next());
     }
     // ---- and a wall between him and his brother
     bars.wall({{6.55f, 6.1f}, {5.95f, 5.8f}, {5.9f, 2.4f}, {6.5f, 2.1f}}, 1.20f, true);
@@ -615,6 +642,9 @@ void StreetPlace::buildLots() {
         solid.add(box({0.76f, 0.17f, 0.022f}, 0.004f).paint(M_WOOD, kWhite * 0.7f, 0.4f), board);
         decals.push_back({"H. METCALF", board * place({-0.325f, -0.034f, 0.0125f}), 0.082f, vec3(0.03f)});
         look("harry", vec3(board * vec4(0, 0, 0, 1)), 0.45f, 3.0f);
+        tin("tin-condemned", at * place({4.86f, 1.42f, 0.215f}, 0, vec3(1), 0, 0.12f), 0.42f, 0.8f);
+        solid.add(drowned(washstand(5), 11), at * place({6.2f, 0.02f, -2.2f}, -0.7f, vec3(1), 0.03f, 0.05f));
+        solid.add(bedstead(), at * place({1.6f, 0.05f, -2.7f}, 0.25f, vec3(1), 0.06f, 0.08f));
     }
     // ---- the forge, open to the street
     {
@@ -667,6 +697,15 @@ void StreetPlace::buildLots() {
         }
         for (int k = 0; k < 3; ++k) solid.add(::wheel(0.50f + 0.06f * k, 0, M_IRON, vec3(0.8f, 0.65f, 0.55f)), at * place({6.45f + 0.10f * k, 0.56f, 0.32f + 0.06f * k}, 0, vec3(1), -0.24f));
         solid.add(barrel(rng), at * place({1.75f, 0.0f, -2.6f}));
+        // His tools on the wall where he could find them in the dark, a pail to quench in, and a sign he took in trade.
+        solid.add(drowned(bucket(vec3(0.4f)), 12), at * place({2.75f, 0, -1.65f}, 0.5f)).add(drowned(shovel(), 13), at * place({1.0f, 0.02f, -d + 0.34f}, 0.1f, vec3(1), -0.13f)).add(drowned(coil(0.18f, 4, 0.012f, 5), 14), at * place({0.75f, 0, -3.3f}));
+        for (int k = 0; k < 8; ++k) {
+            const vec3 h(w - 0.24f, 1.85f + 0.02f * std::sin(k * 3.0f), -1.0f - 0.24f * static_cast<float>(k));
+            const float len = 0.46f + 0.10f * std::sin(k * 2.2f);
+            for (float s : {-1.0f, 1.0f}) rod(solid, {vec3(at * vec4(h + vec3(0, 0, s * 0.022f), 1)), vec3(at * vec4(h + vec3(-0.01f, -len * 0.72f, s * 0.008f), 1)), vec3(at * vec4(h + vec3(0, -len, -s * 0.03f * (k % 3)), 1))}, 0.0085f, M_IRON, vec3(0.85f, 0.68f, 0.56f), 0.5f, 6);
+            solid.add(ball(0.012f, 8).paint(M_IRON, vec3(0.8f)), at * place(h + vec3(0.02f, 0.012f, 0)));
+        }
+        tin("tin-soap", at * place({6.55f, 1.88f, 0.215f}, 0, vec3(1), 0, 0.05f), 0.50f, 0.6f);
         const mat4 board = at * place({w / 2, 2.95f, 0.21f});
         solid.add(box({2.7f, 0.42f, 0.03f}, 0.006f).paint(M_WOOD, vec3(0.16f, 0.13f, 0.11f), 0.4f), board);
         decals.push_back({"SMITH & FARRIER", board * place({-1.17f, -0.08f, 0.017f}), 0.20f, vec3(0.70f, 0.64f, 0.50f)});
@@ -753,6 +792,17 @@ void StreetPlace::buildLots() {
         solid.add(chimney(7.2f, 914, 4), at * place({6.4f, -0.2f, -3.2f}, PI / 2));
         stoop(-1, front, first - 3.7f, y);
         stands_(f, -1, front, y, first);
+        tin("tin-condemned", at * place({2.72f, 1.55f, 0.215f}, 0, vec3(1), 0, 0.04f), 0.42f, 0.8f);
+        // The parlor: a piano, a sofa nobody was ever let sit on, his books, and the lamp that hung over them.
+        solid.add(drowned(piano(8), 21), at * place({1.75f, 0, -6.15f}));
+        solid.add(drowned(sofa(vec3(0.05f, 0.085f, 0.055f)), 22), at * place({5.85f, 0, -2.4f}, -PI / 2 - 0.12f));
+        solid.add(drowned(bookcase(1.1f, 2.0f, 6, 31), 23), at * place({4.75f, 0, -6.12f}, 0, vec3(1), 0, -0.012f));
+        solid.add(drowned(table_(0.95f, 0.95f), 24), at * place({1.75f, 0, -2.3f}, 0.5f)).add(drowned(crockery(3, 5), 25), at * place({1.70f, 0.76f, -2.25f}, 1.4f));
+        solid.add(drowned(chair(false), 26), at * place({1.75f, 0, -5.25f}, PI + 0.3f)).add(drowned(chair(false), 27), at * place({0.95f, 0, -1.8f}, 0.9f));
+        solid.add(drowned(clock(0.17f, 3.58f), 28), at * place({3.3f, 1.95f, -6.17f}));
+        rod(solid, {vec3(at * vec4(1.75f, 3.05f, -2.3f, 1)), vec3(at * vec4(1.78f, 1.86f, -2.3f, 1))}, 0.004f, M_IRON, vec3(0.7f), 0.4f, 5);
+        solid.add(drowned(lantern(vec3(0.2f, 0.22f, 0.2f)), 29), at * place({1.78f, 1.50f, -2.3f}, 0.4f));
+        for (int k = 0; k < 14; ++k) hangWeed(solid, vec3(at * vec4(rng.range(0.6f, 6.8f), rng.range(1.7f, 3.0f), rng.range(-5.9f, -0.7f), 1)), rng.range(0.3f, 1.3f), 0.035f, rng.next());
         // A dog's house by the step.
         const vec3 k = on(-6.0f, first + 0.75f, 0.05f);
         Mesh h;

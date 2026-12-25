@@ -746,6 +746,7 @@ void playPostOffice(Player& p) {
     stand("counter", {-6.4f, -15.2f});
     p.hint("no-register");
     stand("tally", {p.find("tally").eye.x, p.find("tally").at.z});
+    stand("vacate", {p.find("tally").eye.x, p.find("tally").at.z});
     p.go({-6.4f, -11.2f}, 0.2f);
     p.go({-8.4f, -11.2f}, 0.2f);
     for (const char* id : {"note", "route", "letter", "hale", "shelves"}) {

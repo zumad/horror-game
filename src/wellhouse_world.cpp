@@ -297,6 +297,12 @@ void World::buildHouse() {
         if (glm::length(vec2(p.x, p.z)) > 2.85f) continue;
         hang({p.x, kCeiling + 0.02f, p.z}, rng.range(0.08f, 0.42f), rng.range(0.012f, 0.03f), 500 + k);
     }
+    for (int k = 0; k < 46; ++k) {  // and lime, a tooth at a time
+        const float len = 0.03f + 0.13f * std::pow(rng.f(), 2.0f);
+        const vec3 p(rng.range(-2.4f, 2.4f), kCeiling + 0.005f, -2.7f + 0.9f * static_cast<float>(rng.next() % 7) + rng.range(-0.08f, 0.08f));
+        if (glm::length(vec2(p.x, p.z)) > 2.8f) continue;
+        solid.add(tube({p + vec3(0, 0.02f, 0), p - vec3(0, len * 0.4f, 0), p - vec3(0.002f, len, 0)}, {0.013f, 0.006f, 0.0015f}, 7).paint(M_STONE, vec3(1.30f, 1.24f, 1.06f), 0.9f));
+    }
     for (int k = 0; k < 260; ++k) {
         const int side = rng.next() % 4;
         const vec3 p = vec3(glm::rotate(mat4(1), side * PI / 2, vec3(0, 1, 0)) *
@@ -325,11 +331,13 @@ void World::buildContents() {
             solid.add(cut(stoneBlock({0.360f, 0.27f, 0.26f}, 0.3f, 0.025f, rng.next(), 9), 0.76f).paint(M_STONE, vec3(g), 0.75f),
                       place(polar(a, 0.76f, 0.13f + 0.265f * c), a));
         }
+    Mesh cap;
     for (int k = 0; k < 11; ++k) {
         const float a = k * 2 * PI / 11;
         const float g = rng.range(0.9f, 1.1f);
-        solid.add(cut(stoneBlock({0.436f, 0.11f, 0.33f}, 0.30f, 0.011f, rng.next(), 13), 0.77f).paint(M_STONE, vec3(g), 0.55f), place(polar(a, 0.77f, 0.585f), a));
+        cap.add(cut(stoneBlock({0.436f, 0.11f, 0.33f}, 0.30f, 0.011f, rng.next(), 13), 0.77f).paint(M_STONE, vec3(g), 0.55f), place(polar(a, 0.77f, 0.585f), a));
     }
+    solid.add(cap);
     solid.add(lathe({{0.63f, 0.62f}, {0.625f, 0.4f}, {0.62f, 0.33f}}, 48).paint(M_STONE, vec3(0.35f), 1.0f));
     solid.add(sheet(40, 2, [](float u, float v) { return polar(u * 2 * PI, v * 0.66f, 0.36f); }).paint(M_VOID));
     pillars.push_back({0, 0, 0.93f});
@@ -497,6 +505,67 @@ void World::buildContents() {
     }
     pillars.push_back({bx.x, bx.z, 0.28f});
 
+    // Every one of them cut a letter or two in the rim, and most of them a year.
+    const struct { int stone; float along, out, tall, turn; const char* cut; Face hand; } marks[] = {
+        {0, -0.10f, -0.01f, 0.048f, 0.05f, "A.M. 1804", Face::Smith}, {1, -0.06f, 0.04f, 0.040f, -0.06f, "T H", Face::Jim}, {1, 0.02f, -0.07f, 0.034f, 0.04f, "1831", Face::Teacher}, {3, -0.11f, 0.03f, 0.036f, 0.02f, "Jos. M.", Face::Sister},
+        {3, -0.05f, -0.08f, 0.030f, -0.03f, "and Harry", Face::Sister}, {4, -0.08f, 0.0f, 0.052f, 0.08f, "E F", Face::Smith}, {5, -0.12f, 0.02f, 0.038f, -0.04f, "R. H. 1877", Face::Teacher}, {6, -0.07f, 0.05f, 0.036f, 0.05f, "ABEL", Face::Jim},
+        {7, -0.10f, -0.02f, 0.034f, -0.05f, "S. P. 1862", Face::Smith}, {8, -0.04f, 0.03f, 0.046f, 0.03f, "M F", Face::Sister}, {8, -0.09f, -0.07f, 0.030f, 0.01f, "Oct 7 1928", Face::Jim}, {9, -0.09f, 0.01f, 0.036f, -0.02f, "L.C. 1919", Face::Jim}, {10, -0.05f, 0.02f, 0.044f, 0.07f, "W T", Face::Teacher}};
+    for (const auto& m : marks) {
+        const float a = m.stone * 2 * PI / 11;
+        const mat4 stone = place(polar(a, 0.77f), a);
+        const vec3 mid(stone * vec4(m.along + 0.05f, 0, m.out, 1));
+        float top = 0;
+        for (const Vertex& v : cap.v)
+            if (glm::distance(vec2(v.p.x, v.p.z), vec2(mid.x, mid.z)) < 0.055f) top = std::max(top, v.p.y);
+        const mat4 rim = stone * place({m.along, top + 0.0006f, m.out}, m.turn, vec3(1), -PI / 2);
+        decals.push_back({m.cut, rim, m.tall * 1.35f, vec3(0.012f, 0.011f, 0.009f), m.hand});
+    }
+    // The cup, on its chain, for whoever was thirsty.
+    {
+        const float a = -0.92f;
+        const vec3 ring = polar(a, 0.945f, 0.50f), out = polar(a, 1.0f);
+        solid.add(ball(0.020f, 10).paint(M_IRON, vec3(0.8f), 0.5f), place(ring));
+        std::vector<vec3> links;
+        for (int k = 0; k <= 12; ++k) links.push_back(ring + out * (0.020f + 0.010f * std::sin(k * 1.0f)) - vec3(0, 0.024f * k, 0));
+        for (size_t k = 0; k + 1 < links.size(); ++k) solid.add(tube({links[k], links[k + 1]}, {k % 2 ? 0.0075f : 0.0045f}, 6).paint(M_IRON, vec3(0.9f, 0.7f, 0.55f), 0.5f));
+        solid.add(lathe({{0.036f, 0.0f}, {0.040f, -0.004f}, {0.036f, -0.075f}, {0.0f, -0.078f}, {0.0f, -0.072f}, {0.032f, -0.070f}, {0.036f, 0.0f}}, 24).paint(M_STEEL, vec3(0.40f, 0.35f, 0.28f), 0.5f), place(links.back() + out * 0.045f, a, vec3(1), 0.25f, 0.3f));
+    }
+    // A stave pail that let go of its hoops, two stones out of the wall, and rings where lanterns hung.
+    const auto lies = [&](float a, float r, float up) { const vec3 p = polar(a, r); return p + vec3(0, silt.height({p.x, p.z}) + up, 0); };
+    for (int k = 0; k < 11; ++k) {
+        const float t = k * 2 * PI / 11 + 0.1f, lean = k > 6 ? 0.75f + 0.55f * std::abs(std::sin(k * 5.0f)) : 0.10f + 0.05f * std::sin(k * 3.0f);
+        solid.add(stoneBlock({0.078f, 0.30f, 0.016f}, 0.3f, 0.003f, 880 + k, 5).paint(M_WOOD, vec3(0.62f, 0.55f, 0.45f), 0.6f), place(lies(2.12f, 2.42f, -0.03f)) * place({0.135f * std::sin(t), 0, 0.135f * std::cos(t)}, t, vec3(1), lean) * place({0, 0.15f, 0}));
+    }
+    for (float y : {0.05f, 0.012f}) {
+        std::vector<vec3> hoop;
+        for (int k = 0; k <= 28; ++k) hoop.push_back({(0.152f + y * 0.4f) * std::cos(k * PI / 14), 0.006f * std::sin(k * 0.9f), (0.152f + y * 0.4f) * std::sin(k * PI / 14)});
+        solid.add(tube(hoop, {0.0065f}, 6).paint(M_IRON, vec3(0.9f, 0.65f, 0.5f), 0.5f), place(lies(2.12f, 2.40f + y, y), 0, vec3(1), y));
+    }
+    solid.add(stoneBlock({0.44f, 0.25f, 0.30f}, 0.34f, 0.045f, 890, 7).paint(M_STONE, vec3(0.86f), 0.8f), place(lies(2.52f, 2.55f, 0.03f), 0.7f, vec3(1), 0.12f, 0.2f));
+    solid.add(stoneBlock({0.30f, 0.20f, 0.26f}, 0.34f, 0.040f, 891, 6).paint(M_STONE, vec3(0.78f), 0.8f), place(lies(2.36f, 2.70f, 0.02f), 2.1f, vec3(1), -0.2f, 0.1f));
+    for (float a : {0.95f, 2.45f, -1.15f, -2.75f}) {
+        const vec3 p = polar(a, kRoom - 0.01f, 1.78f), in = -polar(a, 1.0f);
+        solid.add(tube({p, p + in * 0.085f}, {0.014f}, 8).paint(M_IRON, vec3(0.8f), 0.5f));
+        std::vector<vec3> hoop;
+        const vec3 side = glm::cross(in, vec3(0, 1, 0));
+        for (int k = 0; k <= 22; ++k) hoop.push_back(p + in * 0.080f + (side * std::sin(k * PI / 11) - vec3(0, 1, 0) * (1 - std::cos(k * PI / 11))) * 0.062f);
+        solid.add(tube(hoop, {0.0085f}, 7, false).paint(M_IRON, vec3(0.9f, 0.7f, 0.55f), 0.5f));
+    }
+    // Where the water stood, and for how long: a pale line for every dry summer, slime under it, lime out of the joints.
+    for (Vertex& v : solid.v) {
+        const float r = glm::length(vec2(v.p.x, v.p.z));
+        if (static_cast<int>(v.material) != M_STONE || r > kRoom + 0.12f || r < kRoom - 0.12f || v.p.y > kCeiling + 0.1f) continue;
+        const float a = std::atan2(v.p.x, v.p.z), n = noise3(v.p * 2.2f + 31.0f), f = noise3(v.p * 9.0f + 5.0f);
+        const float run = noise3(vec3(a * 9.0f, v.p.y * 0.45f, 7)), y = v.p.y + 0.05f * n;
+        vec3 c(v.tint);
+        c *= glm::mix(vec3(1), vec3(0.50f, 0.58f, 0.36f), 0.85f * ss(0.95f, 0.10f, y + 0.25f * n));
+        c = glm::mix(c, c * vec3(0.42f, 0.36f, 0.30f), 0.75f * ss(0.16f, 0.44f, run) * ss(2.3f, 1.2f, v.p.y + 0.6f * n));
+        float line = 0;
+        for (float at : {1.12f, 1.31f, 1.38f, 1.66f}) line = std::max(line, std::exp(-std::pow((y - at) / 0.016f, 2.0f)));
+        c = glm::mix(c, vec3(1.25f, 1.20f, 1.05f), 0.50f * line * (0.6f + 0.6f * f));
+        c = glm::mix(c, vec3(1.30f, 1.24f, 1.08f), 0.55f * ss(0.30f, 0.52f, noise3(vec3(a * 15.0f + 3, v.p.y * 0.6f, 21))) * ss(1.2f, 2.1f, v.p.y));
+        v.tint = vec4(c, v.tint.a);
+    }
     // Things in here worth looking at.
     auto inside = [&](const char* id, vec3 at, float size, float reach, vec3 eye) {
         things.push_back({id, at, size, reach, eye, true, true});

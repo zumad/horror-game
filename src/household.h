@@ -34,3 +34,6 @@ Mesh gasPump(glm::vec3 paint);   // the old kind, with a glass on top that he fi
 Mesh pike();                     // stuffed, 0.74 long, on its board on a wall behind it
 Mesh churn();                    // a milk can, 0.62 high
 Mesh ashcan(uint32_t seed);      // dented, its lid on crooked. 0.72 high
+Mesh piano(uint32_t seed);       // upright, 1.45 long, its back to the wall, some of its teeth gone
+Mesh sofa(glm::vec3 cloth);      // horsehair, 1.7 long, a carved back
+Mesh drowned(Mesh m, uint32_t seed);  // anything that has been twenty-nine years at the bottom: silt where it is flat, slime where it is not

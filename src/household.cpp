@@ -551,3 +551,70 @@ Mesh ashcan(uint32_t seed) {
     rod(m, {{-0.055f, 0.722f, 0}, {-0.045f, 0.760f, 0}, {0.050f, 0.765f, 0}, {0.060f, 0.724f, 0}}, 0.0065f, M_STEEL, vec3(0.36f), 0.4f, 6);
     return worn(m, 0.5f, 7, seed);
 }
+
+Mesh piano(uint32_t seed) {
+    Rng rng(seed + 3);
+    Mesh m;
+    const vec3 wood(0.26f, 0.17f, 0.11f);
+    const float w = 0.725f;
+    block(m, {-w, 0.10f, 0.0f}, {w, 1.26f, 0.30f}, M_VARNISH, wood, 0, 0.008f);
+    block(m, {-w - 0.03f, 1.26f, -0.01f}, {w + 0.03f, 1.30f, 0.34f}, M_VARNISH, wood * 1.1f, 0, 0.008f);
+    block(m, {-w, 0.62f, 0.30f}, {w, 0.70f, 0.60f}, M_VARNISH, wood, 0, 0.008f);
+    for (float s : {-1.0f, 1.0f}) {
+        block(m, {s * (w - 0.035f) - 0.035f, 0.62f, 0.28f}, {s * (w - 0.035f) + 0.035f, 0.84f, 0.60f}, M_VARNISH, wood * 0.95f, 0, 0.014f);
+        m.add(lathe({{0.0f, 0.62f}, {0.040f, 0.62f}, {0.042f, 0.56f}, {0.026f, 0.52f}, {0.040f, 0.38f}, {0.026f, 0.16f}, {0.040f, 0.12f}, {0.045f, 0.0f}, {0.0f, 0.0f}}, 16).paint(M_VARNISH, wood), place({s * (w - 0.06f), 0, 0.54f}));
+        block(m, {s * w - 0.05f, 0, 0.0f}, {s * w + 0.05f, 0.10f, 0.42f}, M_VARNISH, wood * 0.8f, 0, 0.008f);
+        m.add(box({0.56f, 0.40f, 0.012f}, 0.004f).paint(M_VARNISH, wood * 1.25f), place({s * 0.35f, 1.00f, 0.303f}));
+        rod(m, {{s * 0.42f, 1.02f, 0.31f}, {s * 0.42f, 1.02f, 0.40f}, {s * 0.42f, 1.05f, 0.42f}}, 0.008f, M_LEAD, kBrass * 0.6f, 0, 7);
+    }
+    const int n = 49;
+    const float gap = 2 * (w - 0.075f) / static_cast<float>(n);
+    for (int k = 0; k < n; ++k) {
+        const float x = -w + 0.075f + gap * (static_cast<float>(k) + 0.5f), sunk = rng.f() < 0.16f ? 0.016f : 0.0f;
+        const bool bare = rng.f() < 0.22f;  // the ivory has come away
+        block(m, {x - gap * 0.46f, 0.70f, 0.335f}, {x + gap * 0.46f, 0.724f - sunk - (bare ? 0.003f : 0), 0.555f}, bare ? M_WOOD : M_ENAMEL, bare ? vec3(0.55f, 0.42f, 0.28f) : vec3(0.40f, 0.36f, 0.25f), 0, 0.0015f);
+        const int o = k % 7;
+        if (o != 2 && o != 6 && k + 1 < n && rng.f() > 0.10f) block(m, {x + gap * 0.24f, 0.72f, 0.335f}, {x + gap * 0.76f, 0.738f - (rng.f() < 0.15f ? 0.010f : 0), 0.475f}, M_ENAMEL, kBlack, 0, 0.002f);
+    }
+    return m;
+}
+
+Mesh sofa(vec3 cloth) {
+    Mesh m;
+    const vec3 wood(0.30f, 0.19f, 0.12f);
+    const float w = 0.85f;
+    m.add(cushion({2 * w - 0.12f, 0.16f, 0.56f}, 0.05f, 0.012f).paint(M_CLOTH, cloth), place({0, 0.42f, 0.32f}));
+    Mesh back = sheet(44, 12, [=](float u, float v) {  // it swells over the middle and at each end
+        const float x = (u - 0.5f) * 2 * (w - 0.04f), rise = 0.42f + 0.10f * std::pow(std::cos(3 * PI * (u - 0.5f)), 2.0f), y = 0.46f + rise * v;
+        const float tuft = 0.012f * std::cos(x * 26) * std::cos(y * 26);
+        return vec3(x, y, 0.105f + 0.045f * std::sin(PI * v) + tuft * std::sin(PI * v) - 0.05f * v);
+    }).smooth();
+    m.add(back.paint(M_CLOTH, cloth));
+    std::vector<vec3> rim;
+    for (int k = 0; k <= 60; ++k) {
+        const float u = static_cast<float>(k) / 60;
+        rim.push_back({(u - 0.5f) * 2 * w, 0.90f + 0.10f * std::pow(std::cos(3 * PI * (u - 0.5f)), 2.0f), 0.045f});
+    }
+    m.add(tube(rim, {0.027f}, 10).paint(M_VARNISH, wood));
+    block(m, {-w, 0.30f, 0.56f}, {w, 0.375f, 0.60f}, M_VARNISH, wood, 0, 0.010f);
+    block(m, {-w, 0.40f, 0.02f}, {w, 0.92f, 0.035f}, M_CLOTH, cloth * 0.6f);
+    for (float s : {-1.0f, 1.0f}) {
+        m.add(tube({{s * w, 0.90f, 0.05f}, {s * (w + 0.01f), 0.70f, 0.09f}, {s * (w + 0.03f), 0.63f, 0.28f}, {s * (w + 0.05f), 0.60f, 0.48f}, {s * (w + 0.05f), 0.52f, 0.57f}, {s * w, 0.36f, 0.58f}}, {0.026f, 0.028f, 0.032f, 0.036f, 0.034f, 0.028f}, 10).paint(M_VARNISH, wood));
+        m.add(tube({{s * (w - 0.03f), 0.34f, 0.57f}, {s * (w - 0.01f), 0.18f, 0.60f}, {s * (w - 0.05f), 0.02f, 0.58f}}, {0.038f, 0.026f, 0.020f}, 10).paint(M_VARNISH, wood));
+        block(m, {s * (w - 0.04f) - 0.024f, 0, 0.03f}, {s * (w - 0.04f) + 0.024f, 0.44f, 0.075f}, M_VARNISH, wood * 0.8f, 0, 0.005f);
+    }
+    return m;
+}
+
+Mesh drowned(Mesh m, uint32_t seed) {
+    const float s = static_cast<float>(seed) * 4.7f;
+    for (Vertex& v : m.v) {
+        const float a = noise3(v.p * 4.0f + s), b = noise3(v.p * 13.0f + s);
+        vec3 c = vec3(v.tint) * (0.62f + 0.22f * a);
+        c = glm::mix(c, vec3(glm::dot(c, vec3(0.34f))) * vec3(0.95f, 1.05f, 0.80f), 0.55f);          // the color goes first
+        c = glm::mix(c, vec3(0.055f, 0.070f, 0.035f), 0.55f * ss(0.0f, 0.5f, a + 0.5f * b));
+        const float lies = ss(0.35f, 0.85f, v.n.y + 0.25f * b);
+        v.tint = vec4(glm::mix(c, vec3(0.185f, 0.165f, 0.125f) * (1 + 0.3f * b), 0.88f * lies), glm::mix(0.75f, 0.45f, lies));
+    }
+    return m;
+}

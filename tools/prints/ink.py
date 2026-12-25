@@ -185,10 +185,10 @@ class Sheet:
             carry = np.maximum(carry * (1 - 3.2 / h), bare[k, :, 0])
             fall[k] = carry
         streak = (fall * np.clip(0.4 + 0.9 * cloud(w, h, 11, seed + 5, 2) * 1.0, 0, 1))[..., None]
-        rust = np.array([0.36, 0.20, 0.11]) * (1 + 0.45 * fine[..., None] + 0.3 * mid[..., None])
+        rust = np.array([0.245, 0.140, 0.085]) * (1 + 0.45 * fine[..., None] + 0.3 * mid[..., None])
         a *= 1 - dirt * (0.55 + 0.45 * big[..., None]).clip(0, 1) * np.array([0.6, 0.7, 0.8])
         a *= 1 - 0.62 * streak * np.array([0.35, 0.62, 0.85])
-        a = a * (1 - 0.55 * halo) + 0.55 * halo * np.array([0.42, 0.27, 0.16])
+        a = a * (1 - 0.55 * halo) + 0.55 * halo * np.array([0.32, 0.21, 0.13])
         a = a * (1 - bare) + bare * rust
         self.im = Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255))
         self.d = ImageDraw.Draw(self.im)
