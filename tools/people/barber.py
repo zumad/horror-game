@@ -8,14 +8,14 @@ from skin import noise, step
 
 # How high the hair starts above the eyes, by the angle around the head (0 in front, pi behind). Meters.
 LINES = {
-    "dot": [(0, 0.066), (0.35, 0.068), (0.7, 0.058), (0.95, 0.030), (1.12, 0.000), (1.45, -0.016), (1.7, -0.030), (3.2, -0.058)],
+    "dot": [(0, 0.054), (0.35, 0.053), (0.7, 0.040), (0.95, 0.018), (1.12, 0.000), (1.45, -0.016), (1.7, -0.030), (3.2, -0.058)],
     "earl": [(0, 0.070), (0.40, 0.078), (0.80, 0.062), (1.02, 0.022), (1.18, -0.010), (1.38, -0.022), (1.52, 0.022), (1.85, 0.012), (2.1, -0.026), (3.2, -0.050)],
     "harry": [(0, 0.30), (0.95, 0.30), (1.10, 0.010), (1.30, -0.006), (1.48, 0.026), (1.85, 0.018), (2.1, -0.020), (3.2, -0.046)],
     "howard": [(0, 0.082), (0.35, 0.090), (0.62, 0.080), (0.82, 0.060), (1.02, 0.020), (1.18, -0.010), (1.38, -0.024), (1.52, 0.022), (1.85, 0.012), (2.1, -0.026), (3.2, -0.052)],
 }
 TOPS = {"harry": [(0, 0.0), (1.1, 0.030), (1.6, 0.045), (2.4, 0.052), (3.2, 0.050)]}  # above this his head is bare
 BROWS = {
-    "dot": dict(shape=[(0.0110, 0.0140), (0.021, 0.0168), (0.032, 0.0182), (0.045, 0.0125)], thick=0.0024, uneven=0.0004, card=1, full=1.0),
+    "dot": dict(shape=[(0.0110, 0.0140), (0.021, 0.0168), (0.032, 0.0182), (0.045, 0.0125)], thick=0.0024, uneven=0.0004, card=1, full=1.45),
     "earl": dict(shape=[(0.0095, 0.0145), (0.020, 0.0175), (0.033, 0.0195), (0.047, 0.0125)], thick=0.0036, uneven=-0.0005, card=4, full=1.7),
     "harry": dict(shape=[(0.0110, 0.0150), (0.021, 0.0180), (0.033, 0.0195), (0.046, 0.0120)], thick=0.0048, uneven=0.0006, card=9, full=0.80),
     "howard": dict(shape=[(0.0105, 0.0150), (0.021, 0.0180), (0.034, 0.0186), (0.048, 0.0118)], thick=0.0046, uneven=0.0009, card=12, full=1.15),
@@ -67,7 +67,7 @@ def waves(fig, scalp, m, rng, shades, low=0, fine=1):
         d = p - c
         front = step(-0.01, 0.06, d[:, 2])
         up = step(0.02, 0.08, d[:, 1])
-        side = np.sign(d[:, 0])
+        side = np.tanh(d[:, 0] / 0.022)  # straight back in the middle, so it does not part there
         swept = np.stack([side * (0.30 + 0.5 * (1 - up)), 0.15 * front - 0.9 * (1 - up), -1.0 * np.maximum(front, up) - 0.2], 1)
         return swept
     roots = scalp.roots(int(4200 * fine), m, rng)
@@ -75,7 +75,7 @@ def waves(fig, scalp, m, rng, shades, low=0, fine=1):
     fore = step(0.02, 0.085, (roots - c)[:, 2])
 
     def lift(s):
-        return 0.0035 + (0.011 + 0.013 * fore) * np.sin(min(1.0, s * 1.9) * np.pi / 2) * (1 - 0.35 * s)
+        return 0.0035 + (0.011 + 0.018 * fore) * np.sin(min(1.0, s * 1.9) * np.pi / 2) * (1 - 0.35 * s)
     paths, normals = H.comb(scalp, roots, way, lambda r: np.full(len(r), 0.105), lift, rng, 11, 0.07)
     # Fingers put waves in it while it was wet. They run round the head, so each lock bends where its neighbor does.
     d = paths - c
@@ -113,7 +113,7 @@ def dot(fig, scalp, m, rng):
     brown, gray = np.array([0.050, 0.034, 0.025]), np.array([0.25, 0.235, 0.21])
 
     def shades(n):
-        g = np.clip(rng.normal(0.20, 0.11, (n, 1)), 0.0, 0.7)
+        g = np.clip(rng.normal(0.07, 0.08, (n, 1)), 0.0, 0.6)
         return brown * (1 - g) + gray * g
     waves(fig, scalp, m, rng, shades, fine=1.5)
     c = scalp.middle
