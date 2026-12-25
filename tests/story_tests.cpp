@@ -41,7 +41,7 @@ static void theScriptIsWellFormed() {
     std::set<std::string> ids;
     for (const auto& e : s.examines) {
         CHECK(ids.insert(e.id).second);
-        CHECK(!e.lines.empty() && !e.prompt.empty());
+        CHECK((!e.lines.empty() || e.once) && !e.prompt.empty());
     }
 }
 
@@ -50,8 +50,8 @@ static void theOfficeIsWellFormed() {
     std::set<std::string> ids;
     for (const auto& e : s.script().examines) {
         CHECK(ids.insert(e.id).second);
-        CHECK(!e.lines.empty() && !e.prompt.empty());
-        CHECK(!s.examine(e.id).empty());
+        CHECK((!e.lines.empty() || e.once) && !e.prompt.empty());
+        CHECK(!s.examine(e.id).empty() || e.once);
     }
     CHECK(s.notes().empty());  // nothing in the office is about the case
     CHECK(s.stage() == Stage::Searching && s.findingState() == FindingState::Hidden);
@@ -69,7 +69,7 @@ static void thePostOfficeAddsUp() {
     std::set<std::string> ids;
     for (const auto& e : s.script().examines) {
         CHECK(ids.insert(e.id).second);
-        CHECK(!e.lines.empty() && !e.prompt.empty());
+        CHECK((!e.lines.empty() || e.once) && !e.prompt.empty());
     }
     for (const auto& id : f.needs) CHECK(s.find(id) && !s.find(id)->fact.empty());
     for (const char* id : {"facing", "moved", "inside", "commission", "no-note", "no-route", "no-tally", "no-luck", "flooded", "key-first", "road"})
@@ -99,7 +99,7 @@ static void onlyTheWatchSaysSheIsDead() {
     std::set<std::string> ids;
     for (const auto& e : s.script().examines) {
         CHECK(ids.insert(e.id).second);
-        CHECK(!e.lines.empty() && (!e.prompt.empty() || e.id == "face"));  // he does that by himself
+        CHECK((!e.lines.empty() || e.once) && (!e.prompt.empty() || e.id == "face"));  // he does that by himself
     }
     for (const auto& id : f.needs) CHECK(s.find(id) && !s.find(id)->fact.empty());
     for (const char* id : {"found", "answer", "hold", "breath", "not-him", "no-card", "no-daybook", "no-name", "flooded"}) CHECK(s.script().asides.count(id) == 1);
@@ -136,7 +136,7 @@ static void theBookIsAllItTakes() {
     std::set<std::string> ids;
     for (const auto& e : s.script().examines) {
         CHECK(ids.insert(e.id).second);
-        CHECK(!e.lines.empty() && !e.prompt.empty());
+        CHECK((!e.lines.empty() || e.once) && !e.prompt.empty());
     }
     // He walks in with the sentence. It has no gaps, and it is the one he wrote in the schoolroom.
     CHECK(f.carried && f.gaps.empty() && f.text.size() == 1 && s.findingState() == FindingState::Solved);
@@ -162,7 +162,7 @@ static void theHalePlaceIsHis() {
     for (const auto& e : s.script().examines) {
         CHECK(ids.insert(e.id).second);
         CHECK(!e.prompt.empty());
-        if (e.lines.empty()) CHECK(e.id == "box" || !e.card.empty());  // he works at the one and reads the other
+        if (e.lines.empty()) CHECK(e.id == "box" || e.once || !e.card.empty());  // he works at the one and reads the other
     }
     for (const auto& e : s.script().examines)
         if (e.id != "letter") s.examine(e.id);
@@ -222,7 +222,7 @@ static void theDinerIsWellFormed() {
     std::set<std::string> ids;
     for (const auto& e : s.script().examines) {
         CHECK(ids.insert(e.id).second);
-        CHECK(!e.lines.empty() && !e.prompt.empty());
+        CHECK((!e.lines.empty() || e.once) && !e.prompt.empty());
     }
     CHECK(!s.script().talk.empty() && !s.script().arrival.empty() && !s.script().notYet.empty());
     std::vector<std::string> cues;
@@ -261,8 +261,8 @@ static void theGatehouseIsWellFormed() {
     size_t facts = 0;
     for (const auto& e : s.script().examines) {
         CHECK(ids.insert(e.id).second);
-        CHECK(!e.lines.empty() && !e.prompt.empty());
-        CHECK(!s.examine(e.id).empty());
+        CHECK((!e.lines.empty() || e.once) && !e.prompt.empty());
+        CHECK(!s.examine(e.id).empty() || e.once);
         facts += !e.fact.empty();
     }
     CHECK(s.notes().size() == facts && facts > 0);

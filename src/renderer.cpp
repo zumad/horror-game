@@ -265,6 +265,7 @@ void Renderer::init(int materialSize) {
     gbuffer_ = Shader("gbuffer.vert", "gbuffer.frag");
     depth_ = Shader("depth.vert", "depth.frag");
     stain_ = Shader("stain.vert", "stain.frag");
+    print_ = Shader("print.vert", "print.frag");
     decal_ = Shader("decal.vert", "decal.frag");
     ssao_ = Shader("fullscreen.vert", "ssao.frag");
     volumetric_ = Shader("fullscreen.vert", "volumetric.frag");
@@ -318,6 +319,12 @@ void Renderer::load(const Place& w, Ui& ui) {
     for (const Figure& f : w.people) l.people.push_back(upload(f));
     if (w.ground.w) l.groundMap = heightTexture(w.ground, l.groundRect);
     if (w.silt.w) l.siltMap = heightTexture(w.silt, l.siltRect);
+
+    for (const Printed& p : w.prints)
+        if (GLuint& tex = prints_[p.name]; !tex) {
+            tex = picture("assets/prints/" + p.name + ".jpg");
+            glTexParameterf(GL_TEXTURE_2D, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY */, 8.0f);
+        }
 
     for (const Decal& d : w.decals) {
         std::vector<vec4> v;
@@ -459,7 +466,7 @@ void Renderer::frameUniforms(Shader& s, const View& v) {
     s.set("uHouseHalf", w.houseHalf);
     s.set("uWindow", w.window);
     s.set("uWindowZ", w.windowZ);
-    for (size_t k = 0; k < 6; ++k) {
+    for (size_t k = 0; k < 10; ++k) {
         const Glow g = k < w.glows.size() ? w.glows[k] : Glow{vec3(0), vec3(0)};
         s.set(("uGlowAt[" + std::to_string(k) + "]").c_str(), g.at);
         s.set(("uGlowColor[" + std::to_string(k) + "]").c_str(), g.keyed ? g.color * v.key : g.color);
@@ -631,6 +638,38 @@ void Renderer::draw(const View& v, GLuint output) {
         glDisable(GL_POLYGON_OFFSET_FILL);
         glDisable(GL_BLEND);
         glDepthMask(GL_TRUE);
+    }
+    if (!v.place->prints.empty()) {
+        print_.use();
+        print_.set("uViewProj", viewProj_);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(-1, -3);
+        static GLuint nothing = 0;  // the corners are counted off in the shader
+        if (!nothing) glGenVertexArrays(1, &nothing);
+        glBindVertexArray(nothing);
+        glBlendFunc(GL_ZERO, GL_SRC_COLOR);
+        float seed = 0;
+        for (const Printed& p : v.place->prints) {
+            seed += 1;
+            const vec3 to = vec3(p.at[3]) - v.eye;
+            if (glm::dot(to, vec3(p.at[2])) > 0 || glm::length(to) > 60 * std::max(p.size.x, p.size.y)) continue;
+            print_.bind("uPicture", 0, prints_.at(p.name));
+            print_.set("uModel", p.at);
+            print_.set("uSize", p.size);
+            print_.set("uCurl", p.curl);
+            print_.set("uShine", p.shine);
+            print_.set("uDim", p.dim);
+            print_.set("uSeed", seed);
+            for (int under : {1, 0}) {  // the shadow round it first
+                print_.set("uUnder", under);
+                glDepthMask(under ? GL_FALSE : GL_TRUE);
+                glColorMaski(1, !under, !under, !under, !under);
+                if (under) glEnable(GL_BLEND);
+                else glDisable(GL_BLEND);
+                glDrawArrays(GL_TRIANGLES, 0, under ? 6 : 6 * 12 * 12);
+            }
+        }
+        glDisable(GL_POLYGON_OFFSET_FILL);
     }
     decal_.use();
     decal_.set("uViewProj", viewProj_);

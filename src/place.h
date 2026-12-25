@@ -42,6 +42,17 @@ struct Stain {
     float seed;
 };
 
+// Something off a printing press, a snapshot, or a card somebody wrote: assets/prints/NAME.jpg, laid over what it is
+// pinned to once that is drawn. It takes the light that has.
+struct Printed {
+    std::string name;
+    glm::mat4 at;      // its middle, facing +z
+    glm::vec2 size;    // meters
+    float curl;        // how far its foot has come away from the wall, meters
+    float shine;       // 0: paper, 1: enamel
+    float dim;         // 1: as it was printed
+};
+
 struct Thing {
     std::string id;     // matches ExamineDef::id
     glm::vec3 at;       // what the player looks at
@@ -73,13 +84,14 @@ struct Place {
     Heightmap ground, silt;
     std::vector<Decal> decals;
     std::vector<Stain> stains;
+    std::vector<Printed> prints;
     std::vector<Thing> things;
     std::vector<glm::vec3> pillars;  // x, z, radius: round things you cannot walk through
     std::vector<glm::vec4> blocks;   // x0, z0, x1, z1
     glm::vec3 start{0};              // x, yaw, z
     glm::vec3 lamp{0};               // a far lamp, valley only
     std::vector<glm::vec4> lights;   // far windows: x, y, z, how red
-    std::vector<Glow> glows;         // soft light with no shadows, at most six
+    std::vector<Glow> glows;         // soft light with no shadows, at most ten
 
     // The one great light, with shadows that never move. w = 0: a direction,
     // 1: a position far off, 2: a position close by.
@@ -114,6 +126,11 @@ struct Place {
 protected:
     void stain(Stain::Kind kind, glm::vec3 middle, float yaw, glm::vec2 size, glm::vec3 color);  // on a wall that faces yaw
     void ceilingStain(Stain::Kind kind, glm::vec3 middle, float turn, glm::vec2 size, glm::vec3 color);
+    // Prints are so many meters wide, and as high as that makes them. They give back how high.
+    float pin(const std::string& name, glm::vec3 middle, float yaw, float wide, float curl = 0.008f, float tilt = 0);
+    float lay(const std::string& name, glm::vec3 middle, float yaw, float wide, float curl = 0.004f);  // flat on something
+    float print(const std::string& name, glm::mat4 at, float wide, float curl = 0, float shine = 0, float dim = 1);
+    float tin(const std::string& name, glm::mat4 at, float wide, float dim = 1);  // a sign, and the iron it is on
     void lakeView(glm::mat4 at);  // the picture on the calendars
     glm::vec2 around(glm::vec2 p, float r) const;  // out of every pillar and block
 };

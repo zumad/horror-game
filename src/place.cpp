@@ -3,10 +3,14 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 #include <glm/gtc/constants.hpp>
+#include <stb_image.h>
 
+#include "assets.h"
 #include "util.h"
 
 using glm::mat4;
@@ -58,6 +62,29 @@ void Place::stain(Stain::Kind kind, vec3 middle, float yaw, vec2 size, vec3 colo
 
 void Place::ceilingStain(Stain::Kind kind, vec3 middle, float turn, vec2 size, vec3 color) {
     stains.push_back({kind, place(middle, turn, vec3(1), glm::half_pi<float>()), size, color, static_cast<float>(stains.size() + 1)});
+}
+
+float Place::print(const std::string& name, mat4 at, float wide, float curl, float shine, float dim) {
+    const std::string file = asset("assets/prints/" + name + ".jpg");
+    int w = 0, h = 0, n = 0;
+    if (!stbi_info_from_memory(reinterpret_cast<const unsigned char*>(file.data()), static_cast<int>(file.size()), &w, &h, &n)) throw std::runtime_error("cannot read " + name);
+    const float high = wide * static_cast<float>(h) / static_cast<float>(w);
+    prints.push_back({name, at, {wide, high}, curl, shine, dim});
+    return high;
+}
+
+float Place::pin(const std::string& name, vec3 middle, float yaw, float wide, float curl, float tilt) {
+    return print(name, place(middle, yaw, vec3(1), 0, tilt) * place({0, 0, 0.0012f}), wide, curl);
+}
+
+float Place::lay(const std::string& name, vec3 middle, float yaw, float wide, float curl) {
+    return print(name, place(middle, yaw, vec3(1), -glm::half_pi<float>()) * place({0, 0, 0.0010f}), wide, curl);
+}
+
+float Place::tin(const std::string& name, mat4 at, float wide, float dim) {
+    const float high = print(name, at * place({0, 0, 0.0052f}), wide, 0, 1, dim);
+    solid.add(box({wide, high, 0.007f}, 0.002f).paint(M_IRON, vec3(0.75f), 0.4f), at);
+    return high;
 }
 
 // As they printed them: a few flat inks, one over the other. 27 centimeters wide, and `at` is the middle of its foot.

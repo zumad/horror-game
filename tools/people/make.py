@@ -202,7 +202,7 @@ def face(body, fig, quick):
         fit = np.linalg.lstsq(np.c_[2 * p, np.ones(len(p))], (p ** 2).sum(1), rcond=None)[0]
         balls.append((fit[:3], float(np.sqrt(fit[3] + fit[:3] @ fit[:3]))))
     eyes = [c for c, _ in balls]
-    cache = f"{CACHE}/{name}-bake3-{hashlib.sha1(body.pos.tobytes()).hexdigest()[:12]}.npz"  # another shape, another skin
+    cache = f"{CACHE}/{name}-bake4-{hashlib.sha1(body.pos.tobytes()).hexdigest()[:12]}.npz"  # another shape, another skin
     if not os.path.exists(cache):
         quick = False
         for old in glob.glob(f"{CACHE}/{name}-bake*.npz"):
@@ -213,7 +213,7 @@ def face(body, fig, quick):
     grows = barber.mask(name, scalp)
     brow = hair.Brow(eyes, **barber.BROWS[name])
     if not quick:
-        head.texture(name, made, body.pos, cache, grows, brow.mask, CACHE)
+        head.texture(name, made, body.pos, cache, barber.mask(name, scalp, 1.8), brow.mask, CACHE)
         color, relief = (np.asarray(Image.open(f"{CACHE}/{name}-{k}.png")) for k in ("skin", "relief"))
         if name in cast.CAST:
             Image.fromarray(color[..., :3]).save(f"{OUT}/{name}-skin.jpg", quality=90, subsampling=0)
@@ -245,7 +245,7 @@ def face(body, fig, quick):
     hairs = barber.CUT[name](fig, scalp, grows, rng)
     if name == "harry":
         barber.spectacles(fig, eyes, scalp)
-    p, t, uv, n, _ = brow.hairs(scalp, hairs["hairs"], hairs["long"], rng, 0.00040)
+    p, t, uv, n, _ = brow.hairs(scalp, hairs["hairs"], hairs["long"], rng, 0.00026)
     fig.add("brows", p, t, F.SKIN, np.asarray(hairs["brow"]) * 0.9, "head", uv, n, mood=(rows @ fields["mood"][used] @ sk.by["head"])[scalp.tree.query(p)[1]])
     for part in fig.parts[before:]:
         part["points"], part["normals"] = body.rigid(part["points"]), body.rigid(part["normals"], turn_only=True)

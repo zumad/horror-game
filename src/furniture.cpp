@@ -18,8 +18,6 @@ using glm::vec4;
 namespace {
 constexpr float PI = 3.14159265f;
 const vec3 kBlack(0.012f), kChrome(0.33f, 0.34f, 0.36f);
-
-vec3 at(const mat4& m, vec3 p) { return vec3(m * glm::vec4(p, 1)); }
 }  // namespace
 
 void block(Mesh& m, vec3 lo, vec3 hi, Material mat, vec3 tint, float wet, float bevel) {
@@ -217,156 +215,152 @@ void fieldTelephone(Mesh& t, Mesh& receiver) {
         receiver.add(lathe({{0.0f, 0.0f}, {0.026f, 0.002f}, {0.029f, 0.012f}, {0.02f, 0.03f}, {0.012f, 0.036f}}, 16).paint(M_PAINT, vec3(0.03f)), place({s * 0.088f, 0.24f, 0.02f}, 0, vec3(1), 0, -s * 0.2f));
 }
 
-Mesh coat() {
+Mesh coat(Coat kind, vec3 cloth, uint32_t seed) {
     // By the loop in its collar: the shoulders fall in, the sleeves hang, and the weight of the wool makes the folds.
-    const auto cloth = [](vec3 p) {
-        const float down = -p.y, s = p.x < 0 ? -1.0f : 1.0f;
-        const float wide = 0.075f + 0.105f * ss(0.02f, 0.34f, down) + 0.055f * ss(0.45f, 1.12f, down), deep = 0.045f + 0.030f * ss(0.05f, 0.40f, down) + 0.022f * ss(0.6f, 1.12f, down);
-        const float falls = ss(0.22f, 0.95f, down), wave = std::sin(p.x * 62.0f + 3.0f * noise3(vec3(p.x * 6, p.y * 1.2f, 3)) + 1.7f * s) + 0.5f * std::sin(p.x * 117.0f + 2 * p.y);
-        const float fold = 0.011f * falls * wave * (p.z > 0 ? 1.0f : 0.5f) + 0.010f * noise3(p * vec3(9, 4, 9));
-        const vec2 q(p.x / wide, p.z / deep);
-        const float body = std::max({(glm::length(vec2(std::pow(std::abs(q.x), 1.35f), q.y)) - 1) * deep * 0.72f, -down + 0.045f, down - 1.12f + 0.012f * noise3(vec3(p.x * 7, 0, 5))});
-        const vec3 a(0.050f * s, -0.080f, 0), b((0.168f + 0.006f * s) * s, -0.250f, 0.004f), c((0.226f + 0.012f * s) * s, -0.56f, 0.012f), d((0.222f - 0.010f * s) * s, -0.83f - 0.02f * s, 0.030f);
-        const vec3 r = p + vec3(0, 0, 0.007f * std::sin(p.y * 58.0f + 4.0f * noise3(p * 6.0f)) * ss(0.30f, 0.5f, down));  // a sleeve remembers the elbow
-        const float sleeve = std::max(std::min({sdCapsule(r, a, b, 0.040f, 0.060f), sdCapsule(r, b, c, 0.060f, 0.053f), sdCapsule(r, c, d, 0.053f, 0.056f)}), down - 0.845f - 0.02f * s);
-        float all = smin(body, sleeve, 0.018f);
-        const float neck = glm::length(vec2(p.x / 0.074f, (p.z - 0.006f) / 0.046f)), turned = down < 0.10f ? std::max((std::abs(neck - 1) - 0.20f) * 0.046f, std::abs(down - 0.060f) - 0.045f + 0.35f * std::max(p.z, 0.0f)) : 1.0f;
-        all = smin(all, turned, 0.012f);
-        const float lap = p.z > 0 ? 0.007f * ss(0.006f, 0.0f, std::abs(p.x - 0.022f - 0.02f * falls)) * ss(0.10f, 0.16f, down) : 0.0f;  // one front over the other
-        return all + fold + lap;
+    const bool child = kind == Coat::Child || kind == Coat::Plaid;
+    const float hem = kind == Coat::Plaid ? 0.86f : child ? 1.02f : 1.12f, n = static_cast<float>(seed) * 1.7f, over = child ? 0.030f : 0.012f;
+    const auto triangle = [](vec2 p, vec2 a, vec2 b, vec2 c) {  // how far in (below nothing) or out of it
+        const auto edge = [&](vec2 u, vec2 v) { return glm::dot(p - u, glm::normalize(vec2(v.y - u.y, u.x - v.x))); };
+        return std::max({edge(a, b), edge(b, c), edge(c, a)});
     };
-    Mesh m = sculpt(cloth, {-0.32f, -1.17f, -0.13f}, {0.32f, 0.01f, 0.14f}, 0.0115f).smooth();
-    m.paint(M_CANVAS, vec3(0.75f, 0.66f, 0.50f));
-    for (int k = 0; k < 4; ++k) m.add(lathe({{0.0f, 0.005f}, {0.010f, 0.004f}, {0.012f, 0.0f}}, 10).paint(M_ENAMEL, vec3(0.035f, 0.022f, 0.014f)), place({-0.012f, -0.30f - 0.16f * static_cast<float>(k), 0.084f + 0.006f * static_cast<float>(k)}, 0, vec3(1), PI / 2));
+    const auto lapel = [=](vec3 p) {
+        const vec2 q(std::abs(p.x), p.y);
+        return child ? 1.0f : std::min(triangle(q, {0.004f, -0.415f}, {0.092f, -0.215f}, {0.022f, -0.075f}), triangle(q, {0.050f, -0.185f}, {0.108f, -0.180f}, {0.045f, -0.070f}));
+    };
+    const auto front = [=](vec3 p) { return p.x - over - 0.014f * ss(0.5f, hem, -p.y) * std::sin(p.y * 9.0f + n); };  // where one side lies over the other
+    const auto flap = [=](vec3 p) {
+        const vec2 q(std::abs(p.x) - 0.105f, p.y + 0.655f - 0.10f * (std::abs(p.x) - 0.105f));
+        return std::max(std::abs(q.x) - 0.056f, std::abs(q.y) - 0.026f);
+    };
+    const auto wool = [=](vec3 p) {
+        const float down = -p.y, s = p.x < 0 ? -1.0f : 1.0f;
+        const float wide = 0.066f + 0.104f * ss(0.03f, 0.27f, down) + (child ? 0.090f : 0.058f) * ss(0.42f, hem, down), deep = 0.040f + 0.040f * ss(0.04f, 0.36f, down) + 0.026f * ss(0.6f, hem, down);
+        // Below, it falls in pipes. Above, everything pulls toward the hook.
+        const float falls = ss(0.36f, hem, down), wave = std::sin(p.x * 47.0f + 2.6f * noise3(vec3(p.x * 5, p.y * 1.1f, n)) + n) + 0.4f * std::sin(p.x * 96.0f + 2 * p.y + n);
+        const float pull = std::sin(std::atan2(p.x, down + 0.05f) * 21.0f + n) * ss(0.10f, 0.20f, down) * ss(0.62f, 0.34f, down);
+        const float fold = 0.013f * falls * wave * (p.z > 0 ? 1.0f : 0.4f) + 0.0045f * pull + 0.008f * noise3(p * vec3(8, 4, 8) + n);
+        const vec2 q(p.x / wide, p.z / deep);
+        const float body = std::max({(glm::length(vec2(std::pow(std::abs(q.x), 1.30f), q.y)) - 1) * deep * 0.72f + fold, -down + 0.050f, down - hem + 0.012f * noise3(vec3(p.x * 6, n, 5)) + 0.25f * fold});
+        const vec3 a(0.075f * s, -0.120f, 0), b((0.176f + 0.004f * s) * s, -0.255f, 0.006f), c((0.232f + 0.012f * s) * s, -0.57f, 0.022f), d((0.226f - 0.012f * s) * s, -0.83f - 0.018f * s, 0.044f);
+        const vec3 r = p + vec3(0, 0, 0.008f * std::sin(p.y * 52.0f + 4.0f * noise3(p * 6.0f + n)) * ss(0.36f, 0.52f, down) * ss(0.80f, 0.62f, down));  // a sleeve remembers the elbow
+        const float cuff = child ? 0.0f : 0.006f * ss(0.002f, -0.002f, 0.765f + 0.018f * s - down), end = 0.835f + 0.018f * s;
+        const float arm = std::min({sdCapsule(r, a, b, 0.040f, 0.060f), sdCapsule(r, b, c, 0.060f, 0.052f), sdCapsule(r, c, d, 0.052f, 0.055f)}) - cuff;
+        const float sleeve = std::max(std::max(arm, down - end), -std::max(arm + 0.012f, end - 0.045f - down));  // and there is nobody in it
+        float all = smin(body, sleeve, 0.003f + 0.022f * ss(0.40f, 0.20f, down));
+        // The collar, standing at the back and turned down over itself.
+        const float t = down - 0.016f, ring = std::abs(glm::length(vec2(p.x / (0.058f + 0.40f * t), p.z / (0.044f + 0.34f * t))) - 1) * 0.052f - 0.0085f;
+        const float open = p.z > 0 ? 0.010f + (child ? 0.10f : 0.42f) * t - std::abs(p.x) : -1.0f;
+        all = smin(all, std::max({ring, open, down - (child ? 0.118f : 0.098f) - 0.012f * ss(0, 0.05f, p.z), -down + 0.008f}), 0.004f);
+        if (p.z > 0 && all < 0.03f) {
+            all -= 0.0085f * ss(0.002f, -0.003f, lapel(p)) + 0.0065f * ss(0.002f, -0.002f, flap(p)) * (sleeve > body ? 1.0f : 0.0f);
+            if (down > (child ? 0.12f : 0.40f)) all -= 0.0090f * ss(0.002f, -0.002f, front(p)) * ss(-0.13f, -0.02f, front(p)) * (sleeve > body ? 1.0f : 0.0f);
+            if (kind == Coat::Plaid) all -= 0.007f * ss(0.024f, 0.020f, std::abs(down - 0.545f)) * (sleeve > body ? 1.0f : 0.0f);  // a belt
+        }
+        return all;
+    };
+    Mesh m = sculpt(wool, {-0.33f, -1.17f, -0.13f}, {0.33f, 0.01f, 0.16f}, 0.0088f).smooth();
+    m.paint(kind == Coat::Canvas ? M_CANVAS : M_WOOL, cloth);
+    // Seams are darker than cloth: dust, and shade no lamp gets into.
+    const auto line = [](float d) { return std::exp(-(d / 0.0065f) * (d / 0.0065f)); };
+    for (Vertex& v : m.v) {
+        const vec3 p = v.p;
+        vec3 tint = cloth * (0.92f + 0.22f * noise3(p * 6.0f + n));
+        const float across = 0.21f + 0.02f * (p.x > 0 ? 1.0f : -1.0f);
+        if (kind == Coat::Plaid) {
+            const auto band = [](float x, float every, float wide) { return std::abs(x / every - std::floor(x / every) - 0.5f) < 0.5f * wide / every ? 1.0f : 0.0f; };
+            const float a = band(p.x + 0.006f * noise3(p * 8.0f), 0.105f, 0.050f), b = band(p.y, 0.105f, 0.050f);
+            tint = glm::mix(tint, vec3(0.055f, 0.050f, 0.050f), 0.42f * a + 0.42f * b);
+            if (p.z > 0 && std::abs(-p.y - 0.545f) < 0.022f && std::abs(p.x) < across) tint = vec3(0.05f, 0.04f, 0.035f);
+        }
+        if (p.z > 0) {
+            float dark = std::max(0.6f * line(flap(p)), 0.9f * line(lapel(p)));
+            if (-p.y > (child ? 0.12f : 0.40f) && std::abs(p.x) < 0.15f) dark = std::max(dark, 0.95f * line(front(p) - 0.003f));
+            tint *= 1 - 0.75f * dark;
+        }
+        tint *= 1 - 0.35f * ss(hem - 0.16f, hem, -p.y + 0.05f * noise3(p * 14.0f + n));  // what the hem has been through
+        v.tint = vec4(glm::max(tint, vec3(0.008f)), v.tint.a);
+    }
+    // Buttons, wherever the cloth is just there.
+    const auto button = [&](float x, float y, float r) {
+        float z = 0.155f;
+        while (z > 0 && wool({x, y, z}) > 0.0005f) z -= 0.0015f;
+        m.add(lathe({{0.0f, 0.0052f}, {0.55f * r, 0.0050f}, {0.75f * r, 0.0064f}, {0.95f * r, 0.0056f}, {r, 0.0025f}, {0.9f * r, 0.0f}}, 14).paint(M_ENAMEL, child ? vec3(0.06f, 0.05f, 0.045f) : vec3(0.045f, 0.028f, 0.018f), 0.15f), place({x, y, z}, 0, vec3(1), PI / 2 - 0.05f));
+    };
+    for (int k = 0; k < (child ? 4 : 3); ++k) {
+        const float y = (child ? -0.21f : -0.45f) - 0.135f * static_cast<float>(k);
+        if (kind == Coat::Plaid && k == 3) break;
+        button(over - 0.020f, y, child ? 0.015f : 0.0125f);
+        if (kind == Coat::Child) button(over - 0.095f, y, 0.015f);
+    }
+    if (kind == Coat::Plaid) block(m, {-0.024f, -0.567f, 0.088f}, {0.020f, -0.523f, 0.104f}, M_IRON, vec3(0.45f, 0.42f, 0.36f), 0.2f, 0.003f);
     return m;
 }
 
-Mesh conifer(float tall, float wide, Rng& rng, bool near) {
+Mesh hat() {
+    Mesh m = sheet(44, 18, [](float u, float v) {
+        const float a = u * 2 * PI, c = std::cos(a), s = std::sin(a);
+        // From the crown's middle out to the edge of the brim.
+        float r, y;
+        if (v < 0.35f) r = 0.080f * v / 0.35f, y = 0.108f - 0.030f * (1 - v / 0.35f);
+        else if (v < 0.65f) r = 0.080f + 0.018f * (v - 0.35f) / 0.30f, y = 0.108f * (1 - (v - 0.35f) / 0.30f);
+        else r = 0.098f + 0.062f * (v - 0.65f) / 0.35f, y = 0.012f * std::pow((v - 0.65f) / 0.35f, 2.0f) * (c > 0 ? -1.6f * c + 0.6f : 1.4f);
+        const float pinch = 1 - 0.20f * std::exp(-std::pow((a - 0.55f) / 0.35f, 2.0f)) - 0.20f * std::exp(-std::pow((a - 2 * PI + 0.55f) / 0.35f, 2.0f));
+        if (v < 0.6f) r *= pinch;
+        return vec3(r * c * 1.16f, y, r * s);
+    }).smooth().paint(M_WOOL, vec3(1.1f, 1.0f, 0.9f));
+    m.add(lathe({{0.0985f, 0.034f}, {0.1005f, 0.006f}}, 40).paint(M_WOOL, vec3(0.25f)), place({0, 0, 0}, 0, {1.17f, 1, 1.01f}));
+    return m;
+}
+
+Mesh conifer(float tall, float wide, Rng& rng, int near) {
     Rng own(rng.next());
     for (int k = 0; k < 4; ++k) rng.next();
     Mesh tree;
-    tree.add(tube({{0, 0, 0}, {own.range(-0.01f, 0.01f) * tall, tall * 0.6f, own.range(-0.01f, 0.01f) * tall}, {0, tall * 0.99f, 0}}, {tall * 0.013f, tall * 0.008f, tall * 0.001f}, near ? 7 : 4, false));
+    tree.add(tube({{0, 0, 0}, {own.range(-0.01f, 0.01f) * tall, tall * 0.6f, own.range(-0.01f, 0.01f) * tall}, {0, tall * 0.99f, 0}}, {tall * 0.013f, tall * 0.008f, tall * 0.001f}, near ? 9 : 4, false));
     // Boughs all the way up it, sagging, no two the same length. A few have died back.
-    const int whorls = near ? 26 : 15, each = near ? 8 : 6;
-    const auto frond = [&](vec3 root, vec3 out, vec3 side, float len, float w, float sag) {
-        const uint32_t k = static_cast<uint32_t>(tree.v.size());
-        const vec3 mid = root + out * len * 0.55f + vec3(0, 0.02f * len, 0), tip = root + out * len + vec3(0, -sag * len, 0), up = glm::normalize(vec3(0, 1, 0) + out * 0.5f);
-        for (vec3 p : {root, mid - side * w - vec3(0, sag * len * 0.6f, 0), tip, mid + side * w - vec3(0, sag * len * 0.6f, 0)}) tree.v.push_back({p, up});
-        for (uint32_t q : {0u, 1u, 2u, 0u, 2u, 3u}) tree.i.push_back(k + q);
+    const int whorls = near == 2 ? 30 : near ? 22 : 15, each = near ? 7 : 6;
+    const auto tri = [&](vec3 a, vec3 b, vec3 c, vec3 up) {
+        for (vec3 p : {a, b, c}) tree.i.push_back(static_cast<uint32_t>(tree.v.size())), tree.v.push_back({p, up});
     };
     for (int s = 0; s < whorls; ++s) {
         const float a = (static_cast<float>(s) + own.f() * 0.6f) / static_cast<float>(whorls), y = tall * (0.10f + 0.88f * a), r = wide * 1.12f * std::pow(1.02f - a, 0.85f) * own.range(0.72f, 1.10f), turn = own.range(0, 6.28f);
         for (int b = 0; b < each; ++b) {
             const float way = turn + 6.283f * (static_cast<float>(b) + own.range(-0.3f, 0.3f)) / static_cast<float>(each), len = r * own.range(0.45f, 1.15f), sag = own.range(0.15f, 0.55f);
             if (own.f() < 0.08f) continue;
-            const vec3 out(std::cos(way), 0, std::sin(way)), side(-out.z, 0, out.x), root(0, y + 0.04f * tall * (1 - a), 0);
-            if (!near) frond(root, out, side, len, len * 0.42f, sag);
-            else {
-                frond(root, out, side, len, len * 0.20f, sag);
-                for (float e : {-1.0f, 1.0f})
-                    for (float at : {0.25f, 0.5f}) frond(root + out * len * at - vec3(0, sag * len * at * 0.8f, 0), glm::normalize(out + side * e * 0.9f), glm::normalize(side - out * e * 0.9f), len * (0.72f - 0.55f * at), len * 0.09f, sag);
+            const vec3 out(std::cos(way), 0, std::sin(way)), side(-out.z, 0, out.x), root(0, y + 0.04f * tall * (1 - a), 0), up = glm::normalize(vec3(0, 1, 0) + out * 0.5f);
+            // It leaves the trunk level, hangs, and lifts a little again at the very end.
+            const auto on = [&](float t) { return root + out * (len * t) + vec3(0, len * (0.10f * t - sag * t * t * (1.25f - 0.25f * t) + 0.06f * t * t * t), 0); };
+            if (!near) {
+                const vec3 mid = root + out * len * 0.55f + vec3(0, 0.02f * len, 0), tip = root + out * len + vec3(0, -sag * len, 0), drop(0, sag * len * 0.6f, 0);
+                tri(root, mid - side * len * 0.42f - drop, tip, up), tri(root, tip, mid + side * len * 0.42f - drop, up);
+                continue;
             }
+            const int n = near == 2 ? std::max(5, static_cast<int>(len * 11)) : 5;
+            if (own.f() < 0.07f * (1.2f - a)) {  // bare wood
+                tri(on(0) - vec3(0, 0.012f, 0), on(0) + vec3(0, 0.012f, 0), on(0.8f), side);
+                continue;
+            }
+            tri(on(0) - side * 0.016f, on(0) + side * 0.016f, on(1), up), tri(on(0) - vec3(0, 0.014f, 0), on(0) + vec3(0, 0.014f, 0), on(0.9f), side);
+            for (int k = 0; k <= n; ++k)
+                for (float e : {-1.0f, 1.0f}) {
+                    const float t = 0.12f + 0.88f * (static_cast<float>(k) + own.range(-0.3f, 0.3f)) / static_cast<float>(n), wide_ = std::sin(PI * std::pow(glm::clamp(t, 0.0f, 1.0f), 0.62f)) * 0.42f + 0.05f;
+                    const float l = len * wide_ * own.range(0.65f, 1.2f);
+                    const vec3 from = on(std::min(t, 1.0f)), go = glm::normalize(out * own.range(0.55f, 1.0f) + side * e + vec3(0, own.range(-0.55f, -0.05f), 0)), tip = from + go * l;
+                    const vec3 broad = glm::normalize(glm::cross(go, up)), hang(0, -own.range(0.02f, 0.10f) * l, 0);
+                    const float w = near == 2 ? std::min(0.030f + 0.05f * l, 0.05f) : 0.10f * l + 0.02f;
+                    const vec3 belly = glm::mix(from, tip, 0.45f) + hang;
+                    tri(from, belly - broad * w, tip, up), tri(from, tip, belly + broad * w, up);
+                    if (near < 2) continue;
+                    // What grows out of that, and the needles on it.
+                    for (float at : {0.35f, 0.68f})
+                        for (float f : {-1.0f, 1.0f}) {
+                            const vec3 q = glm::mix(from, tip, at) + hang * 0.8f;
+                            tri(q - go * 0.016f, q + go * 0.016f, q + glm::normalize(go * 0.9f + broad * f + vec3(0, -0.25f, 0)) * l * (0.62f - 0.5f * at) * own.range(0.7f, 1.2f), up);
+                        }
+                }
         }
     }
     return tree.paint(M_WEED, vec3(0.30f, 0.42f, 0.30f), 0.2f);
 }
 
 // A black Ford of 1949, nose at +z, wheels on y = 0. Tudor, one owner, not washed.
-Sedan sedan() {
-    Sedan c;
-    const auto shell = [](vec3 p) {
-        const vec3 q = p - vec3(0, 1.22f, -0.24f);
-        const float lean = 1 + 0.30f * std::max(q.y, 0.0f);
-        return sdRoundBox({q.x * lean, q.y, q.z * (1 + 0.45f * std::max(q.y, 0.0f))}, {0.76f, 0.37f, 1.16f}, 0.27f);
-    };
-    const auto sdf = [&](vec3 p) {
-        const float ax = std::abs(p.x);
-        float body = sdRoundBox(p - vec3(0, 0.72f, 0), {0.90f, 0.32f, 2.40f}, 0.20f);
-        body = smin(body, sdRoundBox(p - vec3(0, 0.93f, 1.42f), {0.64f, 0.18f, 0.98f}, 0.16f), 0.14f);
-        body = smin(body, sdRoundBox(p - vec3(0, 0.93f, -1.62f), {0.64f, 0.18f, 0.74f}, 0.16f), 0.14f);
-        const float top = shell(p);
-        body = smin(body, top, 0.07f);
-        const float room = std::min(top + 0.075f, sdRoundBox(p - vec3(0, 0.76f, -0.16f), {0.80f, 0.34f, 1.00f}, 0.08f));
-        body = std::max(body, -room);
-        // Glass: two each side, the windshield, the back.
-        const float y = std::abs(p.y - 1.27f) - 0.175f;
-        const float sides = std::max({y, std::min(std::abs(p.z - 0.18f) - 0.36f, std::abs(p.z + 0.72f) - 0.42f), 0.45f - ax});
-        const float front = std::max({std::abs(p.y - 1.315f) - 0.200f, ax - 0.66f, 0.45f - p.z, p.z - 1.3f});
-        const float rear = std::max({std::abs(p.y - 1.30f) - 0.13f, ax - 0.50f, p.z + 0.95f});
-        body = std::max(body, -std::min({sides, front, rear}));
-        for (float z : {1.46f, -1.46f}) body = std::max(body, -std::max(glm::length(vec2(p.y - 0.36f, p.z - z)) - 0.43f, 0.60f - ax));
-        // The lines of the door and the hood.
-        const float door = std::max(std::min(std::abs(p.z - 0.62f), std::abs(p.z + 0.27f)), std::max(0.42f - p.y, p.y - 1.12f));
-        return std::max(body, -std::max(door - 0.012f, 0.84f - ax));
-    };
-    const vec3 paint(0.016f, 0.021f, 0.024f);
-    const auto opening = [](vec3 p) { return std::max({p.x + 0.50f, std::abs(p.z - 0.175f) - 0.445f, 0.42f - p.y, p.y - 1.475f}); };
-    c.body = surface([&](vec3 p) { return std::max(sdf(p), -opening(p)); }, {-1.0f, 0.30f, -2.5f}, {1.0f, 1.70f, 2.5f}, 0.034f).paint(M_ENAMEL, paint, 0.7f);
-    c.door = surface([&](vec3 p) { return std::max(sdf(p), opening(p) + 0.004f); }, {-1.0f, 0.36f, -0.34f}, {-0.45f, 1.54f, 0.69f}, 0.030f).paint(M_ENAMEL, paint, 0.7f);
-    block(c.door, {-0.815f, 0.50f, -0.22f}, {-0.795f, 1.03f, 0.57f}, M_CANVAS, vec3(0.30f, 0.27f, 0.23f), 0, 0.008f);  // its inside: cloth, a crank, a handle
-    rod(c.door, {{-0.79f, 0.82f, 0.30f}, {-0.765f, 0.82f, 0.30f}, {-0.76f, 0.74f, 0.33f}}, 0.007f, M_ENAMEL, kChrome, 0.4f);
-    rod(c.door, {{-0.79f, 0.92f, 0.44f}, {-0.768f, 0.92f, 0.44f}, {-0.766f, 0.92f, 0.36f}}, 0.007f, M_ENAMEL, kChrome, 0.4f);
-    Mesh& m = c.body;
-    for (float s : {-1.0f, 1.0f}) {
-        for (float z : {1.46f, -1.46f}) {
-            const mat4 hub = place({s * 0.74f, 0.36f, z}, 0, vec3(1), 0, -s * PI / 2);
-            m.add(lathe({{0.0f, 0.06f}, {0.21f, 0.06f}, {0.225f, 0.085f}, {0.31f, 0.095f}, {0.355f, 0.06f}, {0.360f, 0.0f}, {0.355f, -0.06f}, {0.30f, -0.09f}, {0.0f, -0.09f}}, 30).paint(M_LEATHER, vec3(0.10f), 0.3f), hub);
-            m.add(lathe({{0.0f, 0.105f}, {0.05f, 0.102f}, {0.085f, 0.088f}, {0.12f, 0.085f}, {0.205f, 0.070f}, {0.215f, 0.058f}}, 26).paint(M_ENAMEL, kChrome * 0.7f, 0.4f), hub);
-        }
-        const auto strip = [&](Mesh& to, float a, float b) { rod(to, {{s * (a > 1 ? 0.905f : 0.915f), 0.80f, a}, {s * 0.915f, 0.80f, std::min(0.5f, (a + b) / 2)}, {s * 0.915f, 0.80f, b}}, 0.012f, M_ENAMEL, kChrome, 0.5f); };
-        if (s > 0) strip(m, 2.05f, -1.9f);
-        else strip(m, 2.05f, 0.64f), strip(c.door, 0.605f, -0.255f), strip(m, -0.285f, -1.9f);
-        rod(s > 0 ? m : c.door, {{s * 0.905f, 0.95f, -0.20f}, {s * 0.935f, 0.955f, -0.19f}, {s * 0.935f, 0.955f, -0.06f}, {s * 0.905f, 0.95f, -0.05f}}, 0.010f, M_ENAMEL, kChrome, 0.5f);
-        // Lamps, front and back.
-        const mat4 lamp = place({s * 0.70f, 0.80f, 2.36f}, 0, vec3(1), PI / 2);
-        m.add(lathe({{0.098f, 0.055f}, {0.112f, 0.050f}, {0.118f, 0.030f}, {0.118f, -0.06f}}, 28).paint(M_ENAMEL, kChrome, 0.5f), lamp);
-        m.add(lathe({{0.0f, 0.062f}, {0.055f, 0.057f}, {0.100f, 0.040f}}, 24).paint(M_GLASS, vec3(1.5f), 0.6f), lamp);
-        c.lenses.add(lathe({{0.0f, 0.066f}, {0.055f, 0.061f}, {0.098f, 0.044f}}, 24).paint(M_GLOW, vec3(1.0f, 0.90f, 0.68f), 0.5f), lamp);
-        m.add(ball(0.052f).paint(M_ENAMEL, vec3(0.22f, 0.012f, 0.010f), 0.5f), place({s * 0.72f, 0.80f, -2.36f}, 0, {1.5f, 0.7f, 0.8f}));
-    }
-    for (float s : {-1.0f, 1.0f}) {  // bumpers
-        std::vector<vec3> bar;
-        for (int k = 0; k <= 12; ++k) {
-            const float u = k / 6.0f - 1;
-            bar.push_back({u * 0.94f, 0.47f, s * (2.53f - 0.16f * std::pow(std::abs(u), 3.0f))});
-        }
-        m.add(tube(bar, {0.062f}, 10).paint(M_ENAMEL, kChrome, 0.5f));
-        for (float x : {-0.34f, 0.34f}) m.add(ball(0.055f).paint(M_ENAMEL, kChrome, 0.5f), place({x, 0.50f, s * 2.57f}, 0, {0.8f, 2.0f, 0.8f}));
-    }
-    // The bullet in the grille.
-    m.add(lathe({{0.0f, 0.15f}, {0.05f, 0.13f}, {0.085f, 0.07f}, {0.10f, 0.0f}, {0.125f, 0.01f}, {0.13f, -0.03f}}, 24).paint(M_ENAMEL, kChrome, 0.5f), place({0, 0.74f, 2.37f}, 0, vec3(1), PI / 2));
-    for (float y : {0.70f, 0.78f}) rod(m, {{-0.58f, y, 2.38f}, {0.58f, y, 2.38f}}, 0.017f, M_ENAMEL, kChrome, 0.5f);
-    block(m, {-0.58f, 0.62f, 2.30f}, {0.58f, 0.86f, 2.36f}, M_VOID);
-    rod(m, {{0, 1.12f, 2.28f}, {0, 1.135f, 1.6f}, {0, 1.14f, 0.95f}}, 0.010f, M_ENAMEL, kChrome, 0.5f);
-    rod(m, {{0, 1.105f, 0.88f}, {0, 1.46f, 0.56f}}, 0.007f, M_ENAMEL, kChrome * 0.3f);
-    for (float s : {0.16f, -0.46f}) rod(m, {{s + 0.16f, 1.115f, 0.93f}, {s - 0.20f, 1.16f, 0.875f}}, 0.006f, M_IRON);
-    // Glass nobody can see through at night, except the window that is rolled down.
-    auto pane = [&](vec3 a, vec3 b, vec3 d) {
-        m.add(sheet(2, 2, [=](float u, float v) { return a + (b - a) * u + (d - a) * v; }).paint(M_GLASS, vec3(0.05f, 0.06f, 0.065f), 0.9f));
-    };
-    pane({0.742f, 1.08f, 0.55f}, {0.742f, 1.08f, -0.19f}, {0.655f, 1.46f, 0.50f});
-    for (float s : {-1.0f, 1.0f}) pane({s * 0.735f, 1.08f, -0.29f}, {s * 0.70f, 1.08f, -1.16f}, {s * 0.650f, 1.46f, -0.29f});
-    pane({-0.52f, 1.14f, -1.36f}, {0.52f, 1.14f, -1.36f}, {-0.50f, 1.45f, -1.18f});
-    // Inside: a bench, a dash, a wheel.
-    block(m, {-0.78f, 0.40f, -1.1f}, {0.78f, 0.44f, 0.86f}, M_LEATHER, vec3(0.22f));
-    m.add(box({1.42f, 0.20f, 0.52f}, 0.06f).paint(M_CANVAS, vec3(0.42f, 0.38f, 0.33f)), place({0, 0.66f, -0.22f}));
-    m.add(box({1.42f, 0.52f, 0.14f}, 0.05f).paint(M_CANVAS, vec3(0.42f, 0.38f, 0.33f)), place({0, 0.95f, -0.50f}, 0, vec3(1), -0.18f));
-    m.add(box({1.46f, 0.17f, 0.22f}, 0.05f).paint(M_ENAMEL, vec3(0.045f, 0.05f, 0.05f)), place({0, 1.02f, 0.74f}));
-    m.add(lathe({{0.0f, 0.006f}, {0.075f, 0.006f}, {0.080f, 0.0f}}, 24).paint(M_PAPER, vec3(0.35f, 0.33f, 0.26f)), place({0.38f, 1.03f, 0.632f}, 0, vec3(1), -PI / 2));
-    // Lit from behind, as long as the key is turned.
-    c.lenses.add(lathe({{0.0f, 0.007f}, {0.070f, 0.007f}}, 24).paint(M_GLOW, vec3(0.070f, 0.105f, 0.060f), 0.22f), place({0.38f, 1.03f, 0.630f}, 0, vec3(1), -PI / 2));
-    for (int k = 0; k <= 10; ++k) {  // miles an hour
-        const float a = PI * (1.15f - 0.13f * k), r = k % 2 ? 0.060f : 0.054f;
-        rod(m, {{0.38f - r * std::cos(a), 1.03f + r * std::sin(a), 0.6215f}, {0.38f - 0.066f * std::cos(a), 1.03f + 0.066f * std::sin(a), 0.6215f}}, 0.0012f, M_VOID, vec3(1), 0, 4);
-    }
-    rod(m, {{0.38f, 1.03f, 0.6205f}, {0.38f + 0.048f, 1.012f, 0.6205f}}, 0.0014f, M_ENAMEL, vec3(0.25f, 0.02f, 0.01f), 0, 4);
-    std::vector<vec3> ring;
-    for (int k = 0; k <= 32; ++k) ring.push_back({0.205f * std::cos(k * PI / 16), 0.205f * std::sin(k * PI / 16), 0});
-    const mat4 wheel = place({0.38f, 1.005f, 0.40f}, 0, vec3(1), 0.55f);
-    m.add(tube(ring, {0.013f}, 8, false).paint(M_ENAMEL, kBlack), wheel);
-    for (float a : {0.35f, PI - 0.35f, -PI / 2}) rod(m, {at(wheel, {0, 0, 0.02f}), at(wheel, {0.2f * std::cos(a), 0.2f * std::sin(a), 0})}, 0.008f, M_ENAMEL, kChrome * 0.6f);
-    rod(m, {at(wheel, {0, 0, 0}), {0.38f, 0.72f, 0.80f}}, 0.022f, M_ENAMEL, kBlack);
-    // On the floor of the passenger's side: one small sandal, right foot.
-    m.add(sandal(false), place({-0.30f, 0.4465f, 0.255f}, 0.9f, vec3(1.05f)));
-    return c;
-}

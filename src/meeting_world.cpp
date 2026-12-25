@@ -7,7 +7,9 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "barriers.h"
 #include "furniture.h"
+#include "household.h"
 #include "ruins.h"
 #include "util.h"
 #include "valley.h"
@@ -83,6 +85,7 @@ void MeetingPlace::build() {
     buildPool();
     buildPews();
     buildPulpit();
+    buildRest();
     buildYard();
     buildHill();
     buildLoose();
@@ -486,6 +489,15 @@ void MeetingPlace::buildPews() {
             boxes_.push_back({{x0, 0.0f, z + 0.19f}, {x1, 1.0f, z + 0.33f}, high_ ? vec3(0.40f, 0.38f, 0.32f) : vec3(0.15f, 0.14f, 0.12f)});
             boxes_.push_back({{x0, 0.3f, z - 0.22f}, {x1, 0.45f, z + 0.20f}, high_ ? vec3(0.20f, 0.13f, 0.08f) : vec3(0.13f, 0.12f, 0.10f)});
             if (high_) {
+                // Wine-colored moreen, stuffed with hair, and sat on last week by four people.
+                const float n = rng.range(0, 40);
+                Mesh cushion = sheet(8, 72, [=](float u, float v) {
+                    const float x = glm::mix(x0 + 0.05f, x1 - 0.05f, v), d = (u - 0.5f) * 2;
+                    float up = 0.050f * std::pow(std::max(0.0f, 1 - std::pow(std::abs(d), 6.0f)), 0.5f) * std::pow(std::max(0.0f, 1 - std::pow(std::abs(2 * v - 1), 40.0f)), 0.5f);
+                    for (int k = 0; k < 4; ++k) up -= 0.022f * std::exp(-std::pow((x - x0 - (x1 - x0) * (0.14f + 0.24f * static_cast<float>(k)) - 0.06f * noise3(vec3(n, k, 1))) / 0.13f, 2.0f) - d * d * 1.8f) * (noise3(vec3(n, k * 3.0f, 7)) > -0.45f ? 1.0f : 0.0f);
+                    return vec3(x, kSeat + std::max(0.004f, up) + 0.003f * noise3(vec3(x * 14, d * 3, n)), z + 0.005f + 0.185f * d);
+                }).smooth().paint(M_CLOTH, vec3(0.20f, 0.045f, 0.040f) * g);
+                solid.add(cushion);
                 for (int k = 0; k < 3; ++k) {
                     const float x = glm::mix(x0, x1, rng.range(0.12f, 0.88f));
                     solid.add(box({0.115f, 0.026f, 0.075f}, 0.003f).paint(M_LEATHER, vec3(0.28f, 0.10f, 0.08f) * rng.range(0.6f, 1.4f), 0.3f), place({x, 0.728f, z + 0.375f}, rng.range(-0.15f, 0.15f)));
@@ -584,6 +596,111 @@ void MeetingPlace::buildPulpit() {
     lean("hymns", {2.97f, 1.79f, kBack + 0.04f}, 0.80f, 2.6f, {2.95f, 1.86f, kBack + 1.84f});
 }
 
+// ---------------------------------------------------------------- what else a meetinghouse gathers in two hundred years
+
+void MeetingPlace::buildRest() {
+    Rng rng(1802);
+    const auto stood = [&](const Mesh& m, const mat4& at, uint32_t seed) { solid.add(high_ ? m : drowned(m, seed), at); };
+    // Every pew is somebody's: a number on the end of it, paid for by the year.
+    for (int r = 0; r < kRows; ++r)
+        for (float s : {-1.0f, 1.0f}) {
+            const mat4 at = place({s * (kAisle - 0.0185f), 0.50f, kLastRow - kRowStep * r - 0.07f}, -s * PI / 2, vec3(1), 0, high_ || rng.f() < 0.7f ? 0.0f : 0.5f);
+            if (!high_ && rng.f() < 0.15f) continue;
+            solid.add(lathe({{0.0f, 0.004f}, {0.8f, 0.004f}, {1.0f, 0.0015f}, {1.0f, 0.0f}}, 26).paint(M_ENAMEL, high_ ? vec3(0.62f, 0.58f, 0.46f) : vec3(0.34f, 0.32f, 0.25f), 0.2f), at * place({}, 0, {0.046f, 1, 0.034f}, PI / 2));
+            const std::string number = std::to_string(2 * (kRows - 1 - r) + (s < 0 ? 1 : 2));
+            decals.push_back({number, at * place({number.size() > 1 ? -0.0225f : -0.0110f, -0.015f, 0.0056f}), 0.042f, vec3(0.018f), Face::Smith});
+        }
+    // The two corners at the back: a stove, and something to sing to.
+    {
+        const vec3 s(-2.95f, 0, 4.75f);
+        solid.add(boxStove(high_ ? vec3(0.22f, 0.21f, 0.20f) : vec3(0.60f, 0.47f, 0.40f)), place(s - vec3(0, high_ ? 0.0f : 0.03f, 0), 0, vec3(1), high_ ? 0.0f : 0.05f));
+        const vec3 pipe = s + vec3(0.24f, 0.67f, 0), iron = high_ ? vec3(0.20f) : vec3(0.55f, 0.42f, 0.35f);
+        if (high_) solid.add(tube({pipe, {pipe.x, 3.55f, pipe.z}, {pipe.x, 3.72f, pipe.z - 0.17f}, {pipe.x, 3.72f, kFront - 0.6f}, {pipe.x, 3.72f, kFront + 0.1f}}, {0.066f}, 16, false).paint(M_IRON, iron, 0.4f));
+        else {
+            solid.add(tube({pipe, pipe + vec3(0.02f, 0.75f, 0.03f)}, {0.066f}, 16, false).paint(M_IRON, iron, 0.5f));
+            solid.add(tube({{-3.95f, 0.10f, 3.55f}, {-2.45f, 0.09f, 3.80f}}, {0.066f}, 16, false).paint(M_IRON, iron, 0.5f));
+        }
+        blocks.push_back({s.x - 0.62f, s.z - 0.26f, s.x + 0.46f, s.z + 0.26f});
+        boxes_.push_back({s + vec3(-0.40f, 0.22f, -0.18f), s + vec3(0.40f, 0.62f, 0.18f), vec3(0.03f)});
+        for (int k = 0; k < (high_ ? 9 : 3); ++k) solid.add(tube({vec3(-0.22f, 0, 0), vec3(0.22f, 0, 0)}, {rng.range(0.035f, 0.055f)}, 9).paint(M_WOOD, (high_ ? vec3(0.55f, 0.42f, 0.30f) : kDarkWood) * rng.range(0.7f, 1.1f), 0.4f), place({-3.95f + rng.range(-0.02f, 0.02f), 0.05f + 0.085f * (k / 3), 4.42f + 0.10f * (k % 3) + 0.03f * (k / 3 % 2)}, rng.range(-0.1f, 0.1f)));
+    }
+    stood(reedOrgan(5), place({2.86f, high_ ? 0.0f : -0.03f, kFront - 0.03f}, PI + (high_ ? 0.0f : 0.07f), vec3(1), 0, high_ ? 0.0f : 0.03f), 31);
+    solid.add(high_ ? chair(false) : drowned(chair(false), 9), high_ ? place({2.86f, 0, kFront - 0.98f}, PI) : place({2.35f, 0.24f, kFront - 1.25f}, 1.9f, vec3(1), PI / 2 - 0.12f));
+    blocks.push_back({2.86f - 0.62f, kFront - 0.64f, 2.86f + 0.62f, kFront + 0.2f});
+    boxes_.push_back({{2.28f, 0, kFront - 0.60f}, {3.44f, 1.0f, kFront}, vec3(0.05f, 0.035f, 0.02f)});
+    // Where the elders sat to look back at everybody.
+    for (float x : {-1.12f, 1.12f}) {
+        if (!high_ && x > 0) solid.add(drowned(chair(false), 14), place({x + 0.1f, 0.50f, -6.50f}, 0.7f, vec3(1.12f), PI / 2 - 0.05f, 0.3f));
+        else stood(chair(false), place({x, 0.326f, -6.62f}, 0.10f * -x, vec3(1.12f, 1.2f, 1.12f)), 12);
+    }
+    // Marble, let into the wall by the stove.
+    {
+        const mat4 at = place({-kX + 0.028f, 2.02f, 3.78f}, PI / 2);
+        solid.add(stoneBlock({0.92f, 1.10f, 0.05f}, 0.02f, 0.0015f, 1865, 8).paint(M_STONE, high_ ? vec3(1.15f, 1.14f, 1.08f) : vec3(0.88f, 0.88f, 0.80f), 0.4f), at);
+        solid.add(stoneBlock({1.04f, 0.09f, 0.10f}, 0.03f, 0.002f, 1866, 6).paint(M_STONE, vec3(1.0f), 0.4f), at * place({0, 0.585f, 0.015f}));
+        solid.add(stoneBlock({1.00f, 0.07f, 0.09f}, 0.03f, 0.002f, 1867, 6).paint(M_STONE, vec3(1.0f), 0.4f), at * place({0, -0.575f, 0.010f}));
+        const struct { const char* words; float x, y, tall; } cut[] = {
+            {"HARKEN", -0.185f, 0.400f, 0.092f}, {"TO HER SONS", -0.190f, 0.300f, 0.056f}, {"1861 \xE2\x80\x93 1865", -0.150f, 0.205f, 0.056f},
+            {"ASA HALE", -0.385f, 0.080f, 0.041f}, {"ANTIETAM", 0.020f, 0.080f, 0.041f}, {"JAS. HARKEN", -0.385f, -0.005f, 0.041f}, {"COLD HARBOR", 0.020f, -0.005f, 0.041f},
+            {"WM. METCALF", -0.385f, -0.090f, 0.041f}, {"REAM'S STATION", 0.020f, -0.090f, 0.041f}, {"EBEN DOW", -0.385f, -0.175f, 0.041f}, {"ANDERSONVILLE", 0.020f, -0.175f, 0.041f},
+            {"NONE WAS FORGOTTEN", -0.290f, -0.330f, 0.050f}, {"WHILE THERE WAS ONE TO TELL IT", -0.290f, -0.415f, 0.032f}};
+        for (const auto& c : cut) decals.push_back({c.words, at * place({c.x, c.y, 0.0335f}), c.tall, vec3(0.010f), Face::Serif});  // clear of the bumps in the stone
+        lean("marble", {-kX + 0.05f, 2.02f, 3.78f}, 0.60f, 1.9f, {-kX + 1.18f, 2.00f, 3.79f});
+    }
+    if (high_) {
+        // They came in out of the rain, one time, and hung up their things.
+        const vec3 rail(1.86f, 1.74f, kFront - 0.012f);
+        solid.add(::hooks(5, 0.19f), place(rail, PI));
+        solid.add(coat(Coat::Wool, vec3(0.13f, 0.12f, 0.12f), 21), place(rail + vec3(0.36f, -0.03f, -0.085f), PI + 0.05f, {0.96f, 1.02f, 0.9f}));
+        solid.add(coat(Coat::Wool, vec3(0.22f, 0.13f, 0.10f), 22), place(rail + vec3(0.0f, -0.03f, -0.085f), PI - 0.04f, {0.84f, 0.94f, 0.85f}));
+        solid.add(scarf(vec3(0.30f, 0.30f, 0.33f), 3), place(rail + vec3(-0.20f, -0.02f, -0.06f), PI));
+        for (vec3 u : {vec3(1.52f, 0.02f, 0.10f), vec3(1.60f, -0.10f, 0.22f)}) {  // umbrellas, in the corner
+            const mat4 at = place({u.x, 0.02f, kFront - 0.17f}, u.z * 5, vec3(1), -0.16f, u.y);
+            solid.add(tube({{0, 0, 0}, {0, 0.12f, 0}, {0, 0.60f, 0}, {0, 0.66f, 0}}, {0.006f, 0.022f, 0.034f, 0.010f}, 12).paint(M_CLOTH, vec3(0.045f), 0.4f), at);
+            solid.add(tube({{0, 0.64f, 0}, {0, 0.84f, 0}, {0.012f, 0.885f, 0}, {0.040f, 0.895f, 0}, {0.060f, 0.870f, 0}}, {0.0075f}, 9).paint(M_VARNISH, kPine * 0.45f, 0.2f), at);
+        }
+        blocks.push_back({1.36f, kFront - 0.24f, 2.26f, kFront + 0.2f});
+        // Left on the seats: palm fans, for August, and somebody's mending.
+        for (vec4 f : {vec4(-2.35f, 1.0f, 0.6f, 0), vec4(1.25f, 2.0f, -0.9f, 0), vec4(2.75f, 0.0f, 2.1f, 0), vec4(-1.35f, 4.0f, 1.5f, 0)}) {
+            const mat4 at = place({f.x, kSeat + 0.050f, kLastRow - kRowStep * f.y}, f.z);
+            solid.add(sheet(10, 26, [](float u, float v) { const float a = 2 * PI * v, r = 0.115f * u * (1 + 0.05f * std::sin(a * 13)); return vec3(r * std::cos(a), 0.004f + 0.004f * std::sin(a * 13) * u, r * std::sin(a) * 1.12f); }).smooth().paint(M_CANVAS, vec3(0.62f, 0.50f, 0.28f)), at);
+            rod(solid, {vec3(at * vec4(0, 0.006f, 0.05f, 1)), vec3(at * vec4(0, 0.006f, 0.27f, 1))}, 0.0065f, M_WOOD, vec3(0.50f, 0.40f, 0.26f), 0, 7);
+        }
+        solid.add(basket(8), place({-2.95f, kSeat + 0.034f, kLastRow - kRowStep * 3}, 0.4f, vec3(0.72f)));
+    }
+    // ---- and on the outside of it
+    const float out = kX + kWall + 0.045f, front = kFront + kWall + 0.045f;
+    const vec3 green = high_ ? vec3(0.085f, 0.125f, 0.095f) : vec3(0.16f, 0.185f, 0.155f);
+    uint32_t seed = 400;
+    const auto pair = [&](vec3 sill, float yaw, float half, float high) {  // thrown back against the wall, either side
+        for (float s : {-1.0f, 1.0f}) {
+            ++seed;
+            const float lost = high_ ? 1.0f : rng.f();
+            if (lost < 0.26f) continue;
+            const bool hangs = lost < 0.42f;
+            const mat4 at = place(sill, yaw) * place({s * (half + 0.035f), 0, 0}, 0, {s, 1, 1});
+            solid.add(shutter(0.50f, high, green * rng.range(0.85f, 1.1f), !high_, seed), at * place({0, hangs ? -0.10f : 0.0f, hangs ? 0.03f : 0.0f}, 0, vec3(1), 0, hangs ? -0.085f : 0.0f));
+        }
+    };
+    for (float z : kWindows) pair({-out, 1.15f, z}, -PI / 2, 0.58f, 3.0f), pair({out, 1.15f, z}, PI / 2, 0.58f, 3.0f);
+    for (float x : {-2.85f, 2.85f}) pair({x, 1.15f, front}, 0, 0.50f, 2.8f);
+    // Painted boards last longer than paper: when to come.
+    {
+        const mat4 at = place({-1.22f, 1.62f, front + 0.012f}, 0, vec3(1), 0, high_ ? 0.0f : 0.05f);
+        const vec3 white = high_ ? vec3(0.80f, 0.77f, 0.66f) : vec3(0.42f, 0.40f, 0.34f);
+        solid.add(box({0.56f, 0.74f, 0.024f}, 0.004f).paint(M_WOOD, high_ ? vec3(0.055f, 0.065f, 0.060f) : vec3(0.13f, 0.14f, 0.125f), 0.4f), at);
+        for (float s : {-1.0f, 1.0f}) {
+            solid.add(box({0.64f, 0.045f, 0.044f}, 0.005f).paint(M_WOOD, high_ ? kPaint * 0.8f : kGrayWood * 0.6f, 0.5f), at * place({0, 0.375f * s, 0.006f}));
+            solid.add(box({0.045f, 0.79f, 0.044f}, 0.005f).paint(M_WOOD, high_ ? kPaint * 0.8f : kGrayWood * 0.6f, 0.5f).grain(Mesh::Up), at * place({0.290f * s, 0, 0.006f}));
+        }
+        const struct { const char* words; float x, y, tall; } lines[] = {{"LORD'S DAY", -0.190f, 0.210f, 0.066f}, {"10 and 2", -0.118f, 0.105f, 0.058f}, {"WEDNESDAY", -0.195f, -0.020f, 0.062f}, {"at Lamplight", -0.170f, -0.115f, 0.056f}, {"COME AND BE HEARD", -0.235f, -0.270f, 0.046f}};
+        for (const auto& l : lines) decals.push_back({l.words, at * place({l.x, l.y, 0.0135f}), l.tall, white, Face::Smith});
+    }
+    // For mud, and for horses.
+    solid.add(box({0.30f, 0.05f, 0.010f}, 0.002f).paint(M_IRON, kIron, 0.5f), place({-1.05f, 0.115f, kPorch - 0.16f}));
+    for (float s : {-1.0f, 1.0f}) rod(solid, {{-1.05f + 0.15f * s, 0.0f, kPorch - 0.16f}, {-1.05f + 0.15f * s, 0.17f, kPorch - 0.16f}, {-1.05f + 0.18f * s, 0.20f, kPorch - 0.16f}}, 0.009f, M_IRON, kIron, 0.5f, 7);
+}
+
 // ---------------------------------------------------------------- outside
 
 Valley MeetingPlace::valley() const {
@@ -607,17 +724,25 @@ void MeetingPlace::buildYard() {
             pillars.push_back({p.x, p.y, 0.30f});
         }
     };
-    wall({-8.3f, 12.5f}, {-8.3f, -10.5f}, 0.80f);
-    wall({-8.3f, 12.5f}, {-1.4f, 14.0f}, 0.80f);
-    wall({-1.4f, 14.0f}, {-1.6f, 22.8f}, 0.80f);
-    wall({5.0f, 22.8f}, {5.4f, 12.8f}, 0.75f);
-    wall({5.4f, 12.8f}, {9.9f, 5.0f}, 0.75f);
-    wall({9.9f, 5.0f}, {9.9f, -12.0f}, 0.80f);
-    wall({9.9f, -12.0f}, {5.9f, -30.0f}, 0.75f);
-    wall({5.9f, -30.0f}, {5.9f, -36.5f}, 0.75f);
-    wall({-8.3f, -10.5f}, {4.0f, -13.5f}, 0.70f);
-    wall({4.0f, -13.5f}, {0.4f, -28.5f}, 0.70f);
-    wall({0.4f, -28.5f}, {0.2f, -36.5f}, 0.70f);
+    if (!high_) {
+        Barriers bars(*this, 53);
+        bars.farmGate({-1.45f, 22.7f}, {4.75f, 22.7f});
+        bars.wall({{-1.6f, 23.0f}, {-1.4f, 14.0f}, {-8.3f, 12.5f}, {-8.3f, -10.5f}, {4.0f, -13.5f}, {0.4f, -28.5f}, {0.2f, -37.5f}}, 1.0f, true);
+        bars.wall({{5.0f, 23.0f}, {5.4f, 12.8f}, {9.9f, 5.0f}, {9.9f, -12.0f}, {5.9f, -30.0f}, {5.9f, -37.5f}}, 1.0f, true);
+    } else {
+        Barriers(*this, 54).farmGate({-1.45f, 22.7f}, {4.75f, 22.7f});  // shut, then as now
+        wall({-8.3f, 12.5f}, {-8.3f, -10.5f}, 0.80f);
+        wall({-8.3f, 12.5f}, {-1.4f, 14.0f}, 0.80f);
+        wall({-1.4f, 14.0f}, {-1.6f, 22.8f}, 0.80f);
+        wall({5.0f, 22.8f}, {5.4f, 12.8f}, 0.75f);
+        wall({5.4f, 12.8f}, {9.9f, 5.0f}, 0.75f);
+        wall({9.9f, 5.0f}, {9.9f, -12.0f}, 0.80f);
+        wall({9.9f, -12.0f}, {5.9f, -30.0f}, 0.75f);
+        wall({5.9f, -30.0f}, {5.9f, -36.5f}, 0.75f);
+        wall({-8.3f, -10.5f}, {4.0f, -13.5f}, 0.70f);
+        wall({4.0f, -13.5f}, {0.4f, -28.5f}, 0.70f);
+        wall({0.4f, -28.5f}, {0.2f, -36.5f}, 0.70f);
+    }
     // The burying ground. Most of the stones went up to the ridge with whoever was under them.
     const vec2 left[] = {{-7.55f, -5.9f}, {-6.15f, 5.4f}, {-7.45f, 1.9f}, {-6.10f, -1.6f}};
     for (vec2 s : left) {
@@ -626,6 +751,29 @@ void MeetingPlace::buildYard() {
             if (v.p.y > 0.2f) v.p.y -= 1.1f * v.p.x * v.p.x * ss(0.2f, 0.5f, v.p.y);
         solid.add(m.smooth().paint(M_STONE, vec3(0.42f, 0.44f, 0.47f), 0.6f), place(on(s.x, s.y - 1.05f) + vec3(0, 0.34f, 0), rng.range(-0.1f, 0.1f), vec3(1), high_ ? 0.0f : rng.range(-0.22f, 0.22f), high_ ? 0.0f : rng.range(-0.12f, 0.12f)));
         pillars.push_back({s.x, s.y - 1.05f, 0.20f});
+    }
+    for (vec3 h : {vec3(-3.7f, 10.6f, 0.05f), vec3(-3.95f, 13.0f, -0.06f), vec3(4.85f, 10.2f, 0.04f)}) {  // hitching posts, granite, each with its ring
+        const vec3 p = on(h.x, h.y, 0.25f);
+        solid.add(stoneBlock({0.17f, 1.35f, 0.17f}, 0.08f, 0.012f, rng.next(), 8).paint(M_STONE, vec3(0.86f), 0.6f), place(p + vec3(0, 0.67f, 0), h.z * 9, vec3(1), h.z, high_ ? 0.0f : h.z * 1.5f));
+        std::vector<vec3> ring;
+        for (int k = 0; k <= 18; ++k) ring.push_back(p + vec3(0.052f * std::sin(k * PI / 9), 1.10f + 0.052f * std::cos(k * PI / 9), 0.115f + 0.016f * std::cos(k * PI / 9)));
+        solid.add(tube(ring, {0.0072f}, 7, false).paint(M_IRON, kIron, 0.5f));
+        pillars.push_back({h.x, h.y, 0.14f});
+    }
+    if (!high_) {
+        // The state numbered them, so as to put them back in the same order. Two of the diggers left their spades.
+        int number = 14;
+        for (int r = 0; r < 2; ++r)
+            for (int k = 0; k < 5; ++k, ++number) {
+                if (rng.f() < 0.18f) continue;
+                const vec3 p = on(-6.15f - 1.25f * r + 0.46f, -5.2f + 2.35f * k + 0.4f * r - 0.62f, 0.12f);
+                const mat4 at = place(p, 0.9f + rng.range(-0.4f, 0.4f), vec3(1), rng.range(-0.12f, 0.12f), rng.range(-0.22f, 0.22f));
+                solid.add(box({0.045f, 0.62f, 0.022f}, 0.003f).paint(M_WOOD, kGrayWood * 0.7f, 0.6f).grain(Mesh::Up), at * place({0, 0.31f, 0}));
+                solid.add(box({0.13f, 0.088f, 0.004f}, 0.0015f).paint(M_ENAMEL, vec3(0.44f, 0.42f, 0.35f), 0.4f), at * place({0, 0.545f, 0.0135f}));
+                decals.push_back({std::to_string(number), at * place({-0.030f, 0.522f, 0.0162f}), 0.062f, vec3(0.03f), Face::Type});
+            }
+        solid.add(drowned(::shovel(), 3), place(on(-7.05f, -3.9f, 0.10f), 0.5f, vec3(1), 0.22f, 0.10f));
+        solid.add(drowned(::shovel(), 4), place(on(-5.35f, 2.3f, -0.05f), 1.1f, vec3(1), PI / 2 - 0.08f));
     }
     if (!high_) look("graves", on(-6.8f, 0.2f), 1.6f, 3.6f, false);
     // Trees.

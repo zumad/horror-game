@@ -378,7 +378,7 @@ void Diner::light(Game& g, View& v, float dt) {
     v.water = -400;
     v.figureY = -100;
     v.grain = inside ? 0.022f : 0.032f;
-    v.exposure = eye_ = ease(eye_, inside ? 1.34f : 1.95f, inside ? 1.6f : 0.8f, dt);
+    v.exposure = eye_ = ease(eye_, !inside ? 1.95f : g.studying() ? 1.95f : 1.34f, inside ? 1.6f : 0.8f, dt);
 
     v.people = place_.pose(acting_);
     v.props.clear();

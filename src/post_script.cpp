@@ -56,6 +56,7 @@ SceneScript build() {
          "Peg's drawer: heads per house, in the order of her route. Not Hale's.", "note"},
         {"route", "Read the seed packet", {{WALT, "Five stops."}},
          "Route: Parsonage, Joss Metcalf, Harry, Schoolhouse, Forge.", "route"},
+        {"vacate", "Read the other notice", {}, "", "", true},
         {"tally", "Read the notice", {{WALT, "Forty-three people. You could know what every one of them had for supper."}},
          "Sept 1928: Forge 9, Hale 2, H. Metcalf 8, J. Metcalf 9, Parsonage 7, Schoolhouse 8. Total 43.", "tally"},
         {"letter", "Read the letter",

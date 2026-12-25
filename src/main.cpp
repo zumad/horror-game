@@ -16,6 +16,7 @@
 #include <stb_image_write.h>
 
 #include "autoplay.h"
+#include "edges.h"
 #include "game.h"
 
 #ifdef _WIN32
@@ -85,6 +86,7 @@ struct Arguments {
     std::string light;  // work out the light of the rooms and leave it in this folder
     int rays = 512;
     std::string room;  // which one to work out, or nothing for all of them
+    std::string edges;  // walk into every corner of every place, and leave maps of them in this folder
     AutoplayOptions auto_;
 };
 
@@ -112,7 +114,13 @@ Arguments parse(int argc, char** argv) {
         else if (s == "--light") a.light = next();
         else if (s == "--rays") a.rays = std::atoi(next().c_str());
         else if (s == "--room") a.room = next();
+        else if (s == "--edges") a.edges = next();
         else if (s == "--stats") a.stats = true;
+        else if (s == "--from") {  // a picture from anywhere: x,y,z of the eye and x,y,z of what it looks at
+            glm::vec3 eye(0), at(0);
+            if (std::sscanf(next().c_str(), "%f,%f,%f,%f,%f,%f", &eye.x, &eye.y, &eye.z, &at.x, &at.y, &at.z) == 6) a.auto_.from.push_back({eye, at});
+        } else if (s == "--at") a.auto_.at = next();
+        else if (s == "--after") a.auto_.after = static_cast<float>(std::atof(next().c_str()));
         else if (s == "--size") {
             if (std::sscanf(next().c_str(), "%dx%d", &a.width, &a.height) != 2) a.width = 1280, a.height = 720;
         }
@@ -359,6 +367,7 @@ static int light(const std::string& folder, int rays, const std::string& room) {
 int main(int argc, char** argv) {
     try {
         const Arguments args = parse(argc, argv);
+        if (!args.edges.empty()) return edges(args.edges, args.room) > 0;
         return args.light.empty() ? run(args) : light(args.light, args.rays, args.room);
     } catch (const std::exception& e) {
         complain(e.what());

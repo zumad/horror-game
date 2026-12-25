@@ -540,6 +540,7 @@ void Game::compose(float dt) {
     view_.roll = 0.0045f * amount * std::sin(gait) + 0.03f * t * (mark.x > near.x ? 1.0f : -1.0f);
     view_.fov = 1.10f - 0.10f * t;
     view_.steady = vec3(1);
+    if (watching_) view_.eye = watchFrom_, view_.forward = glm::normalize(watchAt_ - watchFrom_), view_.roll = 0;
 
     const vec3 side = glm::normalize(glm::cross(view_.forward, vec3(0, 1, 0))), up = glm::cross(side, view_.forward);
     view_.torchPos = view_.eye + side * (0.17f + 0.008f * amount * std::sin(gait)) - up * (0.17f + 0.01f * amount * std::cos(2 * gait)) + view_.forward * 0.12f;
@@ -556,7 +557,7 @@ void Game::compose(float dt) {
     view_.time = clock_;
     // The eye opens in the dark and closes against a lit wall.
     const float lit = t > 0 ? std::min(view_.torchHit.distance, glm::mix(60.0f, glm::distance(mark, view_.torchPos), t)) : view_.torchHit.distance;
-    const float want = torch_ ? glm::mix(0.52f, 1.75f, ss(0.3f, 3.6f, lit)) : 3.4f;
+    const float want = torch_ ? glm::mix(glm::mix(0.52f, 0.36f, t), 1.75f, ss(0.3f, 3.6f, lit)) : 3.4f;
     exposure_ = ease(exposure_, want, want > exposure_ ? 0.9f : 2.4f, dt);
     view_.exposure = exposure_;
     view_.dread = dread_;

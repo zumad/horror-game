@@ -18,6 +18,9 @@ SceneScript build() {
         {"letter", "Read the letter", {{WALT, "She gets like this."}}, "", "letter"},
         {"drawing", "Look at the drawing", {{WALT, "Last tenant had a kid."}}, "", "drawing"},
         {"notebooks", "Look at the notebooks", {{WALT, "I go through a lot of them. I don't know what I do with the old ones."}}, "", ""},
+        {"board", "Look at the board", {}, "", "", true},  // he has nothing to say about them: they are there to be read
+        {"wallmap", "Look at the map", {}, "", "", true},
+        {"courier", "Look at the newspaper", {}, "", "", true},
         {"hat", "Take your hat", {{WALT, "Not with the phone ringing."}}, "", ""},
         {"door", "Try the door", {{WALT, "Not with the phone ringing."}}, "", ""},
         {"rain", "Try the door", {{WALT, "Still raining. I'll want my hat."}}, "", ""},

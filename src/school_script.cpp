@@ -51,6 +51,7 @@ SceneScript build() {
         {"window", "Look out of the window",
          {{VO, "There was weed out there, standing up straight, and a light a long way over it."}}, "", ""},
         {"coats", "Look at the coats", {{VO, "Six small ones and a large one. They moved a little, all together."}}, "", ""},
+        {"schoolmap", "Look at the map", {}, "", "", true},
         {"fire", "Look at the fire", {{VO, "It burned slowly, and leaned like weed. It was warm."}}, "", ""},
         {"daybook", "Read the daybook", {{VO, "The teacher kept a daybook. The page was dry."}},
          "Tom front, by the stove. Peter behind him. Annie and Joan in front, Annie at the window. William middle, back.", "daybook"},

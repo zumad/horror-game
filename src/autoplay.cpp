@@ -35,6 +35,7 @@ struct Player {
     int count = 0;
     float stopAt = std::numeric_limits<float>::infinity();
     bool handled = false;  // his hands were on something a frame ago
+    bool looking = false;
 
     void tick(Input in = {}) {
         if (clock >= stopAt) throw Interrupted{};
@@ -72,7 +73,19 @@ struct Player {
     void wait(float seconds) {
         for (float t = 0; t < seconds; t += kDt) tick();
     }
+    void lookAround() {
+        looking = true;
+        for (const auto& [eye, at] : options.from) {
+            game.watch(eye, at);
+            wait(1.5f);
+            shot("from");
+        }
+    }
     void shot(const std::string& name) {
+        if (!options.from.empty() && !looking && name == options.at) {
+            lookAround();
+            throw Interrupted{};
+        }
         char number[16];
         std::snprintf(number, sizeof number, "%02d-", ++count);
         const bool wanted = options.only.empty() || ("," + options.only + ",").find("," + name + ",") != std::string::npos;
@@ -367,6 +380,7 @@ void playDiner(Player& p) {
     }
     p.examine("photo", true);
     p.examine("calendar", true);
+    p.examine("board", true);
     p.go({3.9f, 0.1f}, 0.2f);
     p.examine("jukebox", true);
     p.go({3.2f, 0.76f}, 0.2f);
@@ -446,12 +460,14 @@ void playGatehouse(Player& p) {
     p.wait(1.6f);
     p.shot("front-door");
     p.go({-1.1f, 1.5f}, 0.2f);
+    p.examine("depths", true);
     p.look({0.8f, 1.2f, -2.2f});
     p.wait(1);
     p.shot("inside");
 
     p.go({-0.3f, 0.9f});
     p.go({-1.2f, 0.4f});
+    p.examine("chart", true);
     p.examine("wallphone", true);
     p.go({-1.2f, -0.9f});
     p.examine("card", true);
@@ -730,6 +746,7 @@ void playPostOffice(Player& p) {
     stand("counter", {-6.4f, -15.2f});
     p.hint("no-register");
     stand("tally", {p.find("tally").eye.x, p.find("tally").at.z});
+    stand("vacate", {p.find("tally").eye.x, p.find("tally").at.z});
     p.go({-6.4f, -11.2f}, 0.2f);
     p.go({-8.4f, -11.2f}, 0.2f);
     for (const char* id : {"note", "route", "letter", "hale", "shelves"}) {
@@ -1017,6 +1034,9 @@ void playSchool(Player& p) {
     p.go({-2.7f, -2.1f}, 0.15f);
     stand("window", {-2.6f, -1.0f});
     p.go({-2.7f, -2.1f}, 0.15f);
+    stand("schoolmap", {-2.65f, -2.75f});
+    p.wait(0.6f);
+    p.go({-2.7f, -2.1f}, 0.15f);
     aisle(-1, -2.25f);
     stand("teacher", {0.0f, -2.25f});
     stand("daybook", {-0.1f, -2.25f});
@@ -1114,10 +1134,10 @@ void playSchool(Player& p) {
     p.go({5.2f, -6.5f}, 0.5f);
     p.look({0, 8, -40});
     p.shot("up-the-hill");
-    p.go({0.5f, -9.5f}, 0.5f);
+    p.go({6.9f, -9.5f}, 0.5f);
     for (int k = 0; k < 900 && g.story().stage() != Stage::Left; ++k) {
         Input in;
-        p.turn({0, 6, -60}, in);
+        p.turn({6.8f, 6, -60}, in);
         in.move.y = 1;
         p.tick(in);
     }
@@ -1176,6 +1196,11 @@ void playMeetinghouse(Player& p) {
     p.go({0.0f, 5.2f}, 0.2f);
     p.look({0, 1.0f, -3.0f});
     p.shot("inside");
+    p.go({0.0f, 3.45f}, 0.15f);
+    p.go({-3.0f, 3.70f}, 0.15f);
+    p.examine("marble", true);
+    p.wait(0.6f);
+    p.go({0.0f, 3.45f}, 0.15f);
     stand("sit", {-0.1f, 2.9f});
     p.go({0.0f, 1.2f}, 0.15f);
     p.examine("figures", true);
@@ -1384,6 +1409,8 @@ void playHale(Player& p) {
     p.examine("bread");
     stand("sampler", {-1.75f, 0.45f});
     p.wait(0.4f);
+    stand("calendar", {-1.75f, 0.62f});
+    p.wait(0.6f);
     stand("window", {-1.55f, 1.10f});
     stand("marks", {-0.10f, 1.30f});
     stand("collar", {0.70f, 1.40f});
@@ -1852,6 +1879,15 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
         }
     };
     try {
+        if (!options.from.empty()) {
+            start(options.scene);
+            try {
+                if (options.at.empty()) p.wait(options.after), p.lookAround();
+                else play(p, options.scene);
+            } catch (const Interrupted&) {
+            }
+            return 0;
+        }
         const bool wanders = options.interrupt > 0 || options.monkey;
         if (wanders) {  // some of a scene, then out of it and into another: nothing may be left behind
             try {

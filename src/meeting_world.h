@@ -57,7 +57,8 @@ private:
     void buildPorch();
     void buildPool();
     void buildPews();
-    void buildPulpit();           // and what hangs on the wall behind it
+    void buildPulpit();
+    void buildRest();           // and what hangs on the wall behind it
     void buildYard();
     void buildHill();             // the other houses, the trees and the Hale place
     void buildLoose();            // what moves
