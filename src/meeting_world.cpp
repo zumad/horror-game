@@ -730,6 +730,7 @@ void MeetingPlace::buildYard() {
         bars.wall({{-1.6f, 23.0f}, {-1.4f, 14.0f}, {-8.3f, 12.5f}, {-8.3f, -10.5f}, {4.0f, -13.5f}, {0.4f, -28.5f}, {0.2f, -37.5f}}, 1.0f, true);
         bars.wall({{5.0f, 23.0f}, {5.4f, 12.8f}, {9.9f, 5.0f}, {9.9f, -12.0f}, {5.9f, -30.0f}, {5.9f, -37.5f}}, 1.0f, true);
     } else {
+        Barriers(*this, 54).farmGate({-1.45f, 22.7f}, {4.75f, 22.7f});  // shut, then as now
         wall({-8.3f, 12.5f}, {-8.3f, -10.5f}, 0.80f);
         wall({-8.3f, 12.5f}, {-1.4f, 14.0f}, 0.80f);
         wall({-1.4f, 14.0f}, {-1.6f, 22.8f}, 0.80f);
