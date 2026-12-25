@@ -380,6 +380,7 @@ void playDiner(Player& p) {
     }
     p.examine("photo", true);
     p.examine("calendar", true);
+    p.examine("board", true);
     p.go({3.9f, 0.1f}, 0.2f);
     p.examine("jukebox", true);
     p.go({3.2f, 0.76f}, 0.2f);

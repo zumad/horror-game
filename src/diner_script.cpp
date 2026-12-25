@@ -45,6 +45,7 @@ SceneScript build() {
         {"team", "Ask Earl about the picture by the door", {{WALT, "Who's that in the picture, by the door?"}, {EARL, "That's us. Bowling team. Me and Lou.", 0.4f}, {WALT, "There's five of you."}, {EARL, "Sure. Me and Lou.", 1.2f}}, "", ""},
         {"booths", "Look at the table", {{WALT, "Laid for four."}, {WALT, "There's dust on the forks.", 0.5f}}, "Every table set. Dust on the forks at one of them.", ""},
         {"jukebox", "Look at the jukebox", {{WALT, "Out of nickels."}}, "", ""},
+        {"board", "Look at the notices", {}, "", "", true},
         {"calendar", "Look at the calendar", {{WALT, "Friday, by now."}}, "", ""},
         {"harry", "Talk to Mr. Metcalf", {{WALT, "Where'd you live before the ridge, Mr. Metcalf?"}, {HARRY, "Before?", 0.8f}, {HARRY, "Who?", 2.2f}}, "Metcalf. Oldest man in town. Doesn't recall living anyplace else.", ""},
         {"dot", "Talk to Dot", {{DOT, "More coffee, hon?"}}, "", ""},

@@ -30,3 +30,7 @@ Mesh crockery(int plates, uint32_t seed);      // a pile of plates and a cup on 
 Mesh basket(uint32_t seed);      // split ash, 0.42 long
 Mesh chestOf(float wide, float tall, float deep, int drawers, glm::vec3 wood, glm::vec3 pull);  // of drawers
 Mesh washstand(uint32_t seed);   // with a jug and basin
+Mesh gasPump(glm::vec3 paint);   // the old kind, with a glass on top that he fills by hand. 2.75 high
+Mesh pike();                     // stuffed, 0.74 long, on its board on a wall behind it
+Mesh churn();                    // a milk can, 0.62 high
+Mesh ashcan(uint32_t seed);      // dented, its lid on crooked. 0.72 high
