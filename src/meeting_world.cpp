@@ -640,11 +640,11 @@ void MeetingPlace::buildRest() {
         solid.add(stoneBlock({1.04f, 0.09f, 0.10f}, 0.03f, 0.002f, 1866, 6).paint(M_STONE, vec3(1.0f), 0.4f), at * place({0, 0.585f, 0.015f}));
         solid.add(stoneBlock({1.00f, 0.07f, 0.09f}, 0.03f, 0.002f, 1867, 6).paint(M_STONE, vec3(1.0f), 0.4f), at * place({0, -0.575f, 0.010f}));
         const struct { const char* words; float x, y, tall; } cut[] = {
-            {"HARKEN", -0.180f, 0.400f, 0.092f}, {"TO HER SONS", -0.205f, 0.300f, 0.058f}, {"1861     1865", -0.205f, 0.205f, 0.058f},
-            {"Asa Hale", -0.385f, 0.080f, 0.050f}, {"Antietam", 0.060f, 0.080f, 0.050f}, {"Jas. Harken", -0.385f, -0.005f, 0.050f}, {"Cold Harbor", 0.060f, -0.005f, 0.050f},
-            {"Wm. Metcalf", -0.385f, -0.090f, 0.050f}, {"Ream's Sta.", 0.060f, -0.090f, 0.050f}, {"Eben Dow", -0.385f, -0.175f, 0.050f}, {"Andersonville", 0.060f, -0.175f, 0.050f},
-            {"NONE WAS FORGOTTEN", -0.330f, -0.330f, 0.056f}, {"WHILE THERE WAS ONE TO TELL IT", -0.375f, -0.420f, 0.038f}};
-        for (const auto& c : cut) decals.push_back({c.words, at * place({c.x, c.y, 0.0275f}), c.tall, vec3(0.05f), Face::Smith});
+            {"HARKEN", -0.185f, 0.400f, 0.092f}, {"TO HER SONS", -0.190f, 0.300f, 0.056f}, {"1861 \xE2\x80\x93 1865", -0.150f, 0.205f, 0.056f},
+            {"ASA HALE", -0.385f, 0.080f, 0.041f}, {"ANTIETAM", 0.020f, 0.080f, 0.041f}, {"JAS. HARKEN", -0.385f, -0.005f, 0.041f}, {"COLD HARBOR", 0.020f, -0.005f, 0.041f},
+            {"WM. METCALF", -0.385f, -0.090f, 0.041f}, {"REAM'S STATION", 0.020f, -0.090f, 0.041f}, {"EBEN DOW", -0.385f, -0.175f, 0.041f}, {"ANDERSONVILLE", 0.020f, -0.175f, 0.041f},
+            {"NONE WAS FORGOTTEN", -0.290f, -0.330f, 0.050f}, {"WHILE THERE WAS ONE TO TELL IT", -0.290f, -0.415f, 0.032f}};
+        for (const auto& c : cut) decals.push_back({c.words, at * place({c.x, c.y, 0.0335f}), c.tall, vec3(0.010f), Face::Serif});  // clear of the bumps in the stone
         lean("marble", {-kX + 0.05f, 2.02f, 3.78f}, 0.60f, 1.9f, {-kX + 1.18f, 2.00f, 3.79f});
     }
     if (high_) {

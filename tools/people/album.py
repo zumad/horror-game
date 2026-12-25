@@ -366,7 +366,7 @@ class Yard:
 
     def elm(self, x, z, tall, seed):
         rng = np.random.default_rng(seed)
-        points, faces, count = [], [], 0
+        points, faces, count, twigs = [], [], 0, []
 
         def limb(at, way, long, r, depth):
             nonlocal count
@@ -378,6 +378,8 @@ class Yard:
             p, f = F.tube(np.array(path), list(np.linspace(r, r * 0.66, n + 1)), 7 if depth < 3 else 4)
             points.append(p), faces.extend([[int(v) + count for v in q] for q in f])
             count += len(p)
+            if depth > 4:
+                twigs.extend(path[2:])
             if depth == 7:
                 return
             for k in range(2 if depth else 3):
@@ -385,7 +387,54 @@ class Yard:
                 turn = unit(np.cross(way, rng.normal(0, 1, 3)))
                 limb(path[-1] if k < 2 else path[-3], unit(way * math.cos(spread) + turn * math.sin(spread)), long * rng.uniform(0.66, 0.88), r * (0.66 if k == 0 else 0.54), depth + 1)
         limb((x, -0.2, z), (0, 1, 0), tall, 0.27, 0)
-        self.fig.add("elm", np.concatenate(points), faces, CLOTH, (0.060, 0.054, 0.048))
+        bark = np.concatenate(points)
+        ridges = noise(np.float32(bark * [14, 2.2, 14]), 1.0, 3)
+        self.fig.add("elm", bark, faces, CLOTH, np.array([0.085, 0.077, 0.068]) * (1 + 0.8 * ridges)[:, None])
+        # The first week of October: turned, and half of them down.
+        twigs = np.array(twigs)
+        at = twigs[rng.integers(0, len(twigs), 52000)] + rng.normal(0, 0.13, (52000, 3)) - [0, 0.05, 0]
+        self.leaves(at, rng, 0.050, np.array([0.40, 0.31, 0.10]))
+
+    def leaves(self, at, rng, size, tint, flat=0.0):
+        n = len(at)
+        a = rng.normal(0, 1, (n, 3)) * [1, 1 - flat, 1]
+        b = np.cross(a, rng.normal(0, 1, (n, 3)) * [1 - flat, 1, 1 - flat])
+        a, b = (v / np.linalg.norm(v, axis=1, keepdims=True) * size * rng.uniform(0.6, 1.1, (n, 1)) for v in (a, b))
+        points = np.stack([at - a, at - 0.55 * b, at + a, at + 0.55 * b], 1).reshape(-1, 3)
+        color = np.repeat(tint * rng.uniform(0.45, 1.35, (n, 1)), 4, 0)
+        quads = np.arange(4 * n).reshape(-1, 4)
+        self.fig.add("leaves", points, np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]), CLOTH, color)
+
+    def meadow(self):
+        """What lies and grows in front of them: rough grass, trodden where they came in, and leaves."""
+        rng = np.random.default_rng(107)
+        n = 90000
+        at = np.stack([rng.uniform(-9, 9, n), np.zeros(n), rng.uniform(-6, 9.5, n)], 1)
+        f = np.float32(at)
+        lush = 0.5 * noise(f, 0.55, 4) + 0.5 * noise(f, 2.4, 5) + 0.10 * (np.abs(at[:, 0]) - 2.6)
+        at = at[lush + rng.normal(0, 0.12, n) > 0.02]
+        n = len(at)
+        way = rng.uniform(0, 2 * math.pi, n)
+        side = np.stack([np.cos(way), 0 * way, np.sin(way)], 1) * rng.uniform(0.0022, 0.0040, (n, 1))
+        up = np.stack([rng.normal(0, 0.35, n), np.ones(n), rng.normal(0, 0.35, n)], 1) * rng.uniform(0.035, 0.125, (n, 1))
+        points = np.stack([at - side, at + side, at + up], 1).reshape(-1, 3)
+        color = np.repeat(np.array([0.150, 0.145, 0.075]) * rng.uniform(0.5, 1.5, (n, 1)), 3, 0) * np.tile([[0.45], [0.45], [1.2]], (n, 1))
+        self.fig.add("grass", points, np.arange(3 * n).reshape(-1, 3), CLOTH, color)
+        m = 7000
+        at = np.stack([rng.uniform(-9, 9, m), rng.uniform(0.015, 0.05, m), rng.uniform(-6, 9.5, m)], 1)
+        self.leaves(at, rng, 0.042, np.array([0.30, 0.22, 0.09]), 0.8)
+
+    def ridge(self):
+        """The far side of the valley, woods from top to bottom, in the haze."""
+        n, k = 700, 60
+        x, t = np.meshgrid(np.linspace(-60, 60, n), np.linspace(0, 1, k), indexing="ij")
+        f = np.float32(np.stack([x, 0 * x, 0 * x + 7], -1).reshape(-1, 3))
+        crest = (7.2 + 2.6 * noise(f, 0.035, 2) + 0.8 * noise(f, 0.16, 3)).reshape(n, k)
+        crown_ = np.float32(np.stack([x, t * crest, 0 * x], -1).reshape(-1, 3))
+        lumps = (noise(crown_, 1.3, 6) + 0.6 * noise(crown_, 3.4, 8)).reshape(n, k)
+        p = np.stack([x, t * crest + 0.35 * lumps * (t > 0.95), -40 - 16 * t + 1.2 * lumps], -1).reshape(-1, 3)
+        shade = 1 + 0.55 * lumps.reshape(-1)
+        self.fig.add("ridge", p, F.grid(n, k), CLOTH, np.array([0.170, 0.175, 0.165]) * shade[:, None] + 0.10)
 
     def ground(self):
         n = 260
@@ -459,7 +508,7 @@ def lastday():
             bpy.data.objects.remove(o)
     dyed()
     yard = Yard()
-    yard.ground(), yard.meetinghouse(-5.4), yard.elm(-6.6, -9.5, 2.9, 4), yard.elm(6.9, -10.5, 3.0, 9)
+    yard.ground(), yard.meadow(), yard.ridge(), yard.meetinghouse(-5.4), yard.elm(-6.6, -9.5, 2.9, 4), yard.elm(6.9, -10.5, 3.0, 9)
     yard.box((-3.1, 0, -1.40), (3.1, 0.58, -0.92), (0.10, 0.09, 0.08)), yard.box((-3.1, 0, -0.85), (3.1, 0.30, -0.35), (0.12, 0.10, 0.09))
     look.show(None, yard.fig.parts)
     look.lamp((-9, 14, 12), (0, 1, -1), 900, 9, (1, 0.98, 0.94))  # where the sun would be
@@ -526,7 +575,7 @@ def girl(quick):
         bob(fig, scalp, m, rng_, brown, fine=5)
         return dict(brow=(0.19, 0.13, 0.09), lash=(0.03, 0.020, 0.014), lashes=(90, 0.60, 0.00020), hairs=230, long=0.0046)
     barber.CUT["girl"] = on
-    build("girl", "female", 7, quick, sweater, {**cast.smile(0.70, open=0.09, teeth=0.52, squint=0.80), "browDownLeft": 0.24, "browDownRight": 0.18, "browInnerUp": 0.10, "noseSneerLeft": 0.05, "noseSneerRight": 0.03, "chin/chin-cleft-incr": 0.35, "chin/chin-prominent-incr": 0.15, "neck/neck-scale-vert-incr": 0.45, "neck/neck-scale-horiz-decr": 0.7, "mouth/mouth-lowerlip-volume-decr": 0.3}, told.standing(neck=0.12, head=-0.02, tilt=-0.05, twist=0.05, out=0.05))
+    build("girl", "female", 7, quick, sweater, {**cast.smile(0.95, open=0.07, teeth=0.95, squint=0.62), "mouthLowerDownLeft": 0.22, "mouthLowerDownRight": 0.18, "browDownLeft": 0.10, "browDownRight": 0.04, "browInnerUp": 0.16, "noseSneerLeft": 0.05, "noseSneerRight": 0.03, "chin/chin-cleft-incr": 0.35, "chin/chin-prominent-incr": 0.15, "neck/neck-scale-vert-incr": 0.45, "neck/neck-scale-horiz-decr": 0.7, "mouth/mouth-lowerlip-volume-decr": 0.3}, told.standing(neck=0.12, head=-0.02, tilt=-0.05, twist=0.05, out=0.05))
     made = np.load(f"{make.CACHE}/girl.npz", allow_pickle=True)
     eyes = made["eyes"]
     WIDE, HIGH = 846, 1152
