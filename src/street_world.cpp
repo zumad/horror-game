@@ -737,8 +737,9 @@ void StreetPlace::buildLots() {
         solid.add(bedstead(), place(bed, 0.4f, vec3(1), 0.05f, -0.06f));
         for (int k = 0; k < 26; ++k) solid.add(box({rng.range(0.8f, 2.8f), 0.03f, 0.14f}).paint(M_WOOD, kGrayWood * rng.range(0.5f, 1.0f), 0.7f), place(on(-rng.range(7.2f, 11.5f), rng.range(5.4f, 12.2f)) + vec3(0, 0.03f, 0), rng.range(0, 6), vec3(1), rng.range(-0.1f, 0.1f), rng.range(-0.1f, 0.1f)));
         stoop(-1, front, z, y);
-        // Through the door and into the yard. What was the house lies along the back of it.
-        for (float jamb : {z - 0.52f, z + 0.52f}) pillars.push_back({-front, jamb, 0.12f});
+        // The door is locked, and stops him like one. Round the frame is the way into the yard; what was the house lies along
+        // the back of it.
+        bars.stop({-front, z - 0.52f}, {-front, z + 0.52f}, 0.12f);
         pillars.push_back({-9.6f, 8.0f, 0.55f});
         for (float t : {-0.6f, 0.0f, 0.6f}) pillars.push_back({-9.2f + 0.4f * t, 6.3f + t, 0.40f});
         bars.heap({-11.9f, 9.0f}, {1.1f, 3.9f}, 1.25f);

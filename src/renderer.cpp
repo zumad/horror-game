@@ -651,8 +651,11 @@ void Renderer::draw(const View& v, GLuint output) {
         float seed = 0;
         for (const Printed& p : v.place->prints) {
             seed += 1;
+            // From behind, or smaller than three dots of the picture: not at a fixed distance, or a card on a board comes and
+            // goes as he crosses the room.
             const vec3 to = vec3(p.at[3]) - v.eye;
-            if (glm::dot(to, vec3(p.at[2])) > 0 || glm::length(to) > 60 * std::max(p.size.x, p.size.y)) continue;
+            const float tall = 2 * std::tan(v.fov / 2) * glm::length(to);  // what the picture takes in at that distance, meters
+            if (glm::dot(to, vec3(p.at[2])) > 0 || std::max(p.size.x, p.size.y) * static_cast<float>(outH_) < 3 * tall) continue;
             print_.bind("uPicture", 0, prints_.at(p.name));
             print_.set("uModel", p.at);
             print_.set("uSize", p.size);

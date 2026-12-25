@@ -1,6 +1,7 @@
 // The Ford: a black Custom of 1949, slab sides and a bullet in the grille, eight winters old.
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <initializer_list>
 #include <vector>
 

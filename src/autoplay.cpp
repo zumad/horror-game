@@ -113,18 +113,26 @@ struct Player {
         }
         stuck("cannot look there");
     }
+    // One step toward a point. True once he is there.
+    bool step(vec2 to, float near) {
+        const vec2 d = to - game.position();
+        if (glm::length(d) < near) return true;
+        Input in;
+        turn(vec3(to.x, game.eye().y - 0.12f * std::min(glm::length(d), 4.0f), to.y), in, 3.5f);
+        const float yaw = game.heading().x;
+        const vec2 dir = glm::normalize(d);
+        in.move = {glm::dot(dir, vec2(std::cos(yaw), -std::sin(yaw))), glm::dot(dir, vec2(-std::sin(yaw), -std::cos(yaw)))};
+        tick(in);
+        return false;
+    }
     void go(vec2 to, float near = 0.15f) {
-        for (int k = 0; k < 1800; ++k) {
-            const vec2 d = to - game.position();
-            if (glm::length(d) < near) return;
-            Input in;
-            turn(vec3(to.x, game.eye().y - 0.12f * std::min(glm::length(d), 4.0f), to.y), in, 3.5f);
-            const float yaw = game.heading().x;
-            const vec2 dir = glm::normalize(d);
-            in.move = {glm::dot(dir, vec2(std::cos(yaw), -std::sin(yaw))), glm::dot(dir, vec2(-std::sin(yaw), -std::cos(yaw)))};
-            tick(in);
-        }
+        for (int k = 0; k < 1800; ++k)
+            if (step(to, near)) return;
         stuck("cannot walk there");
+    }
+    // Walks at a point for a while, whether or not anything lets him get there.
+    void push(vec2 to, float seconds) {
+        for (float s = 0; s < seconds && !step(to, 0.15f); s += kDt) {}
     }
     void hush() {
         for (int k = 0; k < 1500 && (game.speaking() || game.looking()); ++k) {
@@ -728,6 +736,26 @@ void playPostOffice(Player& p) {
             p.wait(0.6f);
             p.shot("looking-back");
             p.hush();
+            // She comes off her step once his back is turned, and then there is nothing in front of the door behind it
+            // but its lock: he can lean on it as long as he likes.
+            const auto onStep = [&] {
+                std::vector<Thing> now;
+                h.targets(g, now);
+                return std::any_of(now.begin(), now.end(), [](const Thing& w) { return w.id == "wife" && w.at.x < -5.2f; });
+            };
+            p.look({0, 1.5f, -8});
+            for (int k = 0; k < 600 && onStep(); ++k) p.tick();
+            if (onStep()) {
+                std::printf("She stayed on her step: the door behind her was not tried\n");
+            } else {
+                const Thing door = p.find("nohouse");
+                p.go({-3.2f, door.at.z - 1.8f}, 0.3f);
+                p.go({door.at.x + 0.65f, door.at.z - 0.8f}, 0.2f);
+                p.go({door.at.x + 0.65f, door.at.z}, 0.15f);
+                p.push({door.at.x - 2.3f, door.at.z}, 3);
+                if (g.position().x < door.at.x) p.stuck("walked through a locked door");
+                p.go({-1.6f, door.at.z - 2.0f}, 0.5f);
+            }
         }
     }
     p.go({-0.5f, -14}, 0.3f);
@@ -1882,8 +1910,17 @@ int autoplay(Game& game, Audio& audio, const AutoplayOptions& options,
         if (!options.from.empty()) {
             start(options.scene);
             try {
-                if (options.at.empty()) p.wait(options.after), p.lookAround();
-                else play(p, options.scene);
+                if (options.at.empty()) {
+                    if (options.scene <= 1) {  // nobody chooses the first scene: Begin, or these are pictures of the title
+                        p.wait(1);
+                        if (game.progress().under()) p.press(&Input::down);  // "Continue" stands first
+                        p.press(&Input::use);
+                        if (game.screen() != Game::Screen::Playing) p.stuck("the title would not begin");
+                    }
+                    p.wait(options.after), p.lookAround();
+                } else {
+                    play(p, options.scene);
+                }
             } catch (const Interrupted&) {
             }
             return 0;
