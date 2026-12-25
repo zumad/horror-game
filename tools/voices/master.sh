@@ -8,8 +8,8 @@ export OUT=assets/voices
 {
   # A recording that is a piece of a take: its name, the take, and from when to when. It is as loud as in the whole take.
   cat <<PIECES
-vo-it-was-raining-and-9d94fb00 vo-it-was-raining-and-c218900d 0 5.80
-vo-hungry-05038916 vo-it-was-raining-and-c218900d 5.79 99
+vo-it-was-raining-and-9d94fb00 vo-it-was-raining-and-c218900d 0 5.76
+vo-hungry-05038916 vo-it-was-raining-and-c218900d 5.76 99
 girl-yan-tan-teth-cacfc2bd girl-yan-tan-teth-cacfc2bd 0 1.83
 lorraine-she-was-b76f6a2c lorraine-she-was-b76f6a2c 0 0.48
 PIECES
@@ -24,5 +24,5 @@ PIECES
 ' _
 # In the meetinghouse the voice on the wire says back what he said in the well house, so it is the same take, cut short.
 said="$TAKES/walt-all-right-all-right-93342843.wav"
-[ ! -f "$said" ] || ffmpeg -v error -y -i "$said" -t 1.55 -af "highpass=f=65,volume=3dB,alimiter=limit=0.71:level=false,afade=t=out:st=1.45:d=0.1" -ac 1 -ar 24000 -b:a 56k -map_metadata -1 "$OUT/walt-all-right-all-right-7da2d273.mp3"
+[ ! -f "$said" ] || ffmpeg -v error -y -i "$said" -t 2.10 -af "highpass=f=65,volume=3dB,alimiter=limit=0.71:level=false,afade=t=out:st=2.00:d=0.1" -ac 1 -ar 24000 -b:a 56k -map_metadata -1 "$OUT/walt-all-right-all-right-7da2d273.mp3"
 ls "$OUT" | wc -l

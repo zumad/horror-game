@@ -95,7 +95,7 @@ def feeling(wav, rate):
     return float(12 * np.log2(np.percentile(f0, 92) / np.percentile(f0, 8))), float(np.median(f0))
 
 
-def strained(pitch, usual, room=3.0):
+def strained(pitch, usual, room=1.0):
     """A man who is upset goes up a little. Any higher and he is somebody else: what that costs a take."""
     return 0.03 * max(0.0, 12 * np.log2(pitch / usual) - room) if pitch and usual else 0.0
 
