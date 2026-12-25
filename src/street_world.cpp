@@ -749,9 +749,9 @@ void StreetPlace::buildLots() {
     // ---- a cellar hole, and what somebody put up for the winter
     {
         const float x0 = kPit.x, x1 = kPit.z, z0 = kPit.y, z1 = kPit.w, top = slopeAt(20) + 0.30f, deep = top - 1.75f;
-        const auto line = [&](vec2 a, vec2 b) {
+        const auto line = [&](vec2 a, vec2 b, int courses = 9) {
             const float len = glm::distance(a, b), yaw = std::atan2(-(b.y - a.y), b.x - a.x);
-            for (int c = 0; c < 9; ++c)
+            for (int c = 0; c < courses; ++c)
                 for (float t = 0; t < len;) {
                     const float w = rng.range(0.35f, 0.75f), g = rng.range(0.5f, 0.9f);
                     const vec2 p = glm::mix(a, b, std::min((t + w / 2) / len, 1.0f));
@@ -759,7 +759,7 @@ void StreetPlace::buildLots() {
                     t += w;
                 }
         };
-        line({x0, z0}, {x1, z0}), line({x0, z1}, {x1, z1}), line({x0, z0}, {x0, z1}), line({x1, z0}, {x1, z1});
+        line({x0, z0}, {x1, z0}), line({x0, z1}, {x1, z1}), line({x0, z0}, {x0, z1}, 7), line({x1, z0}, {x1, z1});  // low toward the road, so the shelves can be seen
         solid.add(box({x1 - x0, 0.1f, z1 - z0}).paint(M_SILT, vec3(0.5f), 1.0f), place({(x0 + x1) / 2, deep - 0.05f, (z0 + z1) / 2}));
         // Shelves on the far wall.
         for (int s = 0; s < 3; ++s) {
@@ -768,8 +768,11 @@ void StreetPlace::buildLots() {
             for (int k = 0; k < 13; ++k) {
                 if (rng.f() < 0.25f) continue;
                 const vec3 p(x1 - 0.40f + rng.range(-0.04f, 0.04f), y + 0.015f, z0 + 1.42f + 0.195f * k);
-                solid.add(lathe({{0.0f, 0.165f}, {0.034f, 0.165f}, {0.036f, 0.150f}, {0.034f, 0.145f}, {0.050f, 0.125f}, {0.052f, 0.0f}, {0.0f, 0.0f}}, 14).paint(M_GLASS, glm::mix(vec3(0.95f, 0.48f, 0.14f), vec3(0.5f, 0.55f, 0.3f), rng.f() * rng.f()), 0.5f), place(p));
-                solid.add(lathe({{0.0f, 0.020f}, {0.036f, 0.020f}, {0.038f, 0.0f}}, 14).paint(M_LEAD, vec3(1.1f), 0.4f), place(p + vec3(0, 0.150f, 0)));
+                // Peaches, and a few of beans. The silt has settled on the shoulders and not on the sides.
+                const vec3 fruit = glm::mix(vec3(1.35f, 0.62f, 0.16f), vec3(0.62f, 0.66f, 0.28f), rng.f() * rng.f()) * rng.range(0.75f, 1.1f);
+                solid.add(lathe({{0.056f, 0.170f}, {0.062f, 0.150f}, {0.063f, 0.012f}, {0.054f, 0.0f}, {0.0f, 0.0f}}, 14).paint(M_ENAMEL, fruit, 0.35f), place(p));
+                solid.add(lathe({{0.040f, 0.200f}, {0.042f, 0.188f}, {0.056f, 0.170f}}, 14).paint(M_SILT, vec3(0.75f), 0.6f), place(p));
+                solid.add(lathe({{0.0f, 0.222f}, {0.041f, 0.222f}, {0.043f, 0.196f}}, 14).paint(M_LEAD, vec3(1.3f), 0.6f), place(p));
             }
         }
         for (float z : {z0 + 1.25f, z0 + 3.95f}) block(solid, {x1 - 0.55f, deep, z - 0.02f}, {x1 - 0.24f, deep + 1.5f, z + 0.02f}, M_WOOD, kDarkWood * 1.2f, 0.6f);
