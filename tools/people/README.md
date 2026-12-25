@@ -14,6 +14,7 @@ face to change to, and hair that can float), two pictures of each face, and the 
     python team.py                                  # the bowling team, and their picture: python team.py picture
     python watch.py                                 # Howard's watch, with Helen in it: helen, portrait, picture
     python album.py                                 # the girl in the wallet, without her face and with it, and the last day of Harken: h00 to h17, lastday, girl
+    python found.py                                 # the seven snapshots on the board in the office: p51 to p57
 
 | File | What it does |
 | --- | --- |
@@ -25,8 +26,11 @@ face to change to, and hair that can float), two pictures of each face, and the 
 | `make.py`, `figure.py` | puts it all together and writes the file; `src/figure.cpp` reads it |
 | `told.py` | what the water made of people: the same bodies under silt, weed and shells, and a light one for far away |
 | `family.py` | the four who are only seen at the end. Two of them only from behind, so their skin is small |
-| `team.py`, `watch.py`, `album.py` | the photographs and the watch, rendered here once |
+| `team.py`, `watch.py`, `album.py`, `found.py` | the photographs and the watch, rendered here once |
 | `look.py` | pictures to check the work by |
+
+What is made of somebody is kept in the folder `PEOPLE_CACHE` names, if it names one, and used again. `husband` is Earl made over, so
+make them both after a change to Earl, and the husband with a cache of his own: the game puts one's face on the other and stops if they do not match.
 
 A new person needs an entry in each of the first four, and in `make.py`. One who only stands there needs one in `told.py`.
 

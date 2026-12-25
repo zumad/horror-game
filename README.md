@@ -84,6 +84,19 @@ WhatTheWaterWasTold --autoplay --shots dir  # the same, with screenshots
 When it plays all of them it also leaves the game twice on the way and goes on with "Continue".
 `--only inside,porch` takes only the pictures with those names, `--sound file.wav` records what is heard, `--windowed --stats` prints frame times.
 
+`--scene 5 --shots dir --from 0,1.7,12,0,1.2,0` takes a picture from anywhere, eye first and then what it looks at. It can be given
+many times over; with `--only from` nothing else is taken. `--at yard` takes them when the scene gets to that picture, `--after 60`
+after so many seconds.
+
+```
+WhatTheWaterWasTold --edges dir             # walks up to everything that stops him, in every place
+WhatTheWaterWasTold --edges dir --room street
+```
+
+This says where he is stopped by nothing that can be seen, and draws a map of each place: green is where he can go, grey is what
+stands there, red is where he is stopped and nothing is in front of him. What is left red is where a scene ends when he walks on,
+and people and chairs, which move and are not on the map.
+
 The player that tests it can also misbehave, and the run fails if the game cannot be finished afterwards:
 `--twice` plays the story, goes back to the title and plays it again; `--impatient` presses E the moment a line can be skipped;
 `--scene 6 --interrupt 421` walks out of the sixth scene after 421 seconds, through the menu, and then plays it from its start
@@ -101,7 +114,11 @@ A scene that keeps anything in a place it shares with another has to put it back
 | `src/progress.*` | how far somebody has come, and the pages of the notebook behind him, kept in a file |
 | `src/place.*` | what a place is: geometry, things to look at, where you can walk, its light |
 | `src/office_world.*`, `src/diner_world.*`, `src/gatehouse_world.*`, `src/wellhouse_world.*`, `src/street_world.*`, `src/school_world.*`, `src/meeting_world.*`, `src/hale_world.*`, `src/kitchen_world.*` | the places, modelled in code. The school and the meetinghouse are there twice: as ruins, and as they were |
-| `src/furniture.*`, `src/clutter.*` | what more than one place has: chairs, telephones, trees; ashtrays, crates, peeling paint, rags |
+| `src/furniture.*`, `src/clutter.*`, `src/household.*` | what more than one place has: chairs, telephones, trees, coats; ashtrays, crates, peeling paint, rags; what a house has in it, new or after thirty years in a lake |
+| `src/barriers.*` | what ends the ground he can walk on: walls, fences, hedges, gates, fallen trees. The same call builds it and stops him |
+| `src/edges.*` | the check that nothing else stops him |
+| `src/car.cpp` | his Ford |
+| `assets/prints/`, `tools/prints/` | newspapers, maps, notices, signs: drawn by a script ([how](tools/prints/README.md)) |
 | `src/lightfield.*`, `assets/light/` | the light in the rooms, worked out beforehand (see below) |
 | `src/valley.*` | the valley every outdoor scene stands in: hills, woods, the lake bed, the dam, the town on the ridge |
 | `src/scenery.cpp`, `src/ruins.*` | what is left of the town, near and far |
@@ -119,7 +136,7 @@ A scene that keeps anything in a place it shares with another has to put it back
 | `assets/voices/`, `tools/voices/` | every spoken line, and how to record a new one ([how](tools/voices/README.md)) |
 | `src/autoplay.*` | the player that tests it |
 
-Apart from the people, the surfaces, the light, the voices and the short recordings under the sound effects there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
+Apart from the people, the surfaces, the prints, the light, the voices and the short recordings under the sound effects there are no model, texture or sound files. Set `WATER_ASSETS` to the repository folder to edit
 shaders without rebuilding.
 
 A new scene needs a script (`SceneScript`), a place (`Place`) and a `Chapter` that says what happens.
