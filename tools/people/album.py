@@ -321,7 +321,7 @@ class Yard:
             shade = self.rng.uniform(0.90, 1.05)
             for yy, zz, w, s in ((y, z, w0, 0.35), (y, z + 0.016, w0, 0.9), (y + 0.105, z + 0.002, w1, 1.0)):
                 p = np.stack([x * w, 0 * x + yy, 0 * x + zz], 1)
-                stain = 1 - 0.30 * step(0.1, 0.6, noise(np.float32(p * [1, 0.18, 1]), 2.4, 3)) - 0.12 * step(0, 0.5, noise(np.float32(p), 9, 4))
+                stain = 1 - 0.38 * step(0.0, 0.6, noise(np.float32(p * [1, 0.18, 1]), 2.4, 3)) - 0.16 * step(-0.1, 0.5, noise(np.float32(p), 9, 4)) - 0.30 * step(1.5, 0.4, yy + 0.3 * noise(np.float32(p), 1.7, 5))
                 points.append(p), color.append(np.asarray(tint) * (shade * s * stain)[:, None])
         faces = [[a + k, a + k + 1, a + 81 + k + 1, a + 81 + k] for r in range(len(points) // 3) for a in (r * 243, r * 243 + 81) for k in range(80)]
         self.fig.add("boards", np.concatenate(points), faces, LEATHER, np.concatenate(color))
@@ -415,8 +415,8 @@ class Yard:
         at = at[lush + rng.normal(0, 0.12, n) > 0.02]
         n = len(at)
         way = rng.uniform(0, 2 * math.pi, n)
-        side = np.stack([np.cos(way), 0 * way, np.sin(way)], 1) * rng.uniform(0.0022, 0.0040, (n, 1))
-        up = np.stack([rng.normal(0, 0.35, n), np.ones(n), rng.normal(0, 0.35, n)], 1) * rng.uniform(0.035, 0.125, (n, 1))
+        side = np.stack([np.cos(way), 0 * way, np.sin(way)], 1) * rng.uniform(0.0030, 0.0055, (n, 1))
+        up = np.stack([rng.normal(0, 0.35, n), np.ones(n), rng.normal(0, 0.35, n)], 1) * rng.uniform(0.05, 0.17, (n, 1))
         points = np.stack([at - side, at + side, at + up], 1).reshape(-1, 3)
         color = np.repeat(np.array([0.150, 0.145, 0.075]) * rng.uniform(0.5, 1.5, (n, 1)), 3, 0) * np.tile([[0.45], [0.45], [1.2]], (n, 1))
         self.fig.add("grass", points, np.arange(3 * n).reshape(-1, 3), CLOTH, color)
@@ -426,15 +426,15 @@ class Yard:
 
     def ridge(self):
         """The far side of the valley, woods from top to bottom, in the haze."""
-        n, k = 700, 60
-        x, t = np.meshgrid(np.linspace(-60, 60, n), np.linspace(0, 1, k), indexing="ij")
+        n, k = 1100, 150
+        x, t = np.meshgrid(np.linspace(-46, 46, n), np.linspace(0, 1, k), indexing="ij")
         f = np.float32(np.stack([x, 0 * x, 0 * x + 7], -1).reshape(-1, 3))
-        crest = (7.2 + 2.6 * noise(f, 0.035, 2) + 0.8 * noise(f, 0.16, 3)).reshape(n, k)
-        crown_ = np.float32(np.stack([x, t * crest, 0 * x], -1).reshape(-1, 3))
-        lumps = (noise(crown_, 1.3, 6) + 0.6 * noise(crown_, 3.4, 8)).reshape(n, k)
-        p = np.stack([x, t * crest + 0.35 * lumps * (t > 0.95), -40 - 16 * t + 1.2 * lumps], -1).reshape(-1, 3)
-        shade = 1 + 0.55 * lumps.reshape(-1)
-        self.fig.add("ridge", p, F.grid(n, k), CLOTH, np.array([0.170, 0.175, 0.165]) * shade[:, None] + 0.10)
+        crest = (7.4 + 2.4 * noise(f, 0.045, 2) + 0.7 * noise(f, 0.20, 3)).reshape(n, k)
+        woods = np.float32(np.stack([x, 0.8 * t * crest, 0 * x], -1).reshape(-1, 3))
+        lumps = (noise(woods, 2.6, 6) + 0.7 * noise(woods, 6.5, 8)).reshape(n, k)
+        p = np.stack([x, t * crest - 0.8 + 0.30 * lumps * t, -33.5 - 14 * t + 0.35 * lumps], -1).reshape(-1, 3)
+        shade = 1 + 0.50 * lumps.reshape(-1) + 0.35 * noise(woods, 0.7, 9)
+        self.fig.add("ridge", p, F.grid(n, k), CLOTH, np.array([0.105, 0.110, 0.100]) * np.clip(shade, 0.25, 2)[:, None] + 0.085)
 
     def ground(self):
         n = 260
