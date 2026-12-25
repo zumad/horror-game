@@ -20,6 +20,7 @@ SceneScript build() {
         {"sampler", "Read the sampler",
          {{WALT, "Yan, tan, tethera, methera, pip. Sethera, lethera, hovera, dovera, dick."}, {WALT, "Where did I get that?", 1.8f}},
          "Counting sheep: yan 1, tan 2, tethera 3, methera 4, pip 5, sethera 6, lethera 7, hovera 8, dovera 9, dick 10.", "sampler"},
+        {"calendar", "Look at the calendar", {}, "", "", true},
         {"marks", "Look at the door frame",
          {{WALT, "Tethera. Pip. Sethera. Lethera."}, {VO, "The top one came up to my belt.", 0.8f}},
          "Cut in the door frame. Tethera: walked to meeting by himself. Pip: Tige died, cried two days. Sethera: first tooth out. Lethera: today.", "marks"},

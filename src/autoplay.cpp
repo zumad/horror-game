@@ -1034,6 +1034,9 @@ void playSchool(Player& p) {
     p.go({-2.7f, -2.1f}, 0.15f);
     stand("window", {-2.6f, -1.0f});
     p.go({-2.7f, -2.1f}, 0.15f);
+    stand("schoolmap", {-2.65f, -2.75f});
+    p.wait(0.6f);
+    p.go({-2.7f, -2.1f}, 0.15f);
     aisle(-1, -2.25f);
     stand("teacher", {0.0f, -2.25f});
     stand("daybook", {-0.1f, -2.25f});
@@ -1193,6 +1196,11 @@ void playMeetinghouse(Player& p) {
     p.go({0.0f, 5.2f}, 0.2f);
     p.look({0, 1.0f, -3.0f});
     p.shot("inside");
+    p.go({0.0f, 3.45f}, 0.15f);
+    p.go({-3.0f, 3.70f}, 0.15f);
+    p.examine("marble", true);
+    p.wait(0.6f);
+    p.go({0.0f, 3.45f}, 0.15f);
     stand("sit", {-0.1f, 2.9f});
     p.go({0.0f, 1.2f}, 0.15f);
     p.examine("figures", true);
@@ -1401,6 +1409,8 @@ void playHale(Player& p) {
     p.examine("bread");
     stand("sampler", {-1.75f, 0.45f});
     p.wait(0.4f);
+    stand("calendar", {-1.75f, 0.62f});
+    p.wait(0.6f);
     stand("window", {-1.55f, 1.10f});
     stand("marks", {-0.10f, 1.30f});
     stand("collar", {0.70f, 1.40f});
