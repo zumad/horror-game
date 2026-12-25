@@ -31,6 +31,7 @@ SceneScript build() {
          "Keepers of the well, nine names. The last: E. Hale, 1915.", "", true},
         {"hymns", "Read the numbers", {{VO, "They weren't hymns. They were dates, with a tally chalked up beside each one."}, {WALT, "Who takes attendance at a funeral?"}},
          "On the hymn board: dates, and heads. 4 in March 1919. 43 on October 7, 1928.", "", true},
+        {"marble", "Read the marble", {}, "", "", true},
         {"pool", "Look into the pool", {{VO, "They'd done their baptizing in there. Seven feet deep, with steps down, and dry."}}, "", ""},
         {"ring", "Look at the ring", {{WALT, "For tying something down."}, {WALT, "Or stopping it going up.", 0.8f}}, "", ""},
         {"coil", "Take the rope", {{WALT, "Sound rope, with a hook at each end. About eight feet."}}, "Eight feet of sound rope, a hook at each end.", ""},

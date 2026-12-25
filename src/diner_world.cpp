@@ -8,8 +8,10 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "barriers.h"
 #include "clutter.h"
 #include "furniture.h"
+#include "household.h"
 #include "util.h"
 
 using glm::mat3;
@@ -295,7 +297,8 @@ void DinerPlace::buildCounter() {
     // An ashtray, a spoon, a folded cap.
     solid.add(ashtray(3, 7), place({-0.94f, kCounter, -0.60f}, 0.3f)).add(smokes(4), place({-0.74f, kCounter, -0.31f}, 0.5f));
     // Whoever sat here has gone home. A paper, a plate, and what he thought it was worth.
-    solid.add(newspaper(5), place({-1.86f, kCounter, -0.40f}, 0.22f));
+    solid.add(box({0.330f, 0.014f, 0.220f}, 0.004f).paint(M_PAPER, vec3(0.50f, 0.47f, 0.38f)), place({-1.86f, kCounter + 0.007f, -0.40f}, 0.22f));
+    lay("record", {-1.86f, kCounter + 0.0142f, -0.40f}, 0.22f, 0.324f, 0.004f);
     const vec3 plate(-2.27f, kCounter, -0.43f);
     solid.add(lathe({{0.0f, 0.006f}, {0.072f, 0.006f}, {0.118f, 0.020f}, {0.121f, 0.016f}, {0.068f, 0.0f}, {0.0f, 0.0f}}, 34).paint(M_ENAMEL, kChina), place(plate));
     solid.add(sheet(14, 30, [](float u, float v) { const float a = 2 * PI * v, r = u * (0.045f + 0.018f * noise3(vec3(std::cos(a) * 1.7f, std::sin(a) * 1.7f, 4))); return vec3(r * std::cos(a) + 0.012f, 0.0068f + 0.0008f * noise3(vec3(u * 6, a * 3, 1)), r * std::sin(a)); }).paint(M_ENAMEL, vec3(0.085f, 0.030f, 0.012f)), place(plate));
@@ -310,6 +313,10 @@ void DinerPlace::buildCounter() {
     rod(solid, {{1.84f, kCounter, -0.66f}, {1.84f, kCounter + 0.15f, -0.66f}}, 0.0016f, M_IRON, vec3(2.0f), 0, 5);
     for (int k = 0; k < 9; ++k) solid.add(sheet(6, 3, [k](float u, float v) { return vec3((u - 0.5f) * 0.075f, 0.012f * std::abs(noise3(vec3(u * 2, k, v * 2))), (0.5f - v) * 0.12f); }).paint(M_PAPER, vec3(0.62f, 0.66f, 0.52f) * (0.8f + 0.03f * k)), place({1.84f, kCounter + 0.012f + 0.0075f * k, -0.66f}, k * 1.9f));
     solid.add(can(0.036f, 0.105f, vec3(0.10f, 0.16f, 0.24f)), place({1.72f, kCounter, -0.64f}, 0.5f));
+    // What pie there is, chalked on a slate against the register.
+    const mat4 slate = place({1.79f, kCounter + 0.128f, -0.235f}, 0.16f, kOne, -0.20f);
+    solid.add(box({0.205f, 0.262f, 0.009f}, 0.002f).paint(M_WOOD, vec3(0.8f, 0.6f, 0.42f)), slate);
+    print("pies", slate * place({0, 0, 0.0052f}), 0.184f);
     // Straws, toothpicks, the bill of fare.
     solid.add(lathe({{0.0f, 0.004f}, {0.040f, 0.004f}, {0.042f, 0.0f}, {0.044f, 0.17f}, {0.046f, 0.175f}, {0.042f, 0.17f}, {0.040f, 0.01f}}, 24).paint(M_STEEL, vec3(0.8f)), place({-3.30f, kCounter, -0.60f}));
     for (int k = 0; k < 26; ++k) rod(solid, {{-3.30f + 0.020f * std::cos(k * 2.4f) * std::sqrt(k / 26.0f), kCounter + 0.01f, -0.60f + 0.020f * std::sin(k * 2.4f) * std::sqrt(k / 26.0f)}, {-3.30f + 0.036f * std::cos(k * 2.4f) * std::sqrt(k / 26.0f), kCounter + 0.21f + 0.012f * std::sin(k * 5.0f), -0.60f + 0.036f * std::sin(k * 2.4f) * std::sqrt(k / 26.0f)}}, 0.0028f, M_PAPER, vec3(0.86f, 0.82f, 0.72f), 0, 5);
@@ -591,18 +598,41 @@ void DinerPlace::buildRight() {
     blocks.push_back({4.82f, -1.25f, kX, -0.72f});
     solid.add(carton({0.42f, 0.34f, 0.36f}, 7), place({-4.93f, 0, -0.52f}, 0.14f)).add(carton({0.32f, 0.24f, 0.30f}, 9), place({-4.95f, 0.36f, -0.52f}, -0.22f));
     blocks.push_back({-kX, -0.76f, -4.66f, -0.28f});
-    block(solid, {4.52f, 1.20f, kFront - 0.022f}, {5.06f, 1.62f, kFront}, M_VARNISH, vec3(1.6f, 1.2f, 0.8f), 0, 0.004f);
-    const auto notice = [&](int k) { return place({4.63f + 0.155f * (k % 3), 1.32f + 0.175f * (k / 3), kFront - 0.024f}, PI, kOne, 0, 0.09f * std::sin(k * 2.7f)); };
+    // Who has lost what, and who has found it.
+    const vec3 cork(4.79f, 1.47f, kFront - 0.022f);
+    solid.add(sheet(40, 40, [&](float u, float v) { return cork + vec3((0.5f - u) * 0.58f, (v - 0.5f) * 0.70f, 0.0015f * noise3(vec3(u * 60, v * 60, 3))); }).paint(M_CONCRETE, vec3(1.55f, 1.05f, 0.62f), -1.0f));
+    for (float s : {-1.0f, 1.0f}) {
+        block(solid, cork + vec3(s * 0.300f - 0.014f, -0.365f, -0.010f), cork + vec3(s * 0.300f + 0.014f, 0.365f, 0.022f), M_VARNISH, vec3(0.62f, 0.48f, 0.34f), 0, 0.004f);
+        block(solid, cork + vec3(-0.314f, s * 0.360f - 0.014f, -0.010f), cork + vec3(0.314f, s * 0.360f + 0.014f, 0.022f), M_VARNISH, vec3(0.62f, 0.48f, 0.34f), 0, 0.004f);
+    }
+    const auto on = [&](float right, float up) { return cork + vec3(-right, up, -0.002f); };
+    const struct { const char* name; float right, up, wide, tilt; } cards[] = {{"supper", -0.185f, 0.215f, 0.170f, 0.03f}, {"drawdown", 0.010f, 0.235f, 0.140f, -0.02f}, {"room-to-let", 0.190f, 0.275f, 0.148f, 0.05f}, {"league", 0.195f, 0.110f, 0.152f, -0.03f},
+        {"found-coat", -0.195f, 0.030f, 0.158f, -0.05f}, {"found-bicycle", -0.180f, -0.085f, 0.146f, 0.04f}, {"greetings", 0.185f, -0.245f, 0.150f, 0.07f}, {"greetings", -0.005f, -0.285f, 0.140f, -0.04f}};
+    for (const auto& c : cards) {
+        pin(c.name, on(c.right, c.up), PI, c.wide, 0.010f, c.tilt);
+        const float high = prints.back().size.y;
+        solid.add(ball(0.0045f, 10).paint(M_ENAMEL, c.tilt > 0 ? vec3(0.35f, 0.03f, 0.02f) : vec3(0.05f, 0.09f, 0.16f)), place(on(c.right + 0.004f, c.up + high * 0.44f) - vec3(0, 0, 0.004f)));
+    }
+    const vec2 spots[] = {{0.015f, 0.080f}, {0.190f, -0.090f}, {-0.010f, -0.070f}, {-0.190f, -0.220f}};
+    const auto notice = [&](int k) { return place(on(spots[k].x, spots[k].y) - vec3(0, 0, 0.001f), PI, kOne, 0, 0.09f * std::sin(k * 2.7f + 1)); };
     const auto curl = [](float v) { return 0.016f * std::pow(std::abs(v - 0.9f), 3.0f); };
-    for (int k = 0; k < 6; ++k) solid.add(sheet(5, 5, [=](float u, float v) { return vec3((u - 0.5f) * (0.10f + 0.02f * (k % 3)), (v - 0.5f) * (0.13f - 0.02f * (k % 2)), curl(v)); }).paint(M_PAPER, (k % 3 == 1 ? vec3(0.60f, 0.54f, 0.30f) : vec3(0.70f, 0.66f, 0.55f)) * (0.75f + 0.05f * k)), notice(k));
+    for (int k = 0; k < 4; ++k) solid.add(sheet(5, 5, [=](float u, float v) { return vec3((u - 0.5f) * (k == 2 ? 0.115f : 0.135f), (v - 0.5f) * 0.115f, curl(v)); }).paint(M_PAPER, (k % 2 ? vec3(0.60f, 0.54f, 0.30f) : vec3(0.70f, 0.66f, 0.54f)) * (0.85f + 0.05f * k)), notice(k));
     const struct { int on; float x, y, tall; const char* words; Face hand; } lines[] = {
-        {0, -0.041f, 0.028f, 0.0200f, "Room to let.", Face::Sister}, {0, -0.041f, 0.000f, 0.0150f, "Somebody's things", Face::Sister}, {0, -0.041f, -0.020f, 0.0150f, "are still in it.", Face::Sister},
-        {1, -0.050f, 0.022f, 0.0240f, "Found, booth 3:", Face::Dot}, {1, -0.050f, -0.004f, 0.0240f, "lady's gloves.", Face::Dot}, {1, -0.050f, -0.030f, 0.0240f, "Whose?", Face::Dot},
-        {2, -0.061f, 0.038f, 0.0085f, "WATER COMMISSION", Face::Type}, {2, -0.061f, 0.014f, 0.0085f, "Lake down until", Face::Type}, {2, -0.061f, -0.002f, 0.0085f, "Nov 15, 6 a.m.", Face::Type}, {2, -0.061f, -0.026f, 0.0085f, "KEEP OFF THE BED", Face::Type},
-        {3, -0.040f, 0.026f, 0.0095f, "BOWLING", Face::Type}, {3, -0.040f, 0.000f, 0.0170f, "Fridays at 8.", Face::Jim}, {3, -0.040f, -0.024f, 0.0170f, "Need three.", Face::Jim},
-        {4, -0.050f, 0.028f, 0.0310f, "LOST", Face::Smith}, {4, -0.050f, 0.002f, 0.0220f, "Brown dog.", Face::Smith}, {4, -0.050f, -0.020f, 0.0220f, "Answers to", Face::Smith},
-        {5, -0.060f, 0.010f, 0.0210f, "Rowboat, cheap.", Face::Teacher}, {5, -0.060f, -0.018f, 0.0210f, "Lake or no lake.", Face::Teacher}};
-    for (const auto& l : lines) decals.push_back({l.words, notice(l.on) * place({l.x, l.y, curl(l.y / (0.13f - 0.02f * (l.on % 2)) + 0.5f) + 0.0012f}), l.tall, vec3(0.03f, 0.03f, 0.045f), l.hand});
+        {0, -0.058f, 0.024f, 0.0240f, "Found, booth 3:", Face::Dot}, {0, -0.058f, -0.004f, 0.0240f, "lady's gloves.", Face::Dot}, {0, -0.058f, -0.032f, 0.0240f, "Whose?", Face::Dot},
+        {1, -0.052f, 0.026f, 0.0100f, "BOWLING", Face::Type}, {1, -0.052f, -0.002f, 0.0185f, "Fridays at 8.", Face::Jim}, {1, -0.052f, -0.030f, 0.0185f, "Need three.", Face::Jim},
+        {2, -0.048f, 0.022f, 0.0310f, "LOST", Face::Smith}, {2, -0.048f, -0.006f, 0.0220f, "Brown dog.", Face::Smith}, {2, -0.048f, -0.030f, 0.0220f, "Answers to", Face::Smith},
+        {3, -0.060f, 0.010f, 0.0210f, "Rowboat, cheap.", Face::Teacher}, {3, -0.060f, -0.018f, 0.0210f, "Lake or no lake.", Face::Teacher}};
+    for (const auto& l : lines) decals.push_back({l.words, notice(l.on) * place({l.x, l.y, curl(l.y / 0.115f + 0.5f) + 0.0012f}), l.tall, vec3(0.03f, 0.03f, 0.045f), l.hand});
+    things.push_back({"board", cork, 0.40f, 1.9f, cork + vec3(0, 0.0f, -0.66f), true, true});
+    // The coat on the card. It has been here since spring, and it still hangs like somebody.
+    const Mesh lost = coat(Coat::Wool, vec3(0.225f, 0.150f, 0.082f), 3);
+    solid.add(lost, place({kX - 0.125f, 1.715f, -0.523f}, -PI / 2 - 0.08f, {1.05f, 1.0f, 1.0f}));
+    // Over Harry's booth: a fish out of the lake, from when it was new, a tin sign, and the supper.
+    solid.add(pike(), place({-kX, 2.06f, 0.62f}, PI / 2));
+    write("HARKEN LAKE 1941", place({-kX + 0.0222f, 1.9365f, 0.673f}, PI / 2), 0.0095f, vec3(0.03f));
+    tin("tin-tobacco", place({-kX, 1.92f, -0.42f}, PI / 2, kOne, 0, -0.02f), 0.54f);
+    pin("supper", {-kX, 1.60f, 1.50f}, PI / 2, 0.36f, 0.012f, 0.015f);
+    tin("tin-root-beer", place({4.36f, 2.00f, kBack}, 0, kOne, 0, 0.03f), 0.60f);
     solid.add(lathe({{0.105f, 0.0f}, {0.128f, 0.22f}, {0.132f, 0.222f}, {0.128f, 0.214f}, {0.106f, 0.012f}, {0.0f, 0.010f}}, 26).paint(M_STEEL, vec3(0.75f)), place({2.62f, 0, 0.98f}));
     solid.add(lathe({{0.0f, 0.045f}, {0.108f, 0.045f}}, 26).paint(M_ENAMEL, vec3(0.05f, 0.045f, 0.035f)), place({2.62f, 0, 0.98f}));
     pillars.push_back({2.62f, 0.98f, 0.14f});
@@ -656,6 +686,7 @@ void DinerPlace::buildOutside() {
             float h = kLot + (0.040f * std::max(lumps, -0.18f) + 0.007f * stones) * (1 - road) - 0.05f * road;
             const float flat = ss(1.6f, 0.4f, std::max(std::abs(p.x - 3.95f) - 1.0f, p.y - 3.4f));
             h = glm::mix(h, kLot + 0.003f * stones, flat);
+            h -= 0.70f * ss(9.8f, 14.0f, p.x) * ss(10.2f, 11.9f, p.y);
             const float wet = glm::clamp(0.50f + 0.75f * ss(0.03f, -0.11f, lumps) * (1 - flat), 0.0f, 1.0f);
             ground.data[static_cast<size_t>(y) * ground.w + x] = {h, wet};
         }
@@ -664,13 +695,22 @@ void DinerPlace::buildOutside() {
         return vec3(p.x, ground.height(p), p.y);
     }).paint(M_MUD, vec3(1.05f, 1.02f, 0.98f));
     // The ridge road, wet through, and the edge of everything after it.
-    solid.add(sheet(60, 8, [](float u, float v) { return vec3(-60 + 120 * u, kLot + 0.035f - 0.05f * (2 * v - 1) * (2 * v - 1), 11.9f + 5.2f * v); }).paint(M_CONCRETE, vec3(0.20f, 0.20f, 0.21f), 0.95f));
-    for (int k = -16; k < 17; ++k) block(solid, {k * 3.0f, kLot + 0.030f, 14.42f}, {k * 3.0f + 1.4f, kLot + 0.0385f, 14.54f}, M_PAPER, vec3(0.50f, 0.38f, 0.10f), 0.6f);
+    const auto dip = [](float x) { return 0.75f * ss(9.8f, 15.0f, x) * ss(46, 34, x); };  // to the right it goes down into the creek, which is up
+    solid.add(sheet(150, 8, [&](float u, float v) {
+        const float x = -60 + 120 * u;
+        return vec3(x, kLot + 0.035f - 0.05f * (2 * v - 1) * (2 * v - 1) - dip(x), 11.9f + 5.2f * v);
+    }).paint(M_CONCRETE, vec3(0.20f, 0.20f, 0.21f), 0.95f));
+    for (int k = -16; k < 17; ++k)
+        if (dip(k * 3.0f + 0.7f) < 0.01f) block(solid, {k * 3.0f, kLot + 0.030f, 14.42f}, {k * 3.0f + 1.4f, kLot + 0.0385f, 14.54f}, M_PAPER, vec3(0.50f, 0.38f, 0.10f), 0.6f);
+    solid.add(sheet(90, 40, [](float u, float v) {  // black, and moving a little
+        const vec2 p(10.2f + 34 * u, 10.9f + 7.4f * v);
+        return vec3(p.x, kLot - 0.055f + 0.008f * noise3(vec3(p.x * 1.1f, 3, p.y * 2.6f)) + 0.003f * noise3(vec3(p.x * 4, 8, p.y * 9)), p.y);
+    }).paint(M_ENAMEL, vec3(0.010f, 0.011f, 0.011f), 1.0f));
     solid.add(sheet(60, 60, [](float u, float v) {  // round the back, and the hill behind
         const vec2 p(-60 + 120 * u, 2.5f - 50 * v);
         return vec3(p.x, kLot - 0.03f + 0.32f * std::max(0.0f, -4.5f - p.y) + 0.8f * noise3(vec3(p.x * 0.11f, 6, p.y * 0.11f)) * ss(-4, -10, p.y), p.y);
     }).paint(M_MUD, vec3(0.6f), 0.4f));
-    for (float s : {-1.0f, 1.0f}) solid.add(sheet(30, 20, [&](float u, float v) { return vec3(s * (15 + 45 * u), kLot - 0.02f, 2.4f + 9.7f * v); }).paint(M_MUD, vec3(0.8f), 0.5f));
+    for (float s : {-1.0f, 1.0f}) solid.add(sheet(30, 20, [&](float u, float v) { return vec3(s * (15 + 45 * u), kLot - 0.02f - (s > 0 ? 0.7f * ss(0.70f, 1.0f, v) : 0.0f), 2.4f + 9.7f * v); }).paint(M_MUD, vec3(0.8f), 0.5f));
     solid.add(sheet(60, 30, [](float u, float v) {  // down, where the lake should be
         const float t = v * v;
         return vec3(-70 + 140 * u, kLot - 0.02f - 46 * t - 0.8f * noise3(vec3(u * 30, v * 20, 8)) * ss(0, 0.2f, v), 17.0f + 75 * t + 3 * v);
@@ -678,11 +718,11 @@ void DinerPlace::buildOutside() {
     Rng rng(702);
     for (int k = 0; k < 24; ++k) {  // posts and a cable
         const float x = -34.5f + 3.0f * k;
-        solid.add(stoneBlock({0.17f, 0.95f, 0.17f}, 0.4f, 0.010f, 40 + k, 4).paint(M_WOOD, vec3(2.4f, 2.3f, 2.1f), 0.5f), place({x, kLot + 0.32f, 17.55f}, rng.range(-0.1f, 0.1f), kOne, rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f)));
-        for (float y : {0.30f, 0.56f}) {
+        solid.add(stoneBlock({0.19f, 1.30f, 0.19f}, 0.4f, 0.010f, 40 + k, 5).paint(M_WOOD, vec3(2.4f, 2.3f, 2.1f), 0.5f), place({x, kLot + 0.42f, 17.55f}, rng.range(-0.1f, 0.1f), kOne, rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f)));
+        for (float y : {0.34f, 0.60f, 0.86f}) {
             std::vector<vec3> way;
             for (int j = 0; j <= 6; ++j) way.push_back({x + 3.0f * j / 6, kLot + y - 0.05f * std::sin(j * PI / 6), 17.45f});
-            rod(solid, way, 0.010f, M_IRON, vec3(1.4f), 0.4f, 5);
+            rod(solid, way, 0.013f, M_IRON, vec3(1.4f), 0.4f, 6);
         }
     }
     for (int k = 0; k < 170; ++k) {
@@ -690,7 +730,7 @@ void DinerPlace::buildOutside() {
         const vec2 p = behind ? vec2(rng.range(-40, 40), rng.range(-38, -7)) : vec2(rng.range(-60, 60), rng.range(24, 60));
         if (!behind && std::abs(p.x) < 13) continue;
         const float t = (p.y - 17) / 78, foot = behind ? kLot + 0.32f * std::max(0.0f, -4.5f - p.y) - 0.5f : kLot - 46 * std::max(0.0f, t) - 1.0f, tall = rng.range(6, 13);
-        solid.add(conifer(tall, tall * rng.range(0.16f, 0.23f), rng, behind && p.y > -22), place({p.x, foot, p.y}, rng.range(0, 6), kOne, rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
+        solid.add(conifer(tall, tall * rng.range(0.16f, 0.23f), rng, behind && p.y > -22 ? 1 : 0), place({p.x, foot, p.y}, rng.range(0, 6), kOne, rng.range(-0.04f, 0.04f), rng.range(-0.04f, 0.04f)));
     }
     for (int k = 0; k < 60; ++k) {  // stones and dead grass at the edges
         const vec2 p(rng.range(-15, 15), rng.f() < 0.5f ? rng.range(17.0f, 17.9f) : rng.range(2.5f, 2.9f));
@@ -752,6 +792,37 @@ void DinerPlace::buildOutside() {
     things.push_back({"sign", at(board, {0, 1.42f, 0.08f}), 0.95f, 5.5f, {}, false, false});
     for (float s : {-1.0f, 1.0f}) { const vec3 p = at(board, {s * 0.98f, 0, 0}); pillars.push_back({p.x, p.z, 0.12f}); }
 
+    // On the walls and along them: signs, what runs down under them, vents, cans, and the milk come early.
+    tin("tin-root-beer", place({4.98f, 1.40f, wall + 0.012f}, 0, kOne, 0, -0.025f), 0.62f);
+    tin("tin-tobacco", place({-4.55f, 0.33f, wall + 0.050f}, 0, kOne, 0, 0.02f), 0.66f);
+    const vec3 rust(0.30f, 0.17f, 0.09f), mud(0.20f, 0.17f, 0.13f);
+    for (float at : {-4.9f, -3.5f, -2.1f, -0.7f, 0.7f, 2.1f}) stain(Stain::Runs, {at + 0.2f * std::sin(at * 9), 0.52f, wall + 0.002f}, 0, {1.35f, 0.80f}, rust);
+    for (float at : {-5.0f, 3.05f, 5.0f}) stain(Stain::Runs, {at, 1.85f, wall + 0.002f}, 0, {0.70f, 1.20f}, rust * 0.8f);
+    for (int k = 0; k < 6; ++k) stain(Stain::Leak, {-4.6f + 1.55f * k, -0.38f, wall + 0.0025f}, 0, {1.9f, 0.55f}, mud);
+    for (vec3 vent : {vec3(-3.35f, 2.95f, -1.10f), vec3(1.30f, 3.05f, -0.75f)}) {
+        solid.add(lathe({{0.0f, 0.62f}, {0.05f, 0.61f}, {0.20f, 0.54f}, {0.205f, 0.52f}, {0.115f, 0.52f}, {0.105f, 0.40f}, {0.105f, 0.02f}, {0.17f, 0.0f}}, 22).paint(M_IRON, vec3(0.55f), 0.6f), place(vent));
+    }
+    solid.add(ashcan(3), place({5.42f, kLot, 2.86f}, 0.4f)).add(ashcan(8), place({5.98f, kLot, 3.02f}, 2.0f));
+    pillars.push_back({5.42f, 2.86f, 0.25f});
+    pillars.push_back({5.98f, 3.02f, 0.25f});
+    solid.add(churn(), place({2.62f, kLot, 2.62f}, 0.3f)).add(churn(), place({2.27f, kLot, 2.58f}, 1.1f));
+    blocks.push_back({2.08f, wall, 2.80f, 2.80f});
+    for (int k = 0; k < 2; ++k) solid.add(crate(static_cast<uint32_t>(k) + 11), place({1.62f + 0.02f * k, kLot + 0.215f * k, 2.60f}, 0.05f - 0.12f * k));
+    blocks.push_back({1.36f, wall, 1.90f, 2.80f});
+    // A pump nobody has bought gas from in a while.
+    const vec3 isle(-3.75f, kLot, 7.55f);
+    solid.add(stoneBlock({1.70f, 0.30f, 0.85f}, 0.25f, 0.012f, 77, 9).paint(M_CONCRETE, vec3(0.80f, 0.77f, 0.70f), 0.6f), place(isle + vec3(0.10f, -0.02f, 0), 0.10f));
+    solid.add(gasPump(vec3(0.19f, 0.035f, 0.025f)), place(isle + vec3(-0.28f, 0.125f, 0), 0.10f));
+    write("GAS", place(isle + vec3(-0.28f, 0.125f + 2.555f, 0), 0.10f) * place({-0.108f, -0.038f, 0.0655f}), 0.105f, vec3(0.22f, 0.03f, 0.02f));
+    const mat4 none = place(isle + vec3(-0.28f, 0.125f, 0), 0.10f) * place({-0.02f, 0.86f, 0.157f}, 0, kOne, 0, 0.05f);
+    solid.add(box({0.20f, 0.13f, 0.003f}).paint(M_PAPER, vec3(0.52f, 0.47f, 0.35f), 0.4f), none);
+    write("NO GAS", none * place({-0.076f, 0.012f, 0.002f}), 0.040f, vec3(0.03f));
+    write("ask inside", none * place({-0.070f, -0.038f, 0.002f}), 0.024f, vec3(0.03f));
+    rod(solid, {isle + vec3(0.62f, 0.0f, 0.02f), isle + vec3(0.62f, 2.02f, 0.0f)}, 0.030f, M_IRON, vec3(0.7f), 0.5f);
+    tin("tin-oil", place(isle + vec3(0.62f, 1.62f, 0.040f), 0.16f, kOne, 0, -0.03f), 0.56f);
+    solid.add(bucket(vec3(0.30f)), place(isle + vec3(0.22f, 0.12f, 0.16f), 0.8f));
+    blocks.push_back({isle.x - 0.80f, isle.z - 0.42f, isle.x + 0.95f, isle.z + 0.42f});
+
     // The Ford, nose to the windows.
     const mat4 car = place({7.3f, kLot - 0.01f, 7.6f}, PI + 0.36f);
     const Sedan ford = sedan();
@@ -777,6 +848,39 @@ void DinerPlace::buildOutside() {
         }
     lights = {{-46, 9, -34, 0.0f}, {52, 12, -40, 0.1f}, {30, 7, -46, 0.05f}, {17, -9, 118, 0.06f}};  // the few people still up, and Howard's lamp, down on the dam
     things.push_back({"dark", {1.0f, -4.0f, 30.0f}, 9.0f, 26.0f, {}, false, false});
+
+    // The edges of the lot: planks round the kitchen yard, a rail along the woods, the cable over the drop, and the road
+    // shut at one end by the state and at the other by the creek.
+    {
+        Barriers bars(*this, 71);
+        const vec3 green(0.20f, 0.27f, 0.21f);
+        bars.boards({{-5.75f, 2.72f}, {-9.6f, 2.72f}}, 1.85f, green);
+        bars.boards({{5.75f, 2.72f}, {10.4f, 2.72f}}, 1.85f, green);
+        bars.rails({{-9.75f, 3.0f}, {-9.75f, 11.3f}});
+        bars.rails({{10.5f, 3.0f}, {10.5f, 10.7f}});
+        bars.barricade({-9.75f, 11.8f}, {-9.75f, 14.35f});
+        bars.barricade({-9.75f, 14.6f}, {-9.75f, 17.2f});
+        bars.stop({-9.75f, 17.5f}, {10.5f, 17.5f}, 0.10f);
+        // The other way it goes under the creek. The trestles there are the ones the water left standing.
+        bars.barricade({10.55f, 11.9f}, {10.62f, 14.3f});
+        bars.barricade({10.70f, 14.7f}, {10.55f, 17.2f});
+        bars.stop({10.6f, 10.7f}, {10.6f, 17.5f}, 0.12f);
+        const mat4 under = place({10.48f, kLot + 1.28f, 13.1f}, -PI / 2, kOne, 0, -0.03f);
+        solid.add(box({1.24f, 0.36f, 0.03f}, 0.005f).paint(M_ENAMEL, vec3(0.62f, 0.60f, 0.52f), 0.4f), under * place({0, 0.12f, 0.02f}));
+        write("ROAD FLOODED", under * place({-0.52f, 0.08f, 0.037f}), 0.105f, vec3(0.03f));
+        const mat4 closed = place({-9.68f, kLot + 1.30f, 13.1f}, PI / 2, kOne, 0, 0.02f);
+        solid.add(box({1.50f, 0.62f, 0.03f}, 0.005f).paint(M_ENAMEL, vec3(0.62f, 0.60f, 0.52f), 0.4f), closed * place({0, 0.12f, 0.02f}));
+        write("DAM ROAD CLOSED", closed * place({-0.66f, 0.20f, 0.037f}), 0.105f, vec3(0.03f));
+        write("STATE VEHICLES ONLY", closed * place({-0.64f, 0.02f, 0.037f}), 0.076f, vec3(0.03f));
+        // A flare pot at each end of it, the way road crews left them burning all night.
+        for (vec2 at : {vec2(-9.35f, 12.15f), vec2(-9.35f, 16.85f), vec2(10.18f, 14.5f)}) {
+            const vec3 p(at.x, ground.height(at), at.y);
+            solid.add(lathe({{0.0f, 0.16f}, {0.03f, 0.155f}, {0.09f, 0.12f}, {0.115f, 0.07f}, {0.10f, 0.02f}, {0.06f, 0.0f}, {0.0f, 0.0f}}, 18).paint(M_IRON, vec3(0.25f), 0.5f), place(p));
+            horizon.add(lathe({{0.0f, 0.13f}, {0.010f, 0.085f}, {0.019f, 0.035f}, {0.008f, 0.0f}, {0.0f, 0.0f}}, 10).paint(M_GLOW, vec3(1.0f, 0.42f, 0.10f), 0.40f), place(p + vec3(0, 0.155f, 0)));
+        }
+        for (float z : {12.15f, 16.85f}) glows.push_back({{-9.2f, kLot + 0.42f, z}, vec3(1.0f, 0.36f, 0.08f), false, -1});
+        glows.push_back({{10.05f, kLot + 0.42f, 14.5f}, vec3(1.0f, 0.36f, 0.08f), false, -1});
+    }
 
     // Where a walker cannot go: the building, and everything behind it.
     blocks.push_back({-kX - 0.35f, -9, kDoor0 + 0.05f, -9 + 0.01f});
@@ -852,7 +956,7 @@ void DinerPlace::buildTelephone() {
     for (int k = 0; k < 4; ++k) {  // its name, on every side of the roof
         const mat4 side = box_ * glm::rotate(mat4(1), k * PI / 2, vec3(0, 1, 0)) * place({0, high + 0.13f, r + 0.062f});
         solid.add(box({0.86f, 0.15f, 0.006f}).paint(M_ENAMEL, vec3(0.60f, 0.58f, 0.48f), 0.2f), side);
-        write("TELEPHONE", side * place({-0.335f, -0.036f, 0.006f}), 0.100f, vec3(0.035f, 0.05f, 0.12f));
+        write("TELEPHONE", side * place({-0.300f, -0.030f, 0.006f}), 0.084f, vec3(0.035f, 0.05f, 0.12f));
     }
     pillars.push_back({booth.x, booth.z, 0.56f});
 }
@@ -872,8 +976,8 @@ vec2 DinerPlace::walk(vec2 from, vec2 to, float r) const {
         p.x = glm::clamp(p.x, -kX + r, kX - r);
         p.y = std::max(p.y, kBack + r);
     } else {
-        p.x = glm::clamp(p.x, -9.0f, 10.0f);
-        p.y = std::min(p.y, 17.0f - r);
+        p.x = glm::clamp(p.x, -9.6f, 10.4f);  // what stops him before this is there to be seen
+        p.y = std::min(p.y, 17.4f - r);
     }
     return p;
 }

@@ -26,8 +26,8 @@ uniform vec4 uSpillAt;
 uniform vec3 uSpillKey;
 uniform mat4 uSpillMat;
 uniform sampler2DShadow uSpillShadow;
-uniform vec3 uGlowAt[6], uGlowColor[6];           // soft light that throws no shadow
-uniform float uGlowSide[6];                       // 1: only in the house, -1: only outside it
+uniform vec3 uGlowAt[10], uGlowColor[10];           // soft light that throws no shadow
+uniform float uGlowSide[10];                       // 1: only in the house, -1: only outside it
 uniform vec4 uWindow;                             // x0, y0, x1, y1 of the pane at z = uWindowZ
 uniform float uWindowZ;
 

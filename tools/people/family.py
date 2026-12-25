@@ -26,9 +26,9 @@ import pose
 import skin
 import stance
 import told
-from figure import CLOTH
+from figure import CLOTH, unit
 from human import macro
-from skin import noise
+from skin import noise, step
 
 WALT = {
     **macro("male", 50, muscle=0.52, weight=0.46, height=0.62),
@@ -161,7 +161,33 @@ def dress_nancy(body, fig):
 
 def cut_nancy(fig, scalp, m, rng):
     """Soaked, and combed by nobody: it hangs in strings."""
-    album.bob(fig, scalp, m, rng, np.array([0.022, 0.014, 0.010]), ribbon=False, fine=2)
+    c, count, steps = scalp.middle, 7000, 16
+    roots = scalp.roots(count, m, rng)
+
+    def way(p):  # from a parting, down, and on down the neck
+        d = p - c
+        up = step(0.045, 0.095, d[:, 1])
+        side = np.sign(d[:, 0] + 1e-5) * np.minimum(1, np.abs(d[:, 0]) / 0.012)
+        front = step(1.0, 0.5, scalp.around(p))
+        return np.stack([side * (0.95 * up + 0.10 + 0.35 * front), -0.22 - 0.95 * (1 - up), -0.30 * up - 0.25 * front], 1)
+    low = scalp.eye_y - 0.185 + 0.024 * noise(np.float32(roots), 22, 5) + rng.normal(0, 0.006, count)
+    long = np.clip((roots[:, 1] - low) * 1.12 + 0.045 * step(0.05, 0.09, roots[:, 1] - c[1]), 0.02, 0.40)
+    paths, normals = barber.H.comb(scalp, roots, way, lambda p: long, lambda s: np.full(count, 0.0030 + 0.0100 * s), rng, steps, 0.035)
+    # Below the ears it has let go of the head, and falls out over her collar.
+    for k in range(1, paths.shape[1]):
+        gone = paths[:, k - 1, 1] < scalp.eye_y + 0.004
+        out = paths[:, k - 1] - c
+        fall = unit(unit(out * [1, 0, 1]) * (0.06 + 0.85 * step(scalp.eye_y - 0.085, scalp.eye_y - 0.125, paths[:, k - 1, 1]))[:, None] + [0, -1, 0])
+        paths[gone, k] = (paths[:, k - 1] + fall * (long / steps)[:, None])[gone]
+        normals[gone, k] = unit(out * [1, 0.2, 1])[gone]
+    # Water draws them together: every one leans toward the nearest of a hundred and seventy that got there first.
+    lead = rng.choice(count, 170, replace=False)
+    near = np.argmin(np.linalg.norm(paths[:, None, 5] - paths[None, lead, 5], axis=2), axis=1)
+    t = np.linspace(0, 1, paths.shape[1])[None, :, None]
+    paths = paths + (paths[lead][near] - paths) * (0.90 * np.clip(t * 1.5 - 0.12, 0, 1) ** 0.8)
+    wander = np.stack([noise(np.float32(paths.reshape(-1, 3) * [1, 0.35, 1]), 60, 7 + k).reshape(paths.shape[:2]) for k in range(3)], -1)
+    paths = paths + normals * (0.0016 * rng.uniform(0, 1.6, (count, 1, 1))) + 0.0035 * wander * t
+    barber.put(fig, "hair", barber.H.strips(paths, normals, 0.0021 * rng.uniform(0.5, 1.4, count), (0.9, 1.0, 0.8, 0.25)), np.array([0.017, 0.011, 0.008]) * rng.uniform(0.7, 1.3, (count, 1)), rng, wet=0.95)
     return dict(brow=(0.05, 0.03, 0.02), lash=(0.02, 0.014, 0.010), lashes=(60, 0.6, 0.0003), hairs=120, long=0.006)
 
 

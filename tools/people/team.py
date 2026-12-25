@@ -247,19 +247,20 @@ def develop(raw):
     light = a @ np.array([0.24, 0.62, 0.14], np.float32)
     soft = np.asarray(Image.fromarray((light * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9)), np.float32) / 255
     blur = lambda g, r: np.asarray(Image.fromarray(np.uint8(np.clip(g, 0, 1) * 255)).filter(ImageFilter.GaussianBlur(r)), np.float32) / 255
-    light = blur(light, 1.15) * 1.42  # a box camera, a flash too near, and somebody who printed it in a hurry
+    y, x = np.mgrid[-1:1:light.shape[0] * 1j, -1:1:light.shape[1] * 1j]
+    sharp = np.clip(1.25 - 0.75 * np.hypot(x, 0.8 * y), 0, 1)
+    light = (blur(light, 1.25) * sharp + blur(light, 2.6) * (1 - sharp)) * 1.22  # a box camera: sharp in the middle, and not very
     light = 1 - (1 - light) * (1 - 0.26 * soft ** 2)  # the lens glows a little round anything white
     light = np.where(light > 0.72, 0.72 + 0.25 * np.tanh((light - 0.72) / 0.25), light)
     rng = np.random.default_rng(1955)
     grain = Image.fromarray(np.uint8(np.clip(rng.normal(128, 46, light.shape), 0, 255))).filter(ImageFilter.GaussianBlur(1.0))
     light = light + (np.asarray(grain, np.float32) / 255 - 0.5) * 0.42 * (0.35 + light * (1 - light) * 2.6)
-    y, x = np.mgrid[-1:1:light.shape[0] * 1j, -1:1:light.shape[1] * 1j]
-    light = light * (1 - 0.34 * (x ** 2 + 0.7 * y ** 2))
+    light = light * (1 - 0.40 * (x ** 2 + 0.7 * y ** 2))
     row, column = np.mgrid[0:light.shape[0], 0:light.shape[1]] / (light.shape[1] / 980)
     crease = np.clip(1.4 - np.abs(column - 926 - 0.06 * row - 1.2 * np.sin(row * 0.11) - 0.8 * np.sin(row * 0.31)), 0, 1) * np.clip((row - 470) / 50, 0, 1)  # a corner that was folded once
     light = light + (0.86 - light) * 0.8 * crease
     light = np.clip(light, 0, 1)
-    light = 0.03 + 0.92 * light * light * (3 - 2 * light)
+    light = 0.055 + 0.86 * (0.45 * light + 0.55 * light * light * (3 - 2 * light))
     Image.fromarray(np.uint8(np.clip(light, 0, 1) * 255)).save(f"{make.OUT}/team.jpg", quality=86)
 
 

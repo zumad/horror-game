@@ -13,7 +13,7 @@
 struct StreetPlace : Place {
     static constexpr float kX0 = -10.75f, kX1 = -4.5f, kZ0 = -17.5f, kZ1 = -10.5f;  // the post office, inside its walls
     static constexpr float kDoorZ = -14.0f, kDoorHalf = 0.5f, kDoorTop = 2.08f, kWall = 0.19f;
-    static constexpr float kSouth = 30.0f, kNorth = -37.0f, kSide = 5.25f;           // as far as he can walk
+    static constexpr float kSouth = 31.0f, kNorth = -37.0f;                          // as far as he can walk
     static constexpr float kCounter0 = -7.72f, kCounter1 = -7.12f, kCounterTop = 1.03f, kGap = -12.0f;
     static constexpr float kWellHouse = 56.0f, kDown = -4.1f;                        // where the valley's own origin lies
 
@@ -49,6 +49,8 @@ private:
     Valley valley() const;  // the hills, from here
     struct Solid { glm::vec3 lo, hi, albedo; };
     std::vector<Solid> walls_;     // for the flashlight to land on
+    struct Deck { glm::vec4 at; float y; };
+    std::vector<Deck> decks_;      // steps and floors to stand on: x0, z0, x1, z1, and how high
 
     void buildGround();
     void buildPostOffice();

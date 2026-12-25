@@ -133,7 +133,8 @@ void main() {
         vec4 g = texture(uNormal, vUv);
         n = g.xyz;
         smoothness = g.a < -0.5 ? 0.0 : 1.0 - smoothstep(0.05, 0.17, texture(uAlbedo, vUv).a);
-        if (n.y < 0.9) smoothness = 0.0;
+        if (g.a > 0.01 && g.a < 0.1) smoothness = 1.0 - smoothstep(0.16, 0.48, texture(uAlbedo, vUv).a);  // a car in the rain
+        else if (n.y < 0.9) smoothness = 0.0;
         else {
             // Rings and shivers, so small that only the reflection shows them.
             n = normalize(n + vec3(noise(vec3(p.xz * 9.0, uTime * 0.7)) - 0.5, 0.0, noise(vec3(p.zx * 9.0, uTime * 0.7)) - 0.5) * 0.02);

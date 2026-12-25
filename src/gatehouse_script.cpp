@@ -31,6 +31,8 @@ SceneScript build() {
         {"wallphone", "Look at the telephone", {{WALT, "Cable's torn out of the wall. So he didn't call home on that."}}, "House phone: cable torn out.", ""},
         {"phone", "Look at the green telephone", {{WALT, "Survey line. It wouldn't reach anywhere but the town."}}, "Field phone: wire goes down to the old town, nowhere else.", ""},
         {"map", "Look at the map", {{WALT, "Looks like something. I couldn't think what."}}, "", "map"},
+        {"chart", "Look at the chart", {}, "", "", true},
+        {"depths", "Look at the map of the lake", {}, "", "", true},
         {"photo", "Look at the photograph", {{WALT, "Nobody's smiling. Nobody looks sad, either."}}, "", "lastday"},
         {"card", "Read the card", {{WALT, "Six hooks. Five keys."}}, "", "keys"},
         {"stairdoor", "Try the iron door", {{WALT, "Locked."}}, "", ""},

@@ -7,6 +7,7 @@
 
 #include "clutter.h"
 #include "furniture.h"
+#include "household.h"
 #include "ruins.h"
 #include "util.h"
 
@@ -475,10 +476,24 @@ void HalePlace::buildDoor() {
     // Pegs on the other side: hers, and below them his.
     block(solid, {-1.30f, 1.60f, kZ - 0.022f}, {-0.72f, 1.68f, kZ}, M_PAPER, kTrim * 1.1f, 0.1f, 0.004f);
     for (float x : {-1.22f, -1.01f, -0.80f}) rod(solid, {{x, 1.64f, kZ - 0.01f}, {x, 1.655f, kZ - 0.085f}}, 0.009f, M_WOOD, kPine * 0.6f);
-    Mesh shawl = coat();
-    for (Vertex& v : shawl.v) v.material = M_WOOL, v.tint = vec4(vec3(0.30f, 0.26f, 0.32f) * (0.8f + 0.4f * noise3(v.p * 7.0f)), 0);
+    const Mesh shawl = coat(Coat::Wool, vec3(0.24f, 0.21f, 0.26f), 8);
     solid.add(shawl, place({-1.17f, 1.64f, kZ - 0.075f}, PI, vec3(0.80f, 0.86f, 0.75f)));
-    blocks.push_back({-1.42f, kZ - 0.18f, -0.92f, kZ + 0.1f});
+    // His is the small one, and it is brushed.
+    solid.add(coat(Coat::Child, vec3(0.20f, 0.16f, 0.10f), 12), place({-0.815f, 1.64f, kZ - 0.070f}, PI + 0.06f, vec3(0.56f, 0.60f, 0.62f)));
+    solid.add(knitCap(vec3(0.30f, 0.07f, 0.06f), 9), place({-0.80f, 1.652f, kZ - 0.115f}, PI, vec3(0.80f)));
+    solid.add(boots(vec3(0.085f, 0.065f, 0.055f), 4), place({-1.16f, 0, kZ - 0.15f}, PI + 0.15f, vec3(0.82f)));
+    solid.add(boots(vec3(0.13f, 0.085f, 0.060f), 7), place({-0.80f, 0, kZ - 0.13f}, PI - 0.1f, vec3(0.54f)));
+    blocks.push_back({-1.42f, kZ - 0.24f, -0.68f, kZ + 0.1f});
+    // One case, packed, with a string round it. There is not a second one.
+    {
+        const mat4 at = place({1.16f, 0.17f, kZ - 0.155f}, 0.08f, vec3(1), -PI / 2 + 0.10f);
+        solid.add(suitcase({0.46f, 0.15f, 0.32f}, vec3(0.23f, 0.135f, 0.075f), 6), at);
+        const vec3 tie(1.30f, 0.352f, kZ - 0.17f);
+        solid.add(box({0.075f, 0.042f, 0.0012f}).paint(M_PAPER, vec3(0.62f, 0.53f, 0.36f)), place(tie + vec3(-0.02f, -0.075f, -0.078f), PI + 0.1f, vec3(1), 0.1f, 0.25f));
+        decals.push_back({"W. Hale", place(tie + vec3(-0.02f, -0.075f, -0.0790f), PI + 0.1f, vec3(1), 0.1f, 0.25f) * place({-0.030f, -0.007f, 0}), 0.019f, vec3(0.03f), Face::Edith});
+        rod(solid, {tie + vec3(0, -0.01f, -0.02f), tie + vec3(-0.004f, -0.045f, -0.080f)}, 0.0012f, M_CANVAS, vec3(0.6f), 0, 5);
+        blocks.push_back({0.88f, kZ - 0.30f, 1.44f, kZ + 0.1f});
+    }
 }
 
 void HalePlace::buildDresser() {
@@ -576,6 +591,46 @@ void HalePlace::buildThings() {
         for (float x : {-0.065f, 0.065f})
             for (float z : {-0.048f, 0.048f}) solid.add(lathe({{0.0f, 0.006f}, {0.021f, 0.006f}, {0.022f, 0.0f}, {0.021f, -0.006f}, {0.0f, -0.006f}}, 20).paint(M_WOOD, kOld * 0.5f, 0.2f), at * place({x, 0.022f, z}, 0, vec3(1), PI / 2));
         for (int k = 0; k < 5; ++k) solid.add(box({0.028f, 0.022f, 0.030f}, 0.003f).paint(M_WOOD, kPine * (0.5f + 0.1f * (k % 3)), 0.1f), at * place({-0.075f + 0.032f * (k % 3), 0.068f + 0.022f * (k / 3), 0.012f * (k % 2) - 0.012f}, 0.3f * k));
+    }
+    // What goes on along the walls: where they washed, what day it was, and what she meant to plant.
+    solid.add(washstand(5), place({-kX + 0.02f, 0, 1.22f}, PI / 2));
+    solid.add(mirror(0.26f, 0.34f), place({-kX + 0.004f, 1.52f, 1.24f}, PI / 2));
+    blocks.push_back({-kX - 0.2f, 0.80f, -kX + 0.50f, 1.64f});
+    boxes_.push_back({{-kX, 0, 0.84f}, {-kX + 0.44f, 0.75f, 1.60f}, vec3(0.20f, 0.14f, 0.09f)});
+    pin("october", {-kX + 0.003f, 1.45f, 0.60f}, PI / 2, 0.27f, 0.010f, 0.01f);
+    lean("calendar", {-kX + 0.02f, 1.45f, 0.60f}, 0.20f, 2.0f, {-kX + 0.50f, 1.45f, 0.60f});
+    pin("seeds", {1.55f, 1.27f, -kZ + 0.0245f}, 0, 0.125f, 0.004f, -0.04f);
+    // Her work basket. The wool is the color of the sock.
+    {
+        const vec3 at(-1.40f, 0, -0.42f);
+        solid.add(basket(3), place(at, 0.5f, vec3(0.86f)));
+        const vec3 wools[] = {{0.42f, 0.40f, 0.34f}, {0.30f, 0.08f, 0.07f}, {0.12f, 0.15f, 0.22f}};
+        for (int k = 0; k < 3; ++k) {
+            const vec3 c = at + vec3(-0.07f + 0.075f * k, 0.155f + 0.012f * (k % 2), 0.02f * (k - 1));
+            solid.add(ball(0.040f, 14).paint(M_KNIT, wools[k]), place(c));
+            for (int t = 0; t < 7; ++t) {
+                std::vector<vec3> turn;
+                const vec3 axis = glm::normalize(vec3(noise3(vec3(t * 2.3f, k, 1)), noise3(vec3(k, t * 1.7f, 5)), 0.3f)), u = glm::normalize(glm::cross(axis, vec3(0.3f, 1, 0.2f))), w = glm::cross(axis, u);
+                for (int j = 0; j <= 16; ++j) turn.push_back(c + 0.0405f * (u * std::cos(j * PI / 8) + w * std::sin(j * PI / 8)));
+                solid.add(tube(turn, {0.0022f}, 5, false).paint(M_KNIT, wools[k] * 1.15f));
+            }
+        }
+        for (float s : {-1.0f, 1.0f}) rod(solid, {at + vec3(0.02f, 0.15f, 0.02f), at + vec3(0.09f + 0.05f * s, 0.30f, 0.05f * s)}, 0.0016f, M_STEEL, vec3(0.9f), 0.2f, 6);
+        pillars.push_back({at.x, at.z, 0.20f});
+    }
+    // By the dresser: the churn, a pail, and a sack that has been got at.
+    solid.add(churn(), place({2.76f, 0, -0.40f}, 0.4f, vec3(0.92f)));
+    solid.add(bucket(vec3(0.42f, 0.42f, 0.40f)), place({2.44f, 0, -0.42f}, 1.1f));
+    blocks.push_back({2.26f, -0.66f, kX + 0.2f, -0.20f});
+    // A shelf for what there was to read, and a lantern on a nail for the barn.
+    {
+        const float y = 1.66f, z = kBed1 - 0.55f;
+        solid.add(box({0.17f, 0.020f, 0.62f}, 0.003f).paint(M_WOOD, kPine * 0.45f, 0.2f).grain(Mesh::Deep), place({-kX + 0.085f, y, z}));
+        for (float s : {-0.26f, 0.26f}) block(solid, {-kX, y - 0.12f, z + s - 0.010f}, {-kX + 0.12f, y - 0.010f, z + s + 0.010f}, M_WOOD, kPine * 0.42f, 0.2f, 0.004f);
+        solid.add(books(0.34f, 0.19f, 41), place({-kX + 0.035f, y + 0.011f, z + 0.29f}, PI / 2));
+        solid.add(crockery(1, 4), place({-kX + 0.09f, y + 0.010f, z - 0.20f}, 0.4f, vec3(0.7f)));
+        rod(solid, {{2.42f, 1.86f, kZ}, {2.42f, 1.868f, kZ - 0.075f}}, 0.004f, M_IRON, kIron, 0, 6);
+        solid.add(lantern(vec3(0.16f, 0.15f, 0.14f)), place({2.42f, 1.505f, kZ - 0.085f}, 0.5f));
     }
     // Hung from the beams to dry.
     for (int k = 0; k < 6; ++k) {

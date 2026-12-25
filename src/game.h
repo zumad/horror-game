@@ -134,6 +134,7 @@ public:
     void leanOn(const Thing& t) { leaning_ = true, toRead_ = false, leanedOn_ = t; }  // without a word
     void face(float yaw, float pitch) { yaw_ = yaw, pitch_ = pitch; }
     void lookAt(glm::vec3 p);  // from where he stands
+    void watch(glm::vec3 eye, glm::vec3 at) { watching_ = true, watchFrom_ = eye, watchAt_ = at; }  // for pictures: from where nobody stands
     void stand(glm::vec2 at);  // somewhere else, while he can't see
     void show(const std::string& id);  // as if he had just used it
     void aside(const std::string& id);
@@ -205,6 +206,9 @@ private:
     bool leftFoot_ = false, torch_ = true;
     float torchLevel_ = 1, flicker_ = 0, exposure_ = 1.6f, dread_ = 0, fade_ = 0;
     glm::vec3 torchDir_{0, 0, -1};
+
+    bool watching_ = false;
+    glm::vec3 watchFrom_{0}, watchAt_{0};
 
     std::string aimed_, said_;
     Thing leanedOn_{};
