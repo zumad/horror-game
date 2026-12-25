@@ -579,6 +579,78 @@ Mesh piano(uint32_t seed) {
     return m;
 }
 
+Mesh reedOrgan(uint32_t seed) {
+    Rng rng(seed + 11);
+    Mesh m;
+    const vec3 wood(0.30f, 0.185f, 0.105f);
+    const float w = 0.58f;
+    block(m, {-w, 0.0f, 0.0f}, {w, 0.98f, 0.24f}, M_VARNISH, wood, 0, 0.008f);
+    block(m, {-w, 0.60f, 0.24f}, {w, 0.70f, 0.56f}, M_VARNISH, wood, 0, 0.008f);
+    block(m, {-w + 0.03f, 0.0f, 0.24f}, {w - 0.03f, 0.60f, 0.36f}, M_VARNISH, wood * 0.8f, 0, 0.006f);
+    // A high back with a mirror nobody cleaned, and shelves for lamps.
+    block(m, {-w + 0.04f, 0.98f, 0.0f}, {w - 0.04f, 1.44f, 0.05f}, M_VARNISH, wood * 0.9f, 0, 0.006f);
+    block(m, {-w - 0.02f, 1.44f, -0.01f}, {w + 0.02f, 1.49f, 0.10f}, M_VARNISH, wood * 1.1f, 0, 0.012f);
+    m.add(mirror(0.34f, 0.30f), place({0, 1.21f, 0.052f}));
+    for (float s : {-1.0f, 1.0f}) {
+        block(m, {s * (w - 0.03f) - 0.03f, 0.56f, 0.24f}, {s * (w - 0.03f) + 0.03f, 0.88f, 0.57f}, M_VARNISH, wood * 0.95f, 0, 0.016f);
+        block(m, {s * 0.43f - 0.10f, 1.10f, 0.04f}, {s * 0.43f + 0.10f, 1.125f, 0.20f}, M_VARNISH, wood * 1.1f, 0, 0.006f);
+        m.add(tube({{s * 0.43f, 1.10f, 0.05f}, {s * 0.43f, 1.06f, 0.14f}, {s * 0.43f, 1.02f, 0.06f}}, {0.012f, 0.016f, 0.010f}, 10).paint(M_VARNISH, wood));
+        m.add(lathe({{0.0f, 0.62f}, {0.030f, 0.62f}, {0.034f, 0.55f}, {0.020f, 0.50f}, {0.030f, 0.30f}, {0.018f, 0.10f}, {0.032f, 0.05f}, {0.034f, 0.0f}, {0.0f, 0.0f}}, 14).paint(M_VARNISH, wood), place({s * (w - 0.05f), 0, 0.52f}));
+        // The treadles that give it breath.
+        m.add(box({0.21f, 0.022f, 0.27f}, 0.004f).paint(M_LEATHER, vec3(0.13f, 0.08f, 0.06f)), place({s * 0.14f, 0.095f, 0.46f}, 0, vec3(1), 0.38f));
+    }
+    m.add(box({0.62f, 0.27f, 0.016f}, 0.003f).paint(M_VARNISH, wood * 1.15f), place({0, 1.115f, 0.255f}, 0, vec3(1), -0.24f));
+    block(m, {-0.32f, 0.965f, 0.22f}, {0.32f, 0.985f, 0.30f}, M_VARNISH, wood * 1.15f, 0, 0.004f);
+    m.add(box({0.34f, 0.21f, 0.010f}, 0.002f).paint(M_PAPER, vec3(0.62f, 0.54f, 0.38f)), place({0, 1.10f, 0.272f}, 0, vec3(1), -0.24f));
+    for (int k = 0; k < 11; ++k) {  // stops
+        const float x = -0.40f + 0.080f * static_cast<float>(k), out = rng.f() < 0.4f ? 0.045f : 0.022f;
+        rod(m, {{x, 0.835f, 0.235f}, {x, 0.835f, 0.245f + out}}, 0.006f, M_VARNISH, wood, 0, 7);
+        m.add(lathe({{0.0f, 0.010f}, {0.013f, 0.009f}, {0.016f, 0.0f}, {0.0f, 0.0f}}, 14).paint(M_ENAMEL, vec3(0.42f, 0.38f, 0.27f)), place({x, 0.835f, 0.245f + out}, 0, vec3(1), PI / 2));
+    }
+    const int n = 36;
+    const float gap = 2 * (w - 0.065f) / static_cast<float>(n);
+    for (int k = 0; k < n; ++k) {
+        const float x = -w + 0.065f + gap * (static_cast<float>(k) + 0.5f), sunk = rng.f() < 0.10f ? 0.012f : 0.0f;
+        block(m, {x - gap * 0.46f, 0.70f, 0.30f}, {x + gap * 0.46f, 0.722f - sunk, 0.53f}, M_ENAMEL, vec3(0.44f, 0.40f, 0.29f), 0, 0.0015f);
+        const int o = k % 7;
+        if (o != 2 && o != 6 && k + 1 < n) block(m, {x + gap * 0.24f, 0.72f, 0.30f}, {x + gap * 0.76f, 0.737f, 0.44f}, M_ENAMEL, kBlack, 0, 0.002f);
+    }
+    return m;
+}
+
+Mesh boxStove(vec3 iron) {
+    Mesh m;
+    m.add(box({0.78f, 0.36f, 0.34f}, 0.022f).paint(M_IRON, iron, 0.2f), place({0, 0.41f, 0}));
+    m.add(box({0.84f, 0.030f, 0.40f}, 0.010f).paint(M_IRON, iron * 1.1f, 0.2f), place({0, 0.60f, 0}));
+    m.add(box({0.82f, 0.028f, 0.38f}, 0.010f).paint(M_IRON, iron * 1.1f, 0.2f), place({0, 0.235f, 0}));
+    for (float s : {-1.0f, 1.0f}) {
+        for (float z : {-0.14f, 0.14f}) m.add(tube({{s * 0.34f, 0.23f, z}, {s * 0.38f, 0.12f, z * 1.15f}, {s * 0.36f, 0.0f, z * 1.35f}}, {0.026f, 0.015f, 0.022f}, 9).paint(M_IRON, iron, 0.2f));
+        m.add(box({0.50f, 0.20f, 0.010f}, 0.006f).paint(M_IRON, iron * 0.85f, 0.2f), place({0, 0.415f, s * 0.172f}));  // cast panels
+        m.add(box({0.42f, 0.13f, 0.010f}, 0.006f).paint(M_IRON, iron * 1.1f, 0.2f), place({0, 0.415f, s * 0.177f}));
+    }
+    m.add(box({0.018f, 0.24f, 0.24f}, 0.006f).paint(M_IRON, iron * 0.9f, 0.2f), place({-0.395f, 0.415f, 0}));  // the door
+    rod(m, {{-0.41f, 0.43f, 0.07f}, {-0.45f, 0.43f, 0.08f}, {-0.45f, 0.37f, 0.08f}}, 0.008f, M_IRON, iron, 0.2f, 8);
+    m.add(box({0.22f, 0.018f, 0.42f}, 0.006f).paint(M_IRON, iron * 0.8f, 0.2f), place({-0.48f, 0.245f, 0}));
+    for (float x : {-0.18f, 0.24f}) m.add(lathe({{0.0f, 0.012f}, {0.085f, 0.012f}, {0.092f, 0.006f}, {0.092f, 0.0f}}, 24).paint(M_IRON, iron * 1.05f, 0.2f), place({x, 0.614f, 0}));
+    m.add(lathe({{0.076f, 0.0f}, {0.076f, 0.06f}, {0.070f, 0.062f}}, 22).paint(M_IRON, iron, 0.2f), place({0.24f, 0.614f, 0}));
+    return m;
+}
+
+Mesh shutter(float wide, float high, vec3 paint, bool broken, uint32_t seed) {
+    Rng rng(seed);
+    Mesh m;
+    const float rail = 0.055f;
+    for (float x : {rail / 2, wide - rail / 2}) m.add(box({rail, high, 0.032f}, 0.004f).paint(M_WOOD, paint, 0.4f).grain(Mesh::Up), place({x, high / 2, 0.022f}));
+    for (float y : {0.05f, high * 0.52f, high - 0.04f}) block(m, {rail, y - 0.045f, 0.007f}, {wide - rail, y + 0.045f, 0.037f}, M_WOOD, paint, 0.4f, 0.003f);
+    for (float y = 0.12f; y < high - 0.10f; y += 0.041f) {
+        if (std::abs(y - high * 0.52f) < 0.065f || (broken && noise3(vec3(y * 1.6f, static_cast<float>(seed), 3)) + rng.range(-0.25f, 0.25f) > 0.18f)) continue;
+        const bool hangs = broken && rng.f() < 0.10f;
+        m.add(box({wide - 2 * rail - 0.004f, 0.040f, 0.006f}).paint(M_WOOD, paint * rng.range(0.85f, 1.12f), 0.4f), place({wide / 2, y - (hangs ? 0.03f : 0), 0.022f}, 0, vec3(1), -0.75f, hangs ? rng.range(-0.22f, 0.22f) : 0.0f));
+    }
+    for (float y : {high * 0.16f, high * 0.84f}) block(m, {-0.02f, y - 0.016f, 0.030f}, {wide * 0.42f, y + 0.016f, 0.042f}, M_IRON, vec3(0.24f, 0.20f, 0.18f), 0.4f, 0.003f);
+    return m;
+}
+
 Mesh sofa(vec3 cloth) {
     Mesh m;
     const vec3 wood(0.30f, 0.19f, 0.12f);
@@ -701,6 +773,7 @@ Mesh drowned(Mesh m, uint32_t seed) {
         c = glm::mix(c, vec3(0.055f, 0.070f, 0.035f), 0.55f * ss(0.0f, 0.5f, a + 0.5f * b));
         const float lies = ss(0.35f, 0.85f, v.n.y + 0.25f * b);
         v.tint = vec4(glm::mix(c, vec3(0.185f, 0.165f, 0.125f) * (1 + 0.3f * b), 0.88f * lies), glm::mix(0.75f, 0.45f, lies));
+        if (static_cast<int>(v.material) == M_PAPER) v.material = M_SILT, v.tint = vec4(vec3(0.42f, 0.38f, 0.30f) * (1 + 0.4f * a), 0.7f);  // pulp
     }
     return m;
 }

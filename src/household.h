@@ -35,6 +35,9 @@ Mesh pike();                     // stuffed, 0.74 long, on its board on a wall b
 Mesh churn();                    // a milk can, 0.62 high
 Mesh ashcan(uint32_t seed);      // dented, its lid on crooked. 0.72 high
 Mesh piano(uint32_t seed);       // upright, 1.45 long, its back to the wall, some of its teeth gone
+Mesh reedOrgan(uint32_t seed);   // a meetinghouse one, 1.16 long, its back to the wall
+Mesh boxStove(glm::vec3 iron);   // long and low along x, 0.78 long, its pipe hole on top at x = 0.24, y = 0.66
+Mesh shutter(float wide, float high, glm::vec3 paint, bool broken, uint32_t seed);  // flat on a wall behind it, its hinge edge at x = 0, its foot at y = 0
 Mesh sofa(glm::vec3 cloth);      // horsehair, 1.7 long, a carved back
 Mesh globe(uint32_t seed);       // a school one, 0.42 high, the sea gone brown
 Mesh knitCap(glm::vec3 wool, uint32_t seed);   // on a peg at the origin
