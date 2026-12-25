@@ -11,6 +11,7 @@
 #include "clutter.h"
 #include "barriers.h"
 #include "furniture.h"
+#include "household.h"
 #include "ruins.h"
 #include "util.h"
 #include "wellhouse_world.h"
@@ -431,8 +432,32 @@ void SchoolPlace::buildFront() {
         }
         props.insert(props.end(), letters.begin(), letters.end());
         if (high_) {
-            decals.push_back({"Aa Bb Cc Dd Ee Ff Gg Hh Ii Jj Kk Ll Mm Nn Oo Pp Qq Rr Ss Tt Uu Vv Ww Xx Yy Zz", place({-1.60f, 2.47f, kBack + 0.012f}), 0.082f, vec3(0.05f)});
-            block(solid, {-1.66f, 2.42f, kBack}, {1.66f, 2.58f, kBack + 0.011f}, M_PAPER, vec3(0.52f, 0.44f, 0.28f), 0.2f);
+            pin("alphabet", {0, 2.50f, kBack + 0.004f}, 0, 2.60f, 0.004f);
+            pin("flag", {0, 2.93f, kBack + 0.010f}, 0, 0.98f, 0.014f, 0.006f);
+            solid.add(::clock(0.17f, 11.665f), place({1.62f, 2.86f, kBack + 0.002f}));
+            // Pulled down off its roller, as for a lesson.
+            const vec3 map(-2.66f, 1.80f, kBack + 0.030f);
+            pin("map-1921", map, 0, 1.36f, 0.010f);
+            for (float y : {0.475f, -0.462f}) rod(solid, {map + vec3(-0.74f, y, 0.002f), map + vec3(0.74f, y, 0.002f)}, y > 0 ? 0.021f : 0.012f, M_VARNISH, kOak * 0.55f, 0.3f, 12);
+            for (float s : {-1.0f, 1.0f}) solid.add(ball(0.022f, 12).paint(M_LEAD, kBrass * 0.7f, 0.3f), place(map + vec3(0.745f * s, 0.475f, 0.002f)));
+            rod(solid, {map + vec3(0, -0.47f, 0.004f), map + vec3(0.004f, -0.56f, 0.006f)}, 0.0018f, M_CANVAS, vec3(0.7f), 0, 5);
+            solid.add(::lathe({{0.012f, 0.0f}, {0.015f, 0.003f}, {0.012f, 0.006f}}, 14).paint(M_LEAD, kBrass, 0.3f), place(map + vec3(0.004f, -0.575f, 0.004f), 0, vec3(1), PI / 2));
+            lean("schoolmap", map, 0.55f, 2.3f, map + vec3(-0.06f, 0.03f, 1.02f));
+        } else {
+            // What is left of the map is what it was rolled on. The clock ran down at the same time as everything else.
+            rod(solid, {{-3.36f, 2.29f, kBack + 0.035f}, {-1.96f, 2.12f, kBack + 0.035f}}, 0.021f, M_WOOD, kDarkWood, 0.6f, 12);
+            for (int k = 0; k < 6; ++k) hangWeed(solid, {-3.2f + 0.21f * k, 2.27f - 0.025f * k, kBack + 0.05f}, rng.range(0.06f, 0.40f), rng.range(0.02f, 0.05f), rng.next());
+            solid.add(drowned(::clock(0.17f, 11.665f), 4), place({1.62f, 2.86f, kBack + 0.002f}, 0, vec3(1), 0, 0.18f));
+            solid.add(drowned(globe(7), 5), place({-1.30f, 0.045f, -3.02f}, 0.8f, vec3(1), PI / 2 - 0.25f));
+            // Slates. Six children, and more than six slates.
+            for (int k = 0; k < 7; ++k) {
+                const mat4 on = place({rng.range(-3.3f, -2.2f), 0.012f + 0.012f * k, rng.range(-4.4f, -3.7f)}, rng.range(0, 6.3f), vec3(1), rng.range(-0.05f, 0.05f), rng.range(-0.05f, 0.05f));
+                solid.add(box({0.20f, 0.007f, 0.27f}, 0.001f).paint(M_CONCRETE, vec3(0.070f, 0.074f, 0.080f), 0.5f), on);
+                for (float s : {-1.0f, 1.0f}) {
+                    solid.add(box({0.018f, 0.012f, 0.30f}, 0.002f).paint(M_WOOD, kDarkWood, 0.6f).grain(Mesh::Deep), on * place({0.102f * s, 0, 0}));
+                    solid.add(box({0.20f, 0.012f, 0.018f}, 0.002f).paint(M_WOOD, kDarkWood, 0.6f), on * place({0, 0, 0.140f * s}));
+                }
+            }
         }
         const vec3 at(-0.25f, last + 0.05f, on), column(-1.08f, 1.70f, on);
         if (high_) lean("chalkboard", at, 0.75f, 1.55f, at + vec3(-0.15f, 0.12f, 0.95f));
@@ -506,6 +531,13 @@ void SchoolPlace::buildFront() {
         lean("daybook", book + vec3(0, 0.03f, 0), 0.24f, 1.9f, book + vec3(0.02f, 0.46f, 0.28f));
         solid.add(lathe({{0.0f, 0.145f}, {0.012f, 0.142f}, {0.015f, 0.12f}, {0.010f, 0.085f}, {0.012f, 0.075f}, {0.030f, 0.066f}, {0.038f, 0.040f}, {0.055f, 0.0f}, {0.052f, 0.0f}}, 24).paint(M_LEAD, kBrass, 0.3f), place({0.52f, kTable, z1 - 0.20f}));
         solid.add(lathe({{0.0f, 0.045f}, {0.014f, 0.045f}, {0.018f, 0.038f}, {0.030f, 0.028f}, {0.034f, 0.0f}, {0.0f, 0.0f}}, 18).paint(M_GLASS, vec3(0.10f, 0.12f, 0.16f), 0.6f), place({0.40f, kTable, z0 + 0.12f}));
+        solid.add(globe(7), place({-0.56f, kTable, z0 + 0.16f}, 0.7f));
+        solid.add(books(0.17f, 0.23f, 14), place({0.28f, kTable, z0 + 0.10f}, 0));
+        // Readers, and what there was of a library, under the light.
+        solid.add(bookcase(1.05f, 0.92f, 2, 21), place({-kX + 0.012f, 0, -1.50f}, PI / 2));
+        blocks.push_back({-kX - 0.2f, -2.06f, -kX + 0.30f, -0.94f});
+        solid.add(lathe({{0.0f, 0.0f}, {0.10f, 0.0f}, {0.135f, 0.27f}, {0.140f, 0.275f}, {0.133f, 0.270f}, {0.098f, 0.012f}, {0.0f, 0.012f}}, 22).paint(M_WOOD, vec3(0.45f, 0.36f, 0.24f), 0.3f), place({1.08f, 0, kSeatZ + 0.02f}));
+        for (int k = 0; k < 5; ++k) solid.add(ball(0.045f, 9).paint(M_PAPER, vec3(0.60f, 0.55f, 0.42f)), place({1.08f + 0.045f * std::cos(k * 1.3f), 0.23f + 0.012f * k, kSeatZ + 0.02f + 0.045f * std::sin(k * 1.3f)}, k * 1.0f, {1, 0.8f, 0.9f}));
     } else {
         for (int k = 0; k < 5; ++k) hangWeed(solid, {-half + 0.1f + 0.3f * k, kTable - 0.02f, z1 + 0.012f}, rng.range(0.1f, 0.35f), 0.02f, rng.next());
     }
@@ -635,10 +667,28 @@ void SchoolPlace::buildPegs() {
             if (k == 2 || k == 5) hangWeed(solid, peg + vec3(-0.05f, 0, 0), 0.35f, 0.05f, rng.next());
             continue;
         }
-        Mesh c = coat();
         const float tall = k == 6 ? 0.98f : rng.range(0.58f, 0.74f);
-        for (Vertex& v : c.v) v.material = M_WOOL, v.tint = vec4(dyes[k] * 1.6f, 0.4f), v.p.x += 0.05f * std::sin(-v.p.y * 3.0f + k) * -v.p.y;
-        solid.add(c, place(peg + vec3(-0.10f, 0.01f, 0), PI / 2 + rng.range(-0.1f, 0.1f), vec3(tall * 0.92f, tall, tall * 0.95f)));
+        const Mesh c = coat(k == 6 ? Coat::Wool : k == 1 || k == 4 ? Coat::Plaid : Coat::Child, dyes[k], static_cast<uint32_t>(k) + 3);
+        const mat4 hung = place(peg + vec3(-0.085f, 0.01f, 0), -PI / 2 + rng.range(-0.1f, 0.1f));
+        solid.add(c, hung * place({}, 0, vec3(k == 6 ? 0.90f : tall * 0.98f, tall, tall * 0.95f)));
+        if (k == 0) solid.add(mittens(vec3(0.40f, 0.10f, 0.09f), 2), hung * place({0.01f, 0, 0.055f}, 0.06f));
+        if (k == 3) solid.add(scarf(vec3(0.46f, 0.36f, 0.18f), 5), hung * place({0, 0.004f, 0.045f}, 0, {0.8f, 0.72f, 1}));
+        if (k == 5) solid.add(knitCap(vec3(0.17f, 0.23f, 0.33f), 4), hung * place({0, 0.012f, 0.060f}, 0.2f, vec3(0.86f)));
+    }
+    // A shelf over them for dinner pails and hats.
+    const float top = 1.80f;
+    const auto shelf = [&](float drop) { return place({x - 0.13f, top - drop * 0.5f, -2.50f}, 0, vec3(1), -drop * 0.46f); };
+    solid.add(box({0.26f, 0.024f, 2.10f}, 0.003f).paint(high_ ? M_VARNISH : M_WOOD, high_ ? kOak * 0.55f : kDarkWood, 0.4f).grain(Mesh::Deep), shelf(high_ ? 0.0f : 0.34f));
+    for (float z : {-3.40f, -2.50f, -1.60f}) {
+        if (!high_ && z > -2.0f) continue;
+        rod(solid, {{x, top - 0.20f, z}, {x - 0.03f, top - 0.16f, z}, {x - 0.17f, top - 0.022f, z}, {x - 0.23f, top - 0.014f, z}}, 0.007f, M_IRON, kIron * 0.6f, 0.4f, 7);
+    }
+    if (high_) {
+        for (int k = 0; k < 5; ++k) solid.add(pail(k % 2 ? vec3(0.42f, 0.40f, 0.36f) : vec3(0.40f, 0.20f, 0.14f)), place({x - 0.13f + 0.02f * noise3(vec3(k * 3.0f)), top + 0.012f, -3.38f + 0.27f * k}, 0.8f * k + 0.3f, vec3(1.0f + 0.12f * noise3(vec3(k * 5.0f, 1, 1)))));
+        solid.add(books(0.30f, 0.21f, 9), place({x - 0.05f, top + 0.012f, -1.93f}, -PI / 2));
+    } else {
+        for (int k = 0; k < 3; ++k) solid.add(drowned(pail(vec3(0.40f, 0.26f, 0.18f)), static_cast<uint32_t>(k) + 2), place({x - 0.25f - 0.22f * k, 0.03f + 0.05f * (k == 1), -1.85f + 0.36f * k}, 1.1f * k, vec3(1), k == 1 ? PI / 2 : 0.25f));
+        solid.add(drowned(boots(vec3(0.10f, 0.08f, 0.07f), 3), 6), place({x - 0.20f, 0, -3.05f}, -PI / 2 + 0.2f, vec3(0.62f)));
     }
     if (high_) {
         look("coats", {x - 0.15f, 1.15f, -2.5f}, 0.75f, 2.2f);

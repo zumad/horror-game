@@ -625,8 +625,7 @@ void DinerPlace::buildRight() {
     for (const auto& l : lines) decals.push_back({l.words, notice(l.on) * place({l.x, l.y, curl(l.y / 0.115f + 0.5f) + 0.0012f}), l.tall, vec3(0.03f, 0.03f, 0.045f), l.hand});
     things.push_back({"board", cork, 0.40f, 1.9f, cork + vec3(0, 0.0f, -0.66f), true, true});
     // The coat on the card. It has been here since spring, and it still hangs like somebody.
-    Mesh lost = coat();
-    for (Vertex& v : lost.v) v.tint = vec4(vec3(v.tint) * vec3(0.30f, 0.225f, 0.165f) * (1 + 0.25f * noise3(v.p * 5.0f)), v.tint.a);
+    const Mesh lost = coat(Coat::Wool, vec3(0.225f, 0.150f, 0.082f), 3);
     solid.add(lost, place({kX - 0.125f, 1.715f, -0.523f}, -PI / 2 - 0.08f, {1.05f, 1.0f, 1.0f}));
     // Over Harry's booth: a fish out of the lake, from when it was new, a tin sign, and the supper.
     solid.add(pike(), place({-kX, 2.06f, 0.62f}, PI / 2));

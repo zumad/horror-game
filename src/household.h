@@ -36,4 +36,9 @@ Mesh churn();                    // a milk can, 0.62 high
 Mesh ashcan(uint32_t seed);      // dented, its lid on crooked. 0.72 high
 Mesh piano(uint32_t seed);       // upright, 1.45 long, its back to the wall, some of its teeth gone
 Mesh sofa(glm::vec3 cloth);      // horsehair, 1.7 long, a carved back
+Mesh globe(uint32_t seed);       // a school one, 0.42 high, the sea gone brown
+Mesh knitCap(glm::vec3 wool, uint32_t seed);   // on a peg at the origin
+Mesh mittens(glm::vec3 wool, uint32_t seed);   // a pair on their string, over a hook at the origin, hanging 0.5 down
+Mesh scarf(glm::vec3 wool, uint32_t seed);     // over a hook at the origin, 0.75 down
+Mesh pail(glm::vec3 metal);      // a lard pail with a lid, somebody's dinner. 0.17 high
 Mesh drowned(Mesh m, uint32_t seed);  // anything that has been twenty-nine years at the bottom: silt where it is flat, slime where it is not

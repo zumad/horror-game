@@ -725,6 +725,20 @@ def october():
 
 
 @printed
+def flag():
+    """Forty-eight stars, as it was from 1912 to 1959."""
+    s = Sheet(1140, 600, (196, 188, 164))
+    for k in range(0, 13, 2):
+        s.d.rectangle((0, k * 600 / 13, 1140, (k + 1) * 600 / 13), fill=(112, 26, 28))
+    s.d.rectangle((0, 0, 456, 7 * 600 / 13), fill=(28, 34, 62))
+    for r in range(6):
+        for c in range(8):
+            px, py = 456 * (c + 0.5) / 8, 323 * (r + 0.5) / 6
+            s.d.polygon([(px + (19 if j % 2 == 0 else 7.6) * math.sin(j * math.pi / 5), py - (19 if j % 2 == 0 else 7.6) * math.cos(j * math.pi / 5)) for j in range(10)], fill=(206, 200, 180))
+    return s.old(94, 0.7, 0.35, [(0, 0.33), (0, 0.67), (1, 0.5)], 0.35, 0.16)
+
+
+@printed
 def seeds():
     s = Sheet(420, 600, (202, 190, 150))
     s.d.rectangle((24, 24, 396, 576), outline=(60, 76, 44), width=5)

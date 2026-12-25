@@ -475,8 +475,7 @@ void HalePlace::buildDoor() {
     // Pegs on the other side: hers, and below them his.
     block(solid, {-1.30f, 1.60f, kZ - 0.022f}, {-0.72f, 1.68f, kZ}, M_PAPER, kTrim * 1.1f, 0.1f, 0.004f);
     for (float x : {-1.22f, -1.01f, -0.80f}) rod(solid, {{x, 1.64f, kZ - 0.01f}, {x, 1.655f, kZ - 0.085f}}, 0.009f, M_WOOD, kPine * 0.6f);
-    Mesh shawl = coat();
-    for (Vertex& v : shawl.v) v.material = M_WOOL, v.tint = vec4(vec3(0.30f, 0.26f, 0.32f) * (0.8f + 0.4f * noise3(v.p * 7.0f)), 0);
+    const Mesh shawl = coat(Coat::Wool, vec3(0.24f, 0.21f, 0.26f), 8);
     solid.add(shawl, place({-1.17f, 1.64f, kZ - 0.075f}, PI, vec3(0.80f, 0.86f, 0.75f)));
     blocks.push_back({-1.42f, kZ - 0.18f, -0.92f, kZ + 0.1f});
 }
