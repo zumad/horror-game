@@ -459,12 +459,14 @@ void playGatehouse(Player& p) {
     p.wait(1.6f);
     p.shot("front-door");
     p.go({-1.1f, 1.5f}, 0.2f);
+    p.examine("depths", true);
     p.look({0.8f, 1.2f, -2.2f});
     p.wait(1);
     p.shot("inside");
 
     p.go({-0.3f, 0.9f});
     p.go({-1.2f, 0.4f});
+    p.examine("chart", true);
     p.examine("wallphone", true);
     p.go({-1.2f, -0.9f});
     p.examine("card", true);

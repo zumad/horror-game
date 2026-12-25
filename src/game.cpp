@@ -557,7 +557,7 @@ void Game::compose(float dt) {
     view_.time = clock_;
     // The eye opens in the dark and closes against a lit wall.
     const float lit = t > 0 ? std::min(view_.torchHit.distance, glm::mix(60.0f, glm::distance(mark, view_.torchPos), t)) : view_.torchHit.distance;
-    const float want = torch_ ? glm::mix(0.52f, 1.75f, ss(0.3f, 3.6f, lit)) : 3.4f;
+    const float want = torch_ ? glm::mix(glm::mix(0.52f, 0.36f, t), 1.75f, ss(0.3f, 3.6f, lit)) : 3.4f;
     exposure_ = ease(exposure_, want, want > exposure_ ? 0.9f : 2.4f, dt);
     view_.exposure = exposure_;
     view_.dread = dread_;

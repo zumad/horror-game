@@ -311,7 +311,7 @@ Mesh oilskin(uint32_t seed) {
         const float neck = std::max(std::abs(glm::length(vec2(p.x / 0.082f, p.z / 0.055f)) - 1) * 0.05f - 0.009f, std::abs(down - 0.055f) - 0.050f);
         return smin(smin(body, sleeve, 0.012f), neck, 0.010f) + crease + pleat;
     }, {-0.36f, -1.16f, -0.13f}, {0.36f, 0.01f, 0.15f}, 0.0125f).smooth();
-    m.paint(M_ENAMEL, vec3(0.30f, 0.205f, 0.045f), 0.2f);
+    m.paint(M_LEATHER, vec3(0.185f, 0.125f, 0.032f), 0.35f);
     for (Vertex& v : m.v) {
         const float dirt = ss(-0.55f, -1.10f, v.p.y + 0.25f * noise3(v.p * 9.0f + s)), crack = ss(0.45f, 0.75f, std::abs(noise3(v.p * 26.0f + s)));
         v.tint = vec4(glm::mix(vec3(v.tint) * (0.85f + 0.35f * noise3(v.p * 7.0f + s)), vec3(0.09f, 0.075f, 0.050f), 0.75f * dirt + 0.30f * crack), v.tint.a);

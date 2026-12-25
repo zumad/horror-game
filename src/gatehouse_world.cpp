@@ -8,6 +8,7 @@
 #include "clutter.h"
 #include "barriers.h"
 #include "furniture.h"
+#include "household.h"
 #include "util.h"
 
 using glm::mat4;
@@ -347,11 +348,8 @@ void GatehousePlace::buildRoom() {
     pillars.push_back({st.x + 0.05f, st.z + 0.05f, 0.28f});
 
     // His oilskins, and rolled drawings nobody will unroll again.
-    for (int k = 0; k < 3; ++k) rod(solid, {{0.10f + 0.22f * k, 1.72f, kZ}, {0.10f + 0.22f * k, 1.71f, kZ - 0.07f}, {0.10f + 0.22f * k, 1.75f, kZ - 0.09f}}, 0.006f, M_LEAD, kBrass);
-    block(solid, {-0.02f, 1.68f, kZ - 0.02f}, {0.50f, 1.76f, kZ}, M_VARNISH, kWood * 0.7f);
-    Mesh oil = coat();
-    oil.paint(M_ENAMEL, vec3(0.20f, 0.145f, 0.035f), 0.2f);
-    solid.add(oil, place({0.32f, 1.70f, kZ - 0.13f}, 0.1f, {0.95f, 0.95f, 0.75f}));
+    solid.add(::hooks(3, 0.22f), place({0.22f, 1.72f, kZ}, PI));
+    solid.add(oilskin(3), place({0.22f, 1.72f, kZ - 0.135f}, PI + 0.06f));
     const vec3 bin(2.20f, 0, -1.86f);
     block(solid, bin + vec3(-0.17f, 0, -0.17f), bin + vec3(0.17f, 0.42f, 0.17f), M_WOOD, vec3(1.0f), 0, 0.01f);
     for (int k = 0; k < 9; ++k) {
@@ -425,16 +423,8 @@ void GatehousePlace::buildDesk() {
     things.push_back({"log", at(log, {0, 0.02f, 0}), 0.20f, 1.7f, at(log, {0, 0.56f, 0.20f}), true, true});
 
     const mat4 news = place({0.24f, top, -1.98f}, -0.16f);
-    solid.add(box({0.30f, 0.016f, 0.20f}, 0.004f).paint(M_PAPER, vec3(0.62f, 0.60f, 0.52f)), news * place({0, 0.008f, 0}));
-    for (int k = 0; k < 64; ++k) {
-        const int gx = k % 8, gy = k / 8;
-        const vec3 c(0.02f + gx * 0.0125f, 0.0166f, -0.055f + gy * 0.0125f);
-        solid.add(box({0.0115f, 0.0006f, 0.0115f}).paint(M_PAPER, (gx * 3 + gy * 5) % 7 == 0 ? vec3(0.03f) : vec3(0.80f, 0.78f, 0.70f)), news * place(c));
-    }
-    for (int k = 0; k < 9; ++k) solid.add(box({0.105f, 0.0005f, 0.0030f}).paint(M_PAPER, vec3(0.20f)), news * place({-0.075f, 0.0164f, -0.054f + 0.0165f * k}));
-    const mat4 flat = glm::rotate(mat4(1), -PI / 2, vec3(1, 0, 0));
-    decals.push_back({"HARKEN VALLEY RECORD", news * place({-0.128f, 0.0172f, -0.073f}) * flat, 0.0125f, vec3(0.05f)});
-    decals.push_back({"TUES. NOV 12", news * place({0.016f, 0.0172f, 0.062f}) * flat, 0.0085f, vec3(0.05f)});
+    solid.add(box({0.330f, 0.014f, 0.220f}, 0.004f).paint(M_PAPER, vec3(0.50f, 0.47f, 0.38f)), news * place({0, 0.007f, 0}));
+    lay("record", at(news, {0, 0.0142f, 0}), -0.16f, 0.324f, 0.003f);
     things.push_back({"newspaper", at(news, {0, 0.02f, 0}), 0.15f, 1.8f, at(news, {0.02f, 0.42f, 0.16f}), true, true});
 
     cradle = place({1.30f, top, -1.98f}, -0.22f);
@@ -496,19 +486,7 @@ void GatehousePlace::buildClutter() {
         return vec3(r * std::cos(a), 0.0012f + 0.008f * (1 - u) * (0.6f + 0.5f * noise3(vec3(u * 5, std::cos(a) * 3, std::sin(a) * 3))), r * std::sin(a));
     }).smooth().paint(M_CONCRETE, vec3(0.62f, 0.60f, 0.57f), -1.0f), place({1.74f, 0, 1.44f}));
 
-    // Rubber boots, under the oilskins. One of them has given up.
-    for (int k = 0; k < 2; ++k) {
-        Mesh boot = sculpt([](vec3 p) {
-            const float leg = smax(sdCapsule(p, {0, 0.09f, -0.055f}, {0, 0.42f, -0.065f}, 0.050f, 0.066f), p.y - 0.37f, 0.004f), toe = sdEllipsoid(p - vec3(0, 0.040f, 0.055f), {0.048f, 0.048f, 0.115f});
-            return smax(smin(leg, toe, 0.05f), -p.y, 0.004f);
-        }, {-0.10f, -0.01f, -0.16f}, {0.10f, 0.40f, 0.19f}, 0.0095f).paint(M_LEATHER, vec3(0.085f, 0.080f, 0.070f), 0.35f);
-        for (Vertex& v : boot.v) {
-            const float mud = ss(0.17f, 0.03f, v.p.y + 0.09f * noise3(v.p * 13.0f));
-            v.tint = vec4(glm::mix(vec3(v.tint), vec3(0.42f, 0.34f, 0.25f), 0.8f * mud), 0.35f * (1 - mud));
-        }
-        boot.add(lathe({{0.056f, 0.0f}, {0.0f, 0.0f}}, 20).paint(M_VOID), place({0, 0.3745f, -0.064f}));
-        solid.add(boot, k ? place({0.30f, 0.055f, 1.86f}, 2.1f, kOne, 0, 1.45f) : place({0.10f, 0, 1.98f}, 2.8f));
-    }
+    solid.add(boots(vec3(0.050f, 0.048f, 0.044f), 4), place({0.24f, 0, 1.98f}, PI - 0.3f));
     // A shelf: tins, a lantern's chimney, oil. And cartons of whatever the state sends.
     const float sy = 1.86f;
     block(solid, {-kX, sy - 0.022f, 0.92f}, {-kX + 0.24f, sy, 1.96f}, M_WOOD, vec3(0.75f), 0, 0.003f);
@@ -518,7 +496,35 @@ void GatehousePlace::buildClutter() {
     solid.add(rag(vec3(0.42f, 0.35f, 0.26f), 45, 0.30f), place({-kX + 0.17f, sy + 0.002f, 1.86f}, 0.4f));
     solid.add(carton({0.42f, 0.30f, 0.34f}, 46), place({-2.22f, 0, 1.18f}, PI / 2 + 0.12f));
     solid.add(newspaper(47), place({-2.22f, 0.312f, 1.17f}, 1.1f));
-    blocks.push_back({-kX, 0.90f, -1.98f, 1.48f});
+    blocks.push_back({-kX, 0.90f, -1.88f, kZ});
+    // What the job hangs on its walls: a warning, a section, two charts, a notice he signed himself.
+    pin("careful", {-0.36f, 1.80f, kZ}, PI, 0.36f, 0.010f, 0.02f);
+    pin("dam-section", {1.93f, 1.62f, -kZ}, 0, 0.86f, 0.012f, -0.01f);
+    pin("drawdown", {-2.20f, 1.56f, -kZ}, 0, 0.32f, 0.008f, 0.015f);
+    pin("valley-chart", {-2.02f, 1.58f, kZ}, PI, 0.62f, 0.012f, -0.012f);
+    pin("level-chart", {-kX, 1.60f, -0.21f}, PI / 2, 0.66f, 0.014f, 0.01f);
+    things.push_back({"chart", {-kX, 1.60f, -0.21f}, 0.30f, 1.7f, {-kX + 0.52f, 1.60f, -0.21f}, true, true});
+    things.push_back({"depths", {-2.02f, 1.58f, kZ}, 0.36f, 1.8f, {-2.02f, 1.58f, kZ - 0.72f}, true, true});
+    // The water, as told by two dials. It stands at nothing.
+    for (int k = 0; k < 2; ++k) {
+        const vec3 dial(-0.72f + 0.33f * k, 1.36f, -kZ + 0.045f);
+        solid.add(gauge(k ? 0.085f : 0.115f, k ? 0.31f : 0.015f), place(dial));
+        rod(solid, {dial + vec3(0, -0.09f, 0), {dial.x, 0.72f + 0.10f * k, dial.z}, {dial.x, 0.30f, dial.z}, {dial.x, 0, dial.z}}, 0.014f, M_LEAD, kBrass * 0.5f, 0, 10);
+        solid.add(::handwheel(0.055f, 5, vec3(0.20f, 0.035f, 0.025f)), place({dial.x, 0.94f, dial.z + 0.045f}));
+        for (float y : {0.40f, 1.12f}) block(solid, {dial.x - 0.035f, y, -kZ}, {dial.x + 0.035f, y + 0.025f, dial.z + 0.017f}, M_IRON, vec3(0.7f));
+    }
+    // He has been sleeping here.
+    solid.add(cot(12, vec3(0.13f, 0.135f, 0.11f)), place({2.10f, 0, 0.06f}));
+    blocks.push_back({1.74f, -0.92f, kX, 1.36f});
+    block(solid, {2.16f, 0, 1.08f}, {2.46f, 0.36f, 1.36f}, M_WOOD, vec3(0.85f), 0, 0.006f);
+    solid.add(crockery(1, 5), place({2.30f, 0.36f, 1.21f}, 0.7f));
+    solid.add(books(0.10f, 0.19f, 71), place({2.19f, 0.36f, 1.30f}) * place({0, 0, 0}, 0, vec3(1), -PI / 2));
+    // And working, up to Tuesday.
+    solid.add(toolbox(9), place({-2.24f, 0, -0.10f}, PI / 2 + 0.12f));
+    solid.add(coil(0.17f, 5, 0.011f, 6), place({-2.20f, 0, -0.62f}));
+    solid.add(shovel(), place({-2.37f, 0.02f, 2.02f}, 2.5f, vec3(1), -0.13f));
+    solid.add(sack(vec3(0.95f, 0.86f, 0.66f), 7), place({-2.12f, 0, 1.76f}, 1.3f));
+    blocks.push_back({-kX, -0.42f, -2.08f, 0.20f});
     solid.add(extinguisher(), place({-0.42f, 1.05f, kZ - 0.002f}, PI));
     solid.add(flyPaper(48), place({-0.35f, kHigh - 0.15f, 0.35f}));
     // His desk, the way a man leaves it who means to come back after supper.
@@ -592,6 +598,59 @@ void GatehousePlace::buildYard() {
         for (float z : {-0.7f, -0.35f, 0.35f, 0.7f}) hang(tops[k] + vec3(0, 0, z), tops[k + 1] + vec3(0, 0, z), 0.7f);
     hang(tops[0] + vec3(0, 0, -0.7f), {2.6f, 3.1f, 2.2f}, 0.35f);
     pillars.push_back({7.4f, 9.9f, 0.14f});
+    // What a house that is worked in has on the outside of it.
+    const float face = kZ + kWall;
+    rod(solid, {{-3.25f, 2.655f, kZ + 0.775f}, {3.25f, 2.63f, kZ + 0.775f}}, 0.058f, M_IRON, vec3(0.62f, 0.60f, 0.55f), 0.6f, 12);  // the gutter, and where it goes
+    rod(solid, {{-2.66f, 2.64f, kZ + 0.76f}, {-2.66f, 2.48f, kZ + 0.62f}, {-2.66f, 2.36f, face + 0.055f}, {-2.66f, 1.2f, face + 0.055f}, {-2.67f, 0.06f, face + 0.060f}, {-2.68f, -0.06f, face + 0.16f}}, 0.042f, M_IRON, vec3(0.62f, 0.60f, 0.55f), 0.6f, 12);
+    for (float y : {0.45f, 1.95f}) block(solid, {-2.72f, y, face}, {-2.60f, y + 0.03f, face + 0.105f}, M_IRON, vec3(0.7f), 0.5f);
+    block(solid, {2.02f, 1.24f, face}, {2.32f, 1.68f, face + 0.13f}, M_ENAMEL, vec3(0.16f, 0.17f, 0.16f), 0.5f, 0.010f);  // the meter
+    solid.add(gauge(0.085f, 0.4f), place({2.17f, 1.52f, face + 0.128f}));
+    rod(solid, {{2.10f, 1.67f, face + 0.05f}, {2.10f, 2.50f, face + 0.05f}, {2.12f, 2.62f, face + 0.08f}}, 0.013f, M_IRON, vec3(0.8f), 0.5f);
+    rod(solid, {{2.24f, 1.25f, face + 0.05f}, {2.24f, -0.2f, face + 0.05f}}, 0.013f, M_IRON, vec3(0.8f), 0.5f);
+    tin("tin-no-bathing", place({-2.10f, 1.52f, face}, 0, vec3(1), 0, 0.025f), 0.46f);
+    {  // coal
+        const vec3 lo(1.78f, kYard - 0.05f, face), hi(2.74f, 0.48f, face + 0.62f);
+        for (int k = 0; k < 4; ++k) {
+            const float y0 = lo.y + 0.165f * k, y1 = y0 + 0.155f, tone = rng.range(0.45f, 0.75f);
+            block(solid, {lo.x, y0, hi.z - 0.025f}, {hi.x, y1, hi.z}, M_WOOD, vec3(tone), 0.55f, 0.004f);
+            for (float x : {lo.x, hi.x - 0.025f}) block(solid, {x, y0, lo.z}, {x + 0.025f, y1, hi.z - 0.026f}, M_WOOD, vec3(tone * 0.9f), 0.55f, 0.004f);
+        }
+        for (int k = 0; k < 6; ++k) solid.add(box({0.170f, 0.024f, 0.74f}, 0.004f).paint(M_WOOD, vec3(rng.range(0.42f, 0.72f)), 0.7f), place({lo.x + 0.03f + 0.18f * k, 0.585f + rng.range(-0.004f, 0.004f), face + 0.335f}, 0, vec3(1), 0.26f));
+        for (int k = 0; k < 40; ++k) {
+            const float s = rng.range(0.02f, 0.055f);
+            solid.add(stoneBlock(vec3(s, s * 0.7f, s * 0.9f), 0.3f, s * 0.12f, 1400 + k, 3).paint(M_LEAD, vec3(0.035f), 0.7f), place({rng.range(1.7f, 2.9f), kYard + 0.01f, hi.z + rng.range(0.02f, 0.45f) * rng.f()}, rng.range(0, 6)));
+        }
+        blocks.push_back({lo.x - 0.04f, face, hi.x + 0.04f, hi.z + 0.05f});
+    }
+    solid.add(shovel(), place({2.86f, kYard + 0.03f, face + 0.30f}, 0.25f, vec3(1), -0.22f));
+    {  // the stand that works the gates, two hundred feet down. Its wheel is chained
+        const vec3 foot(3.75f, kYard, 3.02f);
+        solid.add(lathe({{0.0f, 0.93f}, {0.045f, 0.93f}, {0.070f, 0.90f}, {0.110f, 0.87f}, {0.110f, 0.74f}, {0.075f, 0.70f}, {0.085f, 0.45f}, {0.125f, 0.12f}, {0.21f, 0.06f}, {0.22f, 0.0f}}, 30).paint(M_PAINT, vec3(0.075f, 0.105f, 0.085f), 0.6f), place(foot));
+        solid.add(::handwheel(0.30f, 6, vec3(0.19f, 0.040f, 0.028f)), place(foot + vec3(0, 1.0f, 0), 0.3f, vec3(1), -PI / 2));
+        rod(solid, {foot + vec3(0, 0.95f, 0), foot + vec3(0, 1.42f, 0)}, 0.022f, M_STEEL, vec3(0.35f, 0.33f, 0.30f), 0.5f, 10);
+        std::vector<vec3> chain;
+        for (int k = 0; k <= 30; ++k) chain.push_back(foot + vec3(0.24f * std::cos(1.0f + 0.05f * k) * (1 - 0.017f * k), 1.0f - 0.024f * k + 0.010f * std::sin(k * 2.1f), 0.24f * std::sin(1.0f + 0.05f * k) * (1 - 0.013f * k)));
+        rod(solid, chain, 0.009f, M_IRON, vec3(0.9f, 0.7f, 0.5f), 0.4f, 6);
+        solid.add(box({0.20f, 0.075f, 0.006f}, 0.002f).paint(M_ENAMEL, vec3(0.50f, 0.48f, 0.41f), 0.4f), place(foot + vec3(0, 0.805f, 0.113f)));
+        decals.push_back({"SLUICE No. 1", place(foot + vec3(-0.082f, 0.792f, 0.1175f)), 0.024f, vec3(0.02f)});
+        pillars.push_back({foot.x, foot.z, 0.24f});
+    }
+    {  // a ring, for all the good it would be
+        const vec3 mid(5.35f, 0.46f, face + 0.075f);
+        std::vector<vec3> way;
+        for (int k = 0; k <= 48; ++k) way.push_back(mid + vec3(0.27f * std::cos(k * PI / 24), 0.27f * std::sin(k * PI / 24), 0));
+        Mesh ring = tube(way, {0.062f}, 14).paint(M_CANVAS, vec3(1.35f, 1.28f, 1.08f), 0.5f);
+        for (Vertex& v : ring.v) {
+            const vec2 q(v.p.x - mid.x, v.p.y - mid.y);
+            const float quarter = std::abs(std::remainder(std::atan2(q.y, q.x) - PI / 4, PI / 2));
+            v.tint = vec4(glm::mix(vec3(v.tint), vec3(0.42f, 0.10f, 0.06f), ss(0.24f, 0.22f, quarter)) * (0.8f + 0.35f * noise3(v.p * 9.0f)) * (1 - 0.35f * ss(0.1f, -0.25f, q.y)), v.tint.a);
+        }
+        solid.add(ring);
+        rod(solid, {mid + vec3(0, 0.33f, -0.075f), mid + vec3(0, 0.34f, 0.02f), mid + vec3(0, 0.37f, 0.03f)}, 0.010f, M_IRON, vec3(0.8f), 0.4f);
+        std::vector<vec3> line;
+        for (int k = 0; k <= 64; ++k) line.push_back(mid + vec3((0.345f + 0.018f * std::cos(k * PI / 8)) * std::cos(k * PI / 32), (0.345f + 0.018f * std::cos(k * PI / 8)) * std::sin(k * PI / 32), 0.01f));
+        rod(solid, line, 0.007f, M_CANVAS, vec3(0.9f, 0.75f, 0.5f), 0.4f, 5);
+    }
     // Oil drums, a coil of cable, stones along the foot of the hill.
     for (vec2 p : {vec2(-4.9f, 3.25f), vec2(-4.25f, 3.05f)}) {
         solid.add(lathe({{0.0f, 0.86f}, {0.27f, 0.86f}, {0.285f, 0.875f}, {0.285f, 0.58f}, {0.295f, 0.57f}, {0.285f, 0.56f}, {0.285f, 0.30f}, {0.295f, 0.29f}, {0.285f, 0.28f}, {0.285f, 0.0f}, {0.0f, 0.0f}}, 26).paint(M_PAINT, vec3(0.10f, 0.045f, 0.030f), 0.6f), place({p.x, kYard, p.y}));
